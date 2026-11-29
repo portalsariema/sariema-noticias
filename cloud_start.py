@@ -41,4 +41,12 @@ os.environ["PORTAL_ALLOWED_ORIGINS"] = "https://" + host
 os.environ["PORTAL_TESTE_DADOS"] = str(STORE / "dados")
 os.environ["PORTAL_PORTA"] = os.environ.get("PORT", "10000")
 
+# Não deixar a primeira pessoa que visitar o endereço público escolher a senha do dono.
+import painel
+if not painel.ACE.exists():
+    senha_inicial = os.environ.get("PORTAL_OWNER_PASSWORD", "")
+    if len(senha_inicial) < 14:
+        raise SystemExit("Configure PORTAL_OWNER_PASSWORD com pelo menos 14 caracteres antes de abrir o painel.")
+    painel.criar_senha(senha_inicial)
+
 runpy.run_path(str(ROOT / "painel.py"), run_name="__main__")
