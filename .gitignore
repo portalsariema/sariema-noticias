@@ -1,0 +1,20 @@
+# Segredos e configuração local
+.env
+config/.env
+dados/acesso.json
+dados/historico.json
+dados/pautas.json
+dados/robo-ultima.json
+dados/usuarios.json
+dados/canais.json
+dados/robo.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Sistema
+.DS_Store
+Thumbs.db

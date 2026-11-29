@@ -1,0 +1,1 @@
+{"name": "Sariema Notícias", "short_name": "Sariema", "lang": "pt-BR", "start_url": "./", "display": "standalone", "background_color": "#06231a", "theme_color": "#0b5233", "icons": [{"src": "icone-512.png", "sizes": "512x512", "type": "image/png"}, {"src": "icone-192.png", "sizes": "192x192", "type": "image/png"}]}

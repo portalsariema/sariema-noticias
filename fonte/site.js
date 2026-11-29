@@ -1,0 +1,71 @@
+(() => {
+  const $ = (s, p = document) => p.querySelector(s), $$ = (s, p = document) => [...p.querySelectorAll(s)];
+  const raiz = document.documentElement.dataset.raiz || "", ZAP = "5534920002818";
+  const el = (t, o = {}, ...f) => { const x = Object.assign(document.createElement(t), o); x.append(...f); return x; };
+  const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  const ligacao = v => { v = (v || "").trim(); if (!v) return ""; if (/^https?:\/\//i.test(v)) return v; const n = v.replace(/\D/g, ""); if (/^[\d\s()+.-]+$/.test(v) && n.length >= 10) return "https://wa.me/" + (n.length <= 11 ? "55" + n : n); return /^[\w.-]+\.[a-z]{2,}/i.test(v) ? "https://" + v : ""; };
+  const imagem = a => /^img\/anuncios\/[\w.-]+$/.test(a || "") ? raiz + a : "";
+
+  // data, menu e tempo
+  const dt = $("#data"); if (dt) { const s = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }); dt.textContent = s[0].toUpperCase() + s.slice(1); }
+  const ab = $(".abre"); ab && ab.addEventListener("click", () => ab.setAttribute("aria-expanded", $(".topo").classList.toggle("aberto")));
+  const cl = $("#clima");
+  if (cl) fetch("https://api.open-meteo.com/v1/forecast?latitude=-18.473&longitude=-47.200&current=temperature_2m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=America%2FSao_Paulo&forecast_days=1")
+    .then(r => r.json()).then(j => { cl.textContent = `Coromandel ${Math.round(j.current.temperature_2m)}°, chuva ${j.daily.precipitation_probability_max[0]}%`; }).catch(() => {});
+
+  // voz: boletim do dia e matéria
+  const voz = () => speechSynthesis.getVoices().find(v => /pt[-_]BR/i.test(v.lang));
+  function falar(lista, passo, fim) {
+    speechSynthesis.cancel(); let vivo = true, i = 0;
+    const prox = () => { if (!vivo) return; if (i >= lista.length) return fim(); passo && passo(i); const u = new SpeechSynthesisUtterance(lista[i++]); u.lang = "pt-BR"; const v = voz(); if (v) u.voice = v; u.onend = prox; u.onerror = () => { if (vivo) { vivo = false; fim(); } }; speechSynthesis.speak(u); };
+    prox(); return () => { vivo = false; speechSynthesis.cancel(); fim(); };
+  }
+  if ("speechSynthesis" in window) {
+    addEventListener("pagehide", () => speechSynthesis.cancel());
+    const t = $("#toca");
+    if (t) { const L = JSON.parse($("#falas").textContent), d = $("#cantodiz"), orig = d.textContent, c = $(".canto"); let para;
+      t.addEventListener("click", async () => { if (para) return para(); c.classList.add("tocando"); let vivo = true; para = () => { vivo = false; para = null; c.classList.remove("tocando"); }; if (window.sariema) { d.textContent = "A sariema chama..."; await Promise.race([window.sariema.cantar("chamado").catch(() => {}), new Promise(r => setTimeout(r, 2500))]); } if (!vivo) { d.textContent = orig; return; } para = falar(L, i => d.textContent = L[i], () => { c.classList.remove("tocando"); d.textContent = orig; para = null; }); }); }
+    const o = $("#ouvir");
+    if (o) { let para; const r = o.lastChild; o.addEventListener("click", () => { if (para) return para(); r.textContent = "Parar"; para = falar([$("h1").textContent, ...$$(".texto>p:not(.fonte),.texto>h2,.texto li").map(p => p.textContent)], null, () => { r.textContent = "Ouvir"; para = null; }); }); }
+  } else $$("#toca,#ouvir").forEach(b => b.hidden = true);
+
+  // anúncios: arquivo publicado + teste deste navegador
+  async function anuncios() { let p = []; try { p = await (await fetch(raiz + "dados/anuncios.json", { cache: "no-store" })).json(); } catch {} return p; }
+  function elo(a, filho) { const u = ligacao(a.link), x = el(u ? "a" : "span", { className: "pago" }); if (u) Object.assign(x, { href: u, target: "_blank", rel: "noopener sponsored" }); x.append(filho); return x; }
+  async function pintar() {
+    const A = (await anuncios()).filter(a => a.de <= hoje() && a.ate >= hoje()), conta = {};
+    $$("[data-vaga]").forEach(v => {
+      const t = v.dataset.vaga, c = A.filter(a => a.vaga === t && imagem(a.arte));
+      conta[t] = conta[t] ?? Math.floor(Math.random() * 1000);
+      if (t === "rodape") {
+        if (sessionStorage.getItem("rodape") === "x") return;
+        v.hidden = false;
+        if (!c.length) { const l = el("a", { className: "livre c-bico", target: "_blank", rel: "noopener", href: `https://wa.me/${ZAP}?text=${encodeURIComponent("Olá! Quero anunciar no rodapé do celular.")}` }); l.append(el("b", { textContent: "Cantou aqui, vendeu." }), el("i", { textContent: "Anunciar" })); v.replaceChildren(el("small", { textContent: "Publicidade" }), l); }
+      }
+      if (c.length) { const a = c[conta[t]++ % c.length]; v.replaceChildren(el("small", { textContent: "Publicidade" }), elo(a, el("img", { src: imagem(a.arte), alt: a.empresa }))); }
+      if (t === "rodape") { const f = el("button", { className: "fecha", textContent: "×", ariaLabel: "Fechar anúncio" }); f.onclick = () => { sessionStorage.setItem("rodape", "x"); v.hidden = true; }; v.append(f); }
+    });
+    $$("[data-patrocinio]").forEach(s => {
+      const t = s.dataset.patrocinio, a = A.find(x => x.vaga === t);
+      if (a) s.replaceChildren("Oferecimento ", elo(a, a.empresa));
+      else if (["canto", "estradas"].includes(t)) { s.classList.add("vago"); s.replaceChildren(el("a", { href: raiz + "anuncie/", textContent: "Assine este espaço" })); }
+    });
+    const g = $("#guia"); if (g) A.filter(a => a.vaga === "guia").forEach(a => { const u = ligacao(a.link), x = el(u ? "a" : "div", { className: "cartao" }); if (u) Object.assign(x, { href: u, target: "_blank", rel: "noopener sponsored" }); if (imagem(a.arte)) x.append(el("img", { src: imagem(a.arte), alt: "" })); x.append(el("b", { textContent: a.empresa }), el("span", { textContent: "Anunciante" })); g.prepend(x); });
+  }
+  pintar();
+
+  // vídeo do YouTube só carrega com o toque da pessoa (LGPD)
+  $$(".yt").forEach(d => $("button", d).addEventListener("click", () => { if (!/^[\w-]{11}$/.test(d.dataset.yt)) return; d.replaceWith(el("iframe", { src: `https://www.youtube-nocookie.com/embed/${d.dataset.yt}?autoplay=1`, title: "Vídeo", allow: "autoplay; fullscreen", allowFullscreen: true })); }));
+
+  // mídia kit
+  const fm = $$(".fmts li"); const liga = li => { fm.forEach(x => x.classList.toggle("on", x === li)); $$(".mini [data-m]").forEach(m => m.classList.toggle("on", m.dataset.m === li.dataset.f)); };
+  fm.forEach(li => { li.addEventListener("mouseenter", () => liga(li)); $("button", li).addEventListener("click", () => liga(li)); $("button", li).addEventListener("focus", () => liga(li)); }); fm[0] && liga(fm[0]);
+
+  // busca
+  const res = $("#res");
+  if (res) { const q = new URLSearchParams(location.search).get("q") || "", nz = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); $("#q").value = q;
+    fetch(raiz + "dados/busca.json").then(r => r.json()).then(L => { const ps = nz(q).split(/\s+/).filter(Boolean), A = ps.length ? L.filter(n => ps.every(p => nz(`${n.t} ${n.l} ${n.x} ${n.e}`).includes(p))) : [];
+      $("#achou").textContent = !q ? "Escreva no campo de busca, no topo da página." : A.length ? `${A.length} ${A.length > 1 ? "resultados" : "resultado"} para “${q}”` : `Nada encontrado para “${q}”. Tente outra palavra.`;
+      A.forEach(n => { const a = el("a", { href: `${raiz}noticia/${n.s}/` }), f = el("span", { className: "foto" }), t = el("span", { className: "txt" }); if (n.c) f.append(el("img", { src: `${raiz}img/noticias/${n.c}-p.webp`, alt: "", loading: "lazy" })); t.append(el("span", { className: "meta chapeu", textContent: n.e }), el("h3", { textContent: n.t }), el("time", { textContent: n.d })); a.append(f, t); res.append(el("article", { className: "card" }, a)); }); }); }
+
+})();
