@@ -658,8 +658,12 @@ class Tela(BaseHTTPRequestHandler):
         self.wfile.write(b)
 
     def de_casa(self):
-        """Só atende o próprio computador, pelo endereço certo."""
-        return self.headers.get("Host") in (f"127.0.0.1:{PORTA}", f"localhost:{PORTA}")
+        """Restringe o Host aos endereços locais ou ao host público explicitamente configurado."""
+        host = (self.headers.get("Host") or "").lower().strip()
+        if os.environ.get("PORTAL_CLOUD") == "1":
+            permitidos = {x.strip().lower() for x in os.environ.get("PORTAL_ALLOWED_HOSTS", "").split(",") if x.strip()}
+            return bool(permitidos) and host in permitidos
+        return host in (f"127.0.0.1:{PORTA}", f"localhost:{PORTA}")
 
     def do_GET(self):
         if not self.de_casa():
@@ -687,8 +691,13 @@ class Tela(BaseHTTPRequestHandler):
         self.mandar(200, f.read_bytes(), tipos.get(f.suffix[1:], "application/octet-stream"))
 
     def do_POST(self):
-        org = self.headers.get("Origin")
-        if not self.de_casa() or org not in (f"http://127.0.0.1:{PORTA}", f"http://localhost:{PORTA}") or not self.headers.get("Content-Type", "").startswith("application/json"):
+        org = self.headers.get("Origin") or ""
+        if os.environ.get("PORTAL_CLOUD") == "1":
+            permitidas = {x.strip().rstrip("/") for x in os.environ.get("PORTAL_ALLOWED_ORIGINS", "").split(",") if x.strip()}
+            origem_ok = org.rstrip("/") in permitidas
+        else:
+            origem_ok = org in (f"http://127.0.0.1:{PORTA}", f"http://localhost:{PORTA}")
+        if not self.de_casa() or not origem_ok or not self.headers.get("Content-Type", "").startswith("application/json"):
             return self.mandar(403, {"erro": "negado"})
         tam = int(self.headers.get("Content-Length") or 0)
         if tam > 22_000_000:
@@ -705,7 +714,8 @@ class Tela(BaseHTTPRequestHandler):
                 sid = secrets.token_urlsafe(32)
                 SESSOES[sid] = dict(ficha=secrets.token_urlsafe(24), ate=time.time() + 12 * 3600, nome=un, papel=up)
                 anotar(un, "entrou no painel")
-                return self.mandar(200, dict(ficha=SESSOES[sid]["ficha"]), extra=[("Set-Cookie", f"painel={sid}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200")])
+                seguro = "; Secure" if os.environ.get("PORTAL_CLOUD") == "1" else ""
+                return self.mandar(200, dict(ficha=SESSOES[sid]["ficha"]), extra=[("Set-Cookie", f"painel={sid}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200{seguro}")])
             if not s:
                 return self.mandar(401, {"erro": "Entre de novo no painel."})
             if not hmac.compare_digest(self.headers.get("X-Ficha", ""), s["ficha"]):
@@ -722,7 +732,8 @@ class Tela(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     try:
-        srv = ThreadingHTTPServer(("127.0.0.1", PORTA), Tela)
+        endereco = "0.0.0.0" if os.environ.get("PORTAL_CLOUD") == "1" else "127.0.0.1"
+        srv = ThreadingHTTPServer((endereco, PORTA), Tela)
     except OSError:
         print("O painel já está aberto."); webbrowser.open(f"http://localhost:{PORTA}/"); sys.exit()
     def rotina():
