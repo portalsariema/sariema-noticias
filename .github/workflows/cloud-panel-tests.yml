@@ -1,0 +1,24 @@
+name: Testes do painel em nuvem
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "cloud/**"
+      - ".github/workflows/cloud-panel-tests.yml"
+  push:
+    branches: [painel-online-zero-custo]
+    paths:
+      - "cloud/**"
+      - ".github/workflows/cloud-panel-tests.yml"
+
+jobs:
+  worker-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Testar API do painel
+        run: node --test cloud/tests/worker.test.mjs
