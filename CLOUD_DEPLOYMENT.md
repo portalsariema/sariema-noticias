@@ -26,10 +26,12 @@ Esta branch prepara a execução do painel existente em um serviço web com HTTP
 - O painel atual usa arquivos JSON e grava imagens no diretório público. O disco persistente evita perda em reinícios, mas o projeto ainda não foi convertido para banco relacional nem armazenamento de objetos.
 - Sessões são mantidas em memória e serão encerradas em reinícios/deploys.
 - Publicações e integrações sociais dependem dos tokens e IDs configurados no serviço.
-- O primeiro acesso cria a senha de proprietário se ainda não existir arquivo de autenticação. Criar uma senha forte e única.
+- A senha inicial do proprietário é criada no boot a partir do segredo `PORTAL_OWNER_PASSWORD` (mínimo de 14 caracteres). O serviço não abre o painel se esse segredo não estiver configurado; assim, visitantes não podem reivindicar a conta de dono.
 - O robô editorial e o agendador são processos em segundo plano dentro do servidor atual; precisam de testes de execução e duplicidade antes de escalar para múltiplas instâncias.
 - Não configurar domínio personalizado até os testes finais.
 
 ## Variáveis e segredos
+
+Obrigatória antes do primeiro deploy: `PORTAL_OWNER_PASSWORD` com uma senha forte e única de pelo menos 14 caracteres. Cadastre-a como segredo no Render e não a envie pelo GitHub ou pelo chat.
 
 Os segredos de integração devem ser cadastrados no painel de Environment do Render, nunca no repositório. Exemplos: `GITHUB_TOKEN_PORTAL`, `META_TOKEN_PORTAL`, `TELEGRAM_TOKEN_PORTAL` e quaisquer chaves de IA efetivamente usadas pelo projeto.
