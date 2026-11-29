@@ -5,6 +5,12 @@ on:
     branches: [main]
     paths:
       - 'publico/**'
+      - 'dados/**'
+      - 'fonte/**'
+      - 'config.json'
+      - 'gerar.py'
+      - 'marcas.py'
+      - 'modulos.py'
       - '.github/workflows/deploy-pages.yml'
   workflow_dispatch:
 
@@ -26,6 +32,8 @@ jobs:
     steps:
       - name: Baixar código
         uses: actions/checkout@v4
+      - name: Gerar portal estático
+        run: python gerar.py
       - name: Preparar site estático
         uses: actions/upload-pages-artifact@v3
         with:
