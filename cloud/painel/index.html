@@ -4,9 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>Painel | Sariema Notícias</title>
-<style>
-:root{font-family:system-ui,Arial,sans-serif;color:#17372a;background:#f3f6f3}*{box-sizing:border-box}body{margin:0}header{background:#0b5233;color:#fff;padding:18px 22px}header strong{font-size:20px}main{max-width:920px;margin:28px auto;padding:0 16px}.card{background:#fff;border:1px solid #dce7df;border-radius:14px;padding:20px;margin:14px 0;box-shadow:0 3px 14px #1231}h1{font-size:24px}label{display:block;font-weight:650;margin:12px 0 5px}input,textarea,select{width:100%;padding:12px;border:1px solid #bdcec2;border-radius:8px;font:inherit}textarea{min-height:130px}button{border:0;border-radius:8px;background:#0b5233;color:#fff;padding:11px 16px;font:inherit;font-weight:650;cursor:pointer;margin:8px 8px 0 0}button.sec{background:#e6eee8;color:#17372a}button.danger{background:#a52c2c}.muted{color:#61756a;font-size:14px}.msg{padding:10px;background:#edf5ef;border-radius:8px;white-space:pre-wrap}.item{border-top:1px solid #e1e9e3;padding:12px 0}.item b{display:block}.hidden{display:none!important}@media(min-width:700px){.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}}
-</style>
+<link rel="stylesheet" href="./painel.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -14,7 +12,7 @@
 <main>
 <section id="config" class="card">
 <h1>Configuração inicial</h1>
-<p class="muted">Informe a URL e a chave pública (anon) do projeto Supabase e o endereço da API Cloudflare. Esses dados públicos ficam salvos apenas neste navegador.</p>
+<p class="muted">Informe os dados públicos do Supabase e o endereço da API Cloudflare. Eles ficam salvos somente neste navegador.</p>
 <label>URL do Supabase</label><input id="surl" placeholder="https://seuprojeto.supabase.co">
 <label>Chave pública anon</label><input id="skey" placeholder="Chave anon/public">
 <label>Endereço da API</label><input id="api" placeholder="https://sariema-noticias-api.seuusuario.workers.dev">
@@ -23,18 +21,38 @@
 <section id="login" class="card hidden">
 <h1>Acesso da redação</h1><label>E-mail</label><input id="email" type="email" autocomplete="username">
 <label>Senha</label><input id="password" type="password" autocomplete="current-password">
-<button id="enter">Entrar</button><p class="muted">O usuário deve ser cadastrado previamente no Supabase Auth.</p>
+<button id="enter">Entrar</button><p class="muted">A conta deve ser criada previamente no Supabase Auth e autorizada no Worker.</p>
 </section>
 <section id="app" class="hidden">
-<div class="card"><div class="cols"><div><h1>Matérias</h1><p class="muted">Área inicial de gestão de matérias em nuvem.</p></div><div style="text-align:right"><button class="sec" id="reload">Atualizar lista</button><button class="sec" id="logout">Sair</button></div></div><div id="list"></div></div>
-<div class="card"><h2>Nova matéria / rascunho</h2>
+<div class="card"><div class="cols"><div><h1>Visão geral</h1><p class="muted">Gestão administrativa em nuvem.</p></div><div class="right"><button class="sec" id="reload">Atualizar</button><button class="sec" id="logout">Sair</button></div></div><nav><a href="#materias">Matérias</a><a href="#anuncios">Anúncios</a><a href="#configuracoes">Configurações</a></nav></div>
+<section id="materias" class="card"><h2>Matérias</h2><div id="list"></div>
+<h3 id="materia-form-title">Nova matéria / rascunho</h3>
 <label>Título</label><input id="title" maxlength="180">
 <label>Slug (endereço curto)</label><input id="slug" maxlength="180">
 <label>Status</label><select id="status"><option value="rascunho">Rascunho</option><option value="agendada">Agendada</option></select>
 <label>Conteúdo em texto</label><textarea id="body" placeholder="Texto da matéria..."></textarea>
-<button id="create">Salvar rascunho</button></div>
+<button id="create">Salvar rascunho</button><button class="sec" id="cancel-edit">Limpar</button></section>
+
+<section id="anuncios" class="card"><h2>Anúncios</h2><p class="muted">Cadastro de espaços publicitários, com período, arte e controle de pagamento.</p>
+<div id="ads-list"></div><h3>Novo anúncio</h3>
+<label>Empresa</label><input id="ad-company" maxlength="60">
+<label>Espaço</label><select id="ad-slot"><option value="tv">TV</option><option value="topo">Topo</option><option value="canto">Canto</option><option value="faixa">Faixa</option><option value="estradas">Estradas</option><option value="lateral">Lateral</option><option value="materia">Matéria</option><option value="rodape">Rodapé</option><option value="clima">Clima</option><option value="guia">Guia</option></select>
+<div class="cols"><div><label>Início</label><input id="ad-from" type="date"></div><div><label>Fim</label><input id="ad-until" type="date"></div></div>
+<label>Link ou WhatsApp</label><input id="ad-link" placeholder="https://... ou telefone com DDD">
+<label>Valor (R$)</label><input id="ad-value" type="number" min="0" step="1" value="0">
+<label>Pagamento</label><select id="ad-paid"><option value="nao">Pendente</option><option value="sim">Pago</option></select>
+<label>Arte do anúncio (JPG, PNG ou WebP; até 8 MB)</label><input id="ad-image" type="file" accept="image/jpeg,image/png,image/webp"><img id="ad-preview" class="preview hidden" alt="Prévia da arte">
+<button id="ad-save">Salvar anúncio</button></section>
+
+<section id="configuracoes" class="card"><h2>Configurações do portal</h2><p class="muted">Atualiza os dados de identidade e contato na base em nuvem. Ainda não altera o portal público.</p>
+<div class="cols"><div><label>Nome</label><input id="cfg-nome"><label>Sobrenome</label><input id="cfg-sobrenome"><label>Slogan</label><input id="cfg-lema"></div><div><label>Descrição</label><textarea id="cfg-descricao"></textarea><label>WhatsApp com DDD</label><input id="cfg-whatsapp_mostra"><label>Instagram (usuário)</label><input id="cfg-instagram"></div></div>
+<label>Site / domínio público</label><input id="cfg-endereco" placeholder="https://...">
+<label>Radar</label><input id="cfg-radar" placeholder="https://...">
+<label>Responsável legal / titular</label><input id="cfg-titular">
+<label>Documento do responsável</label><input id="cfg-documento">
+<label>Contato LGPD</label><input id="cfg-contato_lgpd">
+<button id="cfg-save">Salvar configurações</button></section>
 </section>
 <p id="message" class="msg" role="status">Painel em preparação. Não conectado à produção.</p>
-</main>
-<script src="./painel.js"></script>
+</main><script src="./painel.js"></script>
 </body></html>
