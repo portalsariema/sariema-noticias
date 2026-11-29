@@ -1,5 +1,6 @@
 """Inicializa o painel em hospedagem com disco persistente e inicia o servidor."""
 import os
+import runpy
 import shutil
 from pathlib import Path
 
@@ -40,4 +41,4 @@ os.environ["PORTAL_ALLOWED_ORIGINS"] = "https://" + host
 os.environ["PORTAL_TESTE_DADOS"] = str(STORE / "dados")
 os.environ["PORTAL_PORTA"] = os.environ.get("PORT", "10000")
 
-import painel
+runpy.run_path(str(ROOT / "painel.py"), run_name="__main__")
