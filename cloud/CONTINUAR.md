@@ -8,6 +8,8 @@ Leia este arquivo inteiro antes de mexer. Fale em português do Brasil, simples,
 - **API:** https://sariema-noticias-api.portalsariema.workers.dev (`cloud/worker.js`; `/health` mostra a versão).
 - **Banco, login e arquivos:** Supabase (`cloud/schema.sql`, cinco partes, todas podem rodar de novo).
 - **Publicação:** `.github/workflows/deploy-pages.yml`, na main, busca o Supabase a cada 15 minutos (pode atrasar no GitHub) e publica só se algo mudou.
+- **Robô de pautas:** widget Robô de pautas; a cada 10 minutos lê um terço das fontes (cada fonte de 30 em 30), reescreve e deixa em Notícias, Pautas do robô. Nunca publica sozinho.
+- **App:** https://sariema.com.br/app/ (instala pelo navegador).
 - **Robô:** o gatilho cron do Worker roda a fila do Auto Share e busca RSS. Com a associação `AI`, reescreve e deixa em rascunho.
 
 ## Regras da pessoa dona do projeto
@@ -31,10 +33,10 @@ Leia este arquivo inteiro antes de mexer. Fale em português do Brasil, simples,
 - Na pasta do computador: `portal-sariema/` (origem do site), `portal-nuvem/` (cópia da branch), `portal-nuvem/enviar.py` (manda para a branch), `portal-nuvem/publicar_main.py --enviar` (main, só com autorização).
 
 ## Pendências em 29/11/2026
-- Worker: conferir se `/health` está na versão 5; segredo opcional `GITHUB_DISPARO` (chave do GitHub só com Actions, para o site atualizar na hora); adicionar cron `*/10 * * * *`; associação `AI` (nome `AI`).
-- Auto Share: conta profissional do Instagram ligada a uma página, segredo `META_TOKEN`, números da página e da conta em Widgets.
+- Worker: conferir se `/health` está na versão 6 (robô de pautas, legendas, agendadas); segredo opcional `GITHUB_DISPARO` (chave do GitHub só com Actions, para o site atualizar na hora); adicionar cron `*/10 * * * *`; associação `AI` (nome `AI`).
+- Auto Share: ligar a página Sariema Notícias do Facebook ao @sariemanoticias (tela Conectar ao Instagram), segredo `META_TOKEN`, números da página e da conta em Widgets.
 - Notificações: conta na OneSignal e segredo `ONESIGNAL_KEY`.
-- Domínio `sariema.com.br` já aponta e tem certificado. Na zona do Registro.br: A na raiz 185.199.108.153, 185.199.109.153, 185.199.110.153 e 185.199.111.153; CNAME `www` para `portalsariema.github.io`; depois o domínio em Pages. No mesmo dia, trocar `origem`/`endereco`, o `PORTAL` de `cloud/painel/config.js`, o endereço de `versao.txt` na rotina e o `PORTAL_URL` do Worker.
+- Domínio `sariema.com.br` já aponta e tem certificado. Na zona do Registro.br: A na raiz 185.199.108.153, 185.199.109.153, 185.199.110.153 e 185.199.111.153; CNAME `www` para `portalsariema.github.io`.
 - Preencher o responsável e o CNPJ (LGPD) em Config, Expediente. Escolher a logo.
 - Vídeos antigos ainda são carregados do ZapCoró.
 - Telefone e WhatsApp: (34) 92004-3717.
