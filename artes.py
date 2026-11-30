@@ -61,6 +61,8 @@ def arte(noticia, rotulo, destino, story=False):
         y += int(tam * 1.05)
     if noticia.get("ia"):
         d.text((W - 24, 24), "Imagem ilustrativa feita por IA", font=letra(26, 600, 95), fill="#fff", anchor="ra", stroke_width=3, stroke_fill="#000")
+    elif str(noticia.get("credito", "")).startswith(("Foto:", "Imagem ilustrativa:")):
+        d.text((W - 24, 24), noticia["credito"][:80], font=letra(24, 600, 90), fill="#fff", anchor="ra", stroke_width=3, stroke_fill="#000")
     if noticia.get("patrocinado"):
         d.text((24, 24), "Publicidade", font=letra(30, 700, 95), fill="#fff", anchor="la", stroke_width=3, stroke_fill="#000")
     base = H - (330 if story else 72)
