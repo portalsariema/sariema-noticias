@@ -325,7 +325,7 @@ def materia(n):
     link = f'{URL or CFG["origem"]}/noticia/{n["slug"]}/'
     comp = f'https://wa.me/?text={quote(n["titulo"] + " " + link)}'
     m = f'''<article class="materia caixa"><header><span class="meta">{chapeu(n)}</span><h1>{e(n["titulo"])}</h1><p class="linhafina">{e(n["linha"])}</p>
-<div class="assina"><span>Redação</span><time datetime="{n["data"]}">{quando(n)}</time>{f'<button id="ouvir">{IC["som"]}Ouvir</button>' if W("leitor") else ""}<a href="{comp}" target="_blank" rel="noopener">{IC["zap"]}Enviar</a></div></header>
+<div class="assina"><span>Redação {NOME} {SOBRE}</span><time datetime="{n["data"]}">{quando(n)}</time>{f'<button id="ouvir">{IC["som"]}Ouvir</button>' if W("leitor") else ""}<a href="{comp}" target="_blank" rel="noopener">{IC["zap"]}Enviar</a></div></header>
 {f'<p class="marca-pat">Conteúdo pago por {e(n["patrocinado"])}</p>' if n.get("patrocinado") else ""}<figure>{capa(n, raiz, True, True)}{"<figcaption>Imagem ilustrativa feita por IA</figcaption>" if n.get("ia") else f'<figcaption>{e(n["credito"])}</figcaption>' if n.get("credito") else ""}</figure><div class="grade"><div class="texto">{"".join(blocos)}
 {f'<p class="fonte"><b>Fonte:</b> {e(n["fonte"])}</p>' if n["fonte"] else ""}
 {CONVITE}<a class="cta" href="{zap("Sobre a matéria: " + n["titulo"])}" target="_blank" rel="noopener">{IC["zap"]}<span><b>Sabe mais sobre este assunto?</b>Fale com a redação: {CFG["whatsapp_mostra"]}</span></a>{comentarios(n)}</div>
