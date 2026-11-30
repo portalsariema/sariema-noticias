@@ -25,4 +25,4 @@ jobs:
       - name: Testar API do painel
         run: node --test cloud/tests/worker.test.mjs
       - name: Verificar sintaxe dos scripts de migração
-        run: python -m py_compile cloud/migrar_materias.py cloud/migrar_portal.py
+        run: python -m py_compile cloud/migrar_materias.py cloud/migrar_portal.py cloud/exportar_nuvem.py
