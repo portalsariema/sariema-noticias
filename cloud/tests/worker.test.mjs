@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { criar } from "./falso.mjs";
 
 const fonte = await readFile(new URL("../worker.js", import.meta.url), "utf8");
-const { default: worker, paraBlocos, paraTexto, lerRss, importarRss, rodarFila, buscaPautas, publicaAgendadas, publicaRelevante, legendaAuto, fotoOficial, combina, trocaIlustracao, parecido, numerosOk, DURO } = await import("data:text/javascript;base64," + Buffer.from(fonte).toString("base64"));
+const { default: worker, paraBlocos, paraTexto, lerRss, importarRss, rodarFila, buscaPautas, publicaAgendadas, publicaRelevante, legendaAuto, fotoOficial, combina, cidadesDe, trocaIlustracao, parecido, numerosOk, DURO } = await import("data:text/javascript;base64," + Buffer.from(fonte).toString("base64"));
 const O = "https://painel-teste.pages.dev";
 const env = { ALLOWED_ORIGIN: O, SUPABASE_URL: "https://projeto-teste.supabase.co", SUPABASE_ANON_KEY: "anon-test", SUPABASE_SERVICE_ROLE_KEY: "service-role-test", ADMIN_EMAIL: "dono@sariema.test" };
 const real = globalThis.fetch;
@@ -221,6 +221,10 @@ test("foto: órgão público com crédito entra; foto de imprensa não", () => {
   assert.deepEqual(fotoOficial(fig("Emater-MG / Divulgação"), "https://www.agenciaminas.mg.gov.br/n"), { u: "https://www.agenciaminas.mg.gov.br/a.jpg", credito: "Foto: Emater-MG / Divulgação" });
   assert.equal(fotoOficial(fig("Prefeitura de Patos de Minas"), "https://patoshoje.com.br/n").credito, "Foto: Prefeitura de Patos de Minas");
   assert.equal(fotoOficial(fig("João da Silva / Patos Hoje"), "https://patoshoje.com.br/n"), null); assert.equal(fotoOficial(fig("Reprodução / redes sociais da Prefeitura"), "https://patoshoje.com.br/n"), null); assert.equal(fotoOficial("<p>nada</p>", "https://patoshoje.com.br/n"), null);
+  assert.equal(fotoOficial('<img src="/img/logo.png"><img src="/fotos/a.jpg">', "https://www.vazante.mg.gov.br/n", "Prefeitura de Vazante").credito, "Foto: Prefeitura de Vazante / Divulgação");
+  assert.equal(fotoOficial('<meta property="og:image" content="/wp-content/uploads/2026/b.jpg">', "https://patoshoje.com.br/n", "Patos Hoje", ""), null);
+  assert.equal(fotoOficial('<meta property="og:image" content="/wp-content/uploads/2026/b.jpg">', "https://patoshoje.com.br/n", "Patos Hoje", "patoshoje.com.br").credito, "Foto: Patos Hoje / Divulgação");
+  assert.deepEqual(cidadesDe("Medalha de Prata no atletismo", ""), []); assert.deepEqual(cidadesDe("Obra em Prata", ""), ["Prata"]); assert.deepEqual(cidadesDe("Empresa dá patrocínio", "Patrocínio de evento"), []); assert.deepEqual(cidadesDe("Feira em Coromandel", ""), ["Coromandel"]);
   assert.ok(combina("Coffee farms in Minas", "coffee farm")); assert.ok(!combina("Golf day", "coffee farm"));
 });
 test("troca a ilustração de IA antiga por foto ou pela arte própria", async () => {
@@ -235,8 +239,8 @@ test("agendada sai na hora e entra na fila das redes com a arte pronta", async (
   assert.equal(await publicaAgendadas(env), 1); assert.equal(b.T.sariema_materias[0].status, "publicado"); assert.deepEqual(b.T.sariema_fila.map(f => f.canal), ["instagram", "facebook", "story"]); assert.equal(await publicaAgendadas(env), 0);
 });
 test("robô publica sozinho: só a mais relevante, sem assunto delicado, com intervalo, horário e teto", async () => {
-  const b = cena(), ag = "2026-11-30T10:00", mk = (titulo, x) => ({ id: crypto.randomUUID(), slug: titulo.length + "x", titulo, status: "rascunho", criado_em: "2026-11-30", conteudo: { robo: true, reescrita: true, pauta: true, editoria: "servico", cidades: ["Coromandel"], tags: ["curso"], fonte: "Rede Hoje", data: "2026-11-30T09:00", linha: "Linha", corpo: [["p", "Texto"]], pontos: 3, ...x } });
-  b.T.sariema_materias.push(mk("Curso abre vagas"), mk("Feira começa sábado", { pontos: 9, legenda: "Gancho" }), mk("Homem morre em acidente", { pontos: 99 }), mk("Vereador discute projeto", { pontos: 50, editoria: "poder" }), mk("Sem reescrita", { pontos: 60, reescrita: false }), mk("Velha demais", { pontos: 70, data: "2026-11-28T09:00" }), mk("Fora da região", { pontos: 80, cidades: [] }));
+  const b = cena(), ag = "2026-11-30T10:00", mk = (titulo, x) => ({ id: crypto.randomUUID(), slug: titulo.length + "x", titulo, status: "rascunho", criado_em: "2026-11-30", conteudo: { robo: true, reescrita: true, pauta: true, editoria: "servico", cidades: ["Coromandel"], tags: ["curso"], fonte: "Rede Hoje", data: "2026-11-30T09:00", linha: "Linha", corpo: [["p", "Texto de Coromandel"]], capa: "nuvem-1", pontos: 3, ...x } });
+  b.T.sariema_materias.push(mk("Curso abre vagas"), mk("Feira começa sábado", { pontos: 9, legenda: "Gancho" }), mk("Homem morre em acidente", { pontos: 99 }), mk("Vereador discute projeto", { pontos: 50, editoria: "poder" }), mk("Sem reescrita", { pontos: 60, reescrita: false }), mk("Velha demais", { pontos: 70, data: "2026-11-28T09:00" }), mk("Fora da região", { pontos: 80, cidades: [] }), mk("Sem foto", { pontos: 90, capa: "" }), mk("Com ilustração", { pontos: 91, ia: true }), mk("Medalha de Prata", { pontos: 92, cidades: ["Prata"], corpo: [["p", "Atleta leva medalha de Prata"]] }));
   const C = d => b.T.sariema_config[0].dados = d, base = { widgets: { robo: true, autoshare: true }, wcfg: { robo: { publicar: true, por_dia: "2" }, autoshare: { automatico: true, instagram: true, facebook: true } } };
   C({ widgets: { robo: true }, wcfg: { robo: {} } }); assert.equal(await publicaRelevante(env, ag), null);
   C(base); assert.equal(await publicaRelevante(env, "2026-11-30T03:00"), null);
