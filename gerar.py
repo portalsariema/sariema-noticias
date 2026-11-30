@@ -411,9 +411,12 @@ def mapa_vivo():
             for c in n["cidades"][:2]:
                 if c in PINOS:
                     novas.setdefault(c, []).append(n)
-    ps = "".join(f'<a class="pnovo" data-c="{PINOS[c][2]}" href="noticia/{L[0]["slug"]}/" transform="translate({PINOS[c][0]} {PINOS[c][1]})" aria-label="Notícia nova em {e(c)}: {e(L[0]["titulo"])}"><title>{e(c)}: {e(L[0]["titulo"])}</title>{AVE_PINO}</a>' for c, L in sorted(list(novas.items())[:16], key=lambda x: PINOS[x[0]][1]))
+    ps = "".join(f'<a class="pnovo" data-c="{PINOS[c][2]}" href="noticia/{L[0]["slug"]}/" data-l="{e(json.dumps([[n["slug"], n["titulo"]] for n in L[:6]], ensure_ascii=False))}" data-n="{e(c)}" transform="translate({PINOS[c][0]} {PINOS[c][1]})" aria-label="Notícia nova em {e(c)}: {e(L[0]["titulo"])}"><title>{e(c)}: {e(L[0]["titulo"])}</title>{AVE_PINO}</a>' for c, L in sorted(list(novas.items())[:12], key=lambda x: PINOS[x[0]][1]))
     sv = MAPA[:MAPA.rindex("</svg>")] + f'<g class="pnovos">{ps}</g></svg>'
-    return f'<div class="mz" tabindex="-1">{sv}</div><div class="mzb"><button type="button" data-z="1" aria-label="Aproximar o mapa">+</button><button type="button" data-z="-1" aria-label="Afastar o mapa" disabled>−</button></div><template id="pinot"><svg>{AVE_PINO}</svg></template>'
+    q = len(novas)
+    rec = "".join(f'<li><a href="noticia/{L[0]["slug"]}/" data-c="{PINOS[c][2]}"><b>{e(c)}</b><time datetime="{L[0]["data"]}">{L[0]["data"][11:16].replace(":", "h")}</time></a></li>' for c, L in list(novas.items())[:3])
+    painel = f'<div class="hmv"><div class="hmc"><svg class="ave" viewBox="0 0 66 64" aria-hidden="true">{marcas.CAB}{marcas.BICO}{marcas.OLHO}</svg><svg class="ondas" viewBox="0 0 40 50" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" aria-hidden="true"><path d="M6 18q6 7 0 14"/><path d="M15 12q11 13 0 26"/><path d="M24 6q16 19 0 38"/></svg></div><p class="hmn"><b>{q}</b><span>{"cidade cantou" if q == 1 else "cidades cantaram"} nas últimas 24 horas</span></p><ul>{rec}</ul><div class="mzb"><button type="button" data-z="1" aria-label="Aproximar o mapa">+</button><button type="button" data-z="-1" aria-label="Afastar o mapa" disabled>−</button></div></div>'
+    return f'{painel}<div class="mz" tabindex="-1">{sv}</div><template id="pinot"><svg>{AVE_PINO}</svg></template>'
 
 
 def redes():

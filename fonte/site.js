@@ -9,6 +9,7 @@
   // data, menu e tempo
   const dt = $("#data"); if (dt) { const s = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }); dt.textContent = s[0].toUpperCase() + s.slice(1); }
   const ab = $(".abre"); ab && ab.addEventListener("click", () => ab.setAttribute("aria-expanded", $(".topo").classList.toggle("aberto")));
+  const lida = location.pathname.match(/\/noticia\/([^/]+)\//); if (lida) try { const v = JSON.parse(localStorage.getItem("vistas") || "[]"); localStorage.setItem("vistas", JSON.stringify([lida[1], ...v.filter(x => x !== lida[1])].slice(0, 300))); } catch {}
   // mapa: aproximar, arrastar e pino da sariema em notícia nova
   const mz = $(".mz"); if (mz) {
     const sv = $("svg", mz), bs = $$(".mzb button"), NZ = [1, 1.8, 3, 4.6]; let z = 0;
@@ -16,7 +17,7 @@
     bs.forEach(b => b.onclick = () => {
       const a = z, v = z ? [(mz.scrollLeft + mz.clientWidth / 2) / mz.scrollWidth, (mz.scrollTop + mz.clientHeight / 2) / mz.scrollHeight] : null;
       if (!a) mz.style.height = mz.offsetHeight + "px"; z = Math.max(0, Math.min(3, z + Number(b.dataset.z)));
-      mz.classList.toggle("z", z > 0); mz.style.setProperty("--z", NZ[z]); if (!z) mz.style.height = ""; bs[0].disabled = z === 3; bs[1].disabled = z === 0;
+      mz.classList.toggle("z", z > 0); $(".hmapa").classList.toggle("perto", z > 0); mz.style.setProperty("--z", NZ[z]); if (!z) mz.style.height = ""; bs[0].disabled = z === 3; bs[1].disabled = z === 0;
       if (z && v) { mz.scrollLeft = v[0] * mz.scrollWidth - mz.clientWidth / 2; mz.scrollTop = v[1] * mz.scrollHeight - mz.clientHeight / 2; } else if (z) centro();
     });
     let ini = null, andou = false;
@@ -24,11 +25,20 @@
     addEventListener("pointermove", e => { if (!ini) return; const dx = e.clientX - ini[0], dy = e.clientY - ini[1]; if (Math.abs(dx) + Math.abs(dy) > 5) andou = true; mz.scrollLeft = ini[2] - dx; mz.scrollTop = ini[3] - dy; });
     addEventListener("pointerup", () => ini = null); mz.addEventListener("dragstart", e => e.preventDefault());
     mz.addEventListener("click", e => { if (andou) { e.preventDefault(); andou = false; } }, true);
+    // pino some para quem já abriu a notícia (fica só neste aparelho)
+    const vistas = () => { try { return new Set(JSON.parse(localStorage.getItem("vistas") || "[]")); } catch { return new Set(); } };
+    const limpa = () => {
+      const v = vistas(); $$(".pnovo", sv).forEach(a => { let L = []; try { L = JSON.parse(a.dataset.l || "[]"); } catch {} const n = L.find(x => !v.has(x[0])); if (!n) return a.remove(); a.setAttribute("href", `${raiz}noticia/${n[0]}/`); a.setAttribute("aria-label", `Notícia nova em ${a.dataset.n || "sua região"}: ${n[1]}`); const t = $("title", a); if (t) t.textContent = `${a.dataset.n || ""}: ${n[1]}`; });
+      const q = $$(".pnovo", sv).length, hn = $(".hmn"); if (hn) { $("b", hn).textContent = q; $("b", hn).hidden = !q; $("span", hn).textContent = q ? (q === 1 ? "cidade com notícia que você ainda não viu" : "cidades com notícia que você ainda não viu") : "Você está em dia. Quando uma cidade cantar, a sariema aparece aqui."; }
+      $$(".hmv li a").forEach(x => x.closest("li").hidden = !$(`.pnovo[data-c="${CSS.escape(x.dataset.c)}"]`, sv));
+      $$(".hmv li a").forEach(x => { const p = $(`.pnovo[data-c="${CSS.escape(x.dataset.c)}"]`, sv); if (p) x.href = p.getAttribute("href"); });
+    };
+    limpa(); addEventListener("pageshow", limpa);
     document.addEventListener("sariema-pino", ev => {
       const { c, s, t } = ev.detail, g = $(`.nm [data-c="${CSS.escape(c)}"]`, sv), tp = $("#pinot"); if (!g || !tp) return;
       $(`.pnovo[data-c="${CSS.escape(c)}"]`, sv)?.remove(); const bb = $("text", g).getBBox(), a = document.createElementNS("http://www.w3.org/2000/svg", "a");
       a.setAttribute("class", "pnovo chega"); a.setAttribute("data-c", c); a.setAttribute("href", `${raiz}noticia/${encodeURIComponent(s)}/`); a.setAttribute("aria-label", "Notícia nova: " + t); a.setAttribute("transform", `translate(${bb.x + bb.width / 2} ${bb.y - 1})`);
-      a.append(tp.content.querySelector(".pz").cloneNode(true)); $(".pnovos", sv).append(a);
+      a.dataset.l = JSON.stringify([[s, t]]); a.dataset.n = $("text", g).textContent; a.append(tp.content.querySelector(".pz").cloneNode(true)); $(".pnovos", sv).append(a); limpa();
     });
   }
   const cl = $("#clima");
