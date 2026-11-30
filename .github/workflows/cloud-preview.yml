@@ -1,0 +1,35 @@
+name: Prévia do portal Sariema (sem publicação)
+
+on:
+  push:
+    branches: [painel-online-zero-custo]
+    paths:
+      - "dados/**"
+      - "config.json"
+      - "gerar.py"
+      - "marcas.py"
+      - "modulos.py"
+      - ".github/workflows/cloud-preview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-preview:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Gerar portal estático
+        run: python gerar.py
+      - name: Guardar prévia para conferência (não publica)
+        uses: actions/upload-artifact@v4
+        with:
+          name: sariema-portal-preview
+          path: publico/
+          retention-days: 7
