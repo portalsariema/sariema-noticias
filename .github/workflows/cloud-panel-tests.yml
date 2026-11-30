@@ -20,5 +20,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Verificar sintaxe da interface
+        run: node --check cloud/painel/painel.js
       - name: Testar API do painel
         run: node --test cloud/tests/worker.test.mjs
+      - name: Verificar sintaxe dos scripts de migração
+        run: python -m py_compile cloud/migrar_materias.py cloud/migrar_portal.py
