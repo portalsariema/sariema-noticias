@@ -31,7 +31,7 @@
 
   // anúncios: arquivo publicado + teste deste navegador
   async function anuncios() { let p = []; try { p = await (await fetch(raiz + "dados/anuncios.json", { cache: "no-store" })).json(); } catch {} return p; }
-  function elo(a, filho) { const u = ligacao(a.link), x = el(u ? "a" : "span", { className: "pago" }); if (u) Object.assign(x, { href: u, target: "_blank", rel: "noopener sponsored" }); x.append(filho); return x; }
+  function elo(a, filho) { const u = ligacao(a.link), x = el(u ? "a" : "span", { className: "pago" }); if (a.id) x.dataset.ad = a.id; if (u) Object.assign(x, { href: u, target: "_blank", rel: "noopener sponsored" }); x.append(filho); return x; }
   async function pintar() {
     const A = (await anuncios()).filter(a => a.de <= hoje() && a.ate >= hoje()), conta = {};
     $$("[data-vaga]").forEach(v => {
@@ -68,6 +68,11 @@
     bs.forEach(b => b.onclick = async () => { bs.forEach(x => x.disabled = true); try { const r = await manda("/publico/voto", { enquete: q.dataset.enq, opcao: Number(b.dataset.op) }); try { localStorage.setItem(k, "1"); } catch {} mostra(r); } catch (x) { bs.forEach(y => y.disabled = false); $("small", q).textContent = x.message; } });
     let ja; try { ja = localStorage.getItem(k); } catch {} if (ja) manda("/publico/voto?enquete=" + q.dataset.enq).then(mostra).catch(() => {}); });
   $$("form.recado").forEach(f => f.onsubmit = async e => { e.preventDefault(); const b = $("button", f), p = $("[role=status]", f); b.disabled = true; try { await manda("/publico/recado", { tipo: f.dataset.tipo, materia: f.dataset.mat, nome: f.nome.value, contato: f.contato.value, texto: f.texto ? f.texto.value : "", site: f.site.value, aceite: f.aceite.checked }); f.reset(); p.textContent = "Recebido. A redação vai ler."; } catch (x) { p.textContent = x.message; } b.disabled = false; });
+
+  // contagem de visitas: só o nome da página, sem cookie e sem identificar o leitor
+  const visita = p => { if (p && api && !/bot|crawl|spider|lighthouse|headless/i.test(navigator.userAgent) && navigator.doNotTrack !== "1" && location.protocol === "https:") fetch(api + "/publico/visita", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ p }), keepalive: true }).catch(() => {}); };
+  visita(document.body.dataset.v);
+  addEventListener("click", ev => { const x = ev.target.closest && ev.target.closest("[data-ad]"); if (x && document.body.dataset.v) visita("anuncio:" + x.dataset.ad); });
 
   // mídia kit
   const fm = $$(".fmts li"); const liga = li => { fm.forEach(x => x.classList.toggle("on", x === li)); $$(".mini [data-m]").forEach(m => m.classList.toggle("on", m.dataset.m === li.dataset.f)); };

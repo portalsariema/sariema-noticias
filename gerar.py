@@ -18,6 +18,10 @@ e = lambda t: html.escape(t or "", quote=True)
 
 EDIT = {"cidades": "Cidades", "estradas": "Estradas", "servico": "Serviço", "seguranca": "Segurança",
         "poder": "Poder", "saude": "Saúde", "campo": "Campo", "tempo": "Tempo", "esporte": "Esporte", "lazer": "Cultura e lazer", "negocios": "Negócios"}
+CATS = [c for c in CFG.get("cats") or [] if isinstance(c, dict) and re.fullmatch(r"[a-z0-9-]{2,30}", str(c.get("k", "")))]
+EDIT = {**{c["k"]: str(c["n"])[:40] for c in CATS}, **{k: v for k, v in EDIT.items() if k not in {c["k"] for c in CATS}}}
+MODS = CFG.get("mods") or {}
+EXTRA_MENU = [(str(x.get("t", ""))[:30], str(x.get("u", ""))) for x in CFG.get("menu") or [] if re.match(r"https?://", str(x.get("u", "")))]
 NOMES_CIDADE = ["Coromandel", "Patos de Minas", "Patrocínio", "Monte Carmelo", "Presidente Olegário",
                 "São Gotardo", "João Pinheiro", "Guimarânia", "Abadia dos Dourados"]
 NOMES_MAPA = json.loads((AQUI / "dados" / "mapa.json").read_text("utf-8"))
@@ -66,6 +70,7 @@ def carregar():
         achadas = [c for c in dict.fromkeys(NOMES_CIDADE + NOMES_MAPA) if re.search((r"(?i:\b(?:em|de|para|e|entre|prefeitura de)\s+)" if c in AMBIGUO else r"(?<!\w)") + rf"(?:{re.escape(c)}|{re.escape(c.upper())})(?!\w)", alvo)]
         n["cidades"] = list(dict.fromkeys(n["cidades"] + [c for c in achadas if c != "Coromandel" or n["tags"]]))
         n["titulo"] = caixa(n["titulo"])
+        n["editoria"] = n["editoria"] if n["editoria"] in EDIT else "cidades"
         n["fonte"] = re.sub(r"(?i)^fontes?:\s*", "", n["fonte"])
         if n["slug"].startswith("barro-invade"):
             n["editoria"] = "cidades"
@@ -75,7 +80,7 @@ def carregar():
 
 N = carregar()
 COM = {n["editoria"] for n in N}
-MENU = {k: v for k, v in EDIT.items() if k in COM or k in ("cidades", "estradas")}
+MENU = {k: v for k, v in EDIT.items() if (k in COM or k in ("cidades", "estradas")) and not any(c["k"] == k and c.get("menu") is False for c in CATS)}
 URL = CFG.get("endereco", "").rstrip("/")  # endereço público; vazio enquanto não há domínio
 VERSAO = datetime.now().strftime("%m%d%H%M%S")
 
@@ -93,6 +98,14 @@ IC = {
     "busca": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg>',
     "som": '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4.500v15l13-7.500z"/></svg>',
 }
+
+
+def VISITA(destino):
+    """Nome da página para a contagem, sem nada do leitor."""
+    if not W("estatisticas"):
+        return ""
+    d = destino.replace("index.html", "").strip("/")
+    return "capa" if not d else "noticia:" + d.split("/")[1] if d.startswith("noticia/") else "pagina:" + d if re.fullmatch(r"[a-z0-9/-]{1,60}", d) else ""
 
 
 def zap(texto):
@@ -165,17 +178,17 @@ def pagina(destino, titulo, miolo, desc="", raiz="", img="", extra="", classe=""
     ogimg = f'<meta property="og:image" content="{URL + "/" if URL else raiz}{img}"><meta name="twitter:card" content="summary_large_image">' if img else ""
     t = f"{titulo} | {NOME} {SOBRE}" if titulo else f"{NOME} {SOBRE}: {CFG['lema']}"
     doc = f'''<!doctype html><html lang="pt-BR" data-raiz="{raiz}" data-api="{API}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{e(t)}</title><meta name="description" content="{e(desc or CFG['descricao'])}">{robo}<meta property="og:title" content="{e(titulo or t)}"><meta property="og:description" content="{e(desc)}">{ogimg}<meta name="theme-color" content="#0b5233">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'{' https://cdn.onesignal.com https://api.onesignal.com' if OS_ID else ''}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' https://www.zapcoro.com.br{(' ' + '/'.join(_audio.split('/')[:3])) if RADIO else ''}; frame-src https://www.youtube-nocookie.com; connect-src 'self' {API} https://api.open-meteo.com{' https://onesignal.com https://api.onesignal.com' if OS_ID else ''}; base-uri 'self'; form-action 'self'"><meta name="referrer" content="strict-origin-when-cross-origin">
+<title>{e(t)}</title><meta name="description" content="{e(desc or CFG['descricao'])}">{robo}<meta property="og:title" content="{e(titulo or t)}"><meta property="og:description" content="{e(desc)}">{ogimg}{"".join(f'<meta name="{k}" content="{e(CFG[c])}">' for k, c in (("google-site-verification", "google_verificacao"), ("msvalidate.01", "bing_verificacao")) if CFG.get(c) and not raiz)}<meta name="theme-color" content="#0b5233">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'{' https://cdn.onesignal.com https://api.onesignal.com' if OS_ID else ''}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' https://fxhweyshnyzozubbtglu.supabase.co https://www.zapcoro.com.br{(' ' + '/'.join(_audio.split('/')[:3])) if RADIO else ''}; frame-src https://www.youtube-nocookie.com; connect-src 'self' {API} https://api.open-meteo.com{' https://onesignal.com https://api.onesignal.com' if OS_ID else ''}; base-uri 'self'; form-action 'self'"><meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="icon" href="{raiz}icone.svg">{f'<link rel="manifest" href="{raiz}manifest.json">' if W("app") else ""}<link rel="alternate" type="application/rss+xml" title="{NOME} {SOBRE}" href="{raiz}rss.xml"><link rel="preload" as="font" type="font/woff2" href="{raiz}fontes/archivo.woff2" crossorigin>
-<link rel="stylesheet" href="{raiz}estilo.css?v={VERSAO}">{extra}</head><body class="{classe}" data-oi="{1 if W("grito_entrada") else 0}">
+<link rel="stylesheet" href="{raiz}estilo.css?v={VERSAO}">{extra}</head><body class="{classe}" data-v="{VISITA(destino)}" data-oi="{1 if W("grito_entrada") else 0}">
 <a class="pular" href="#miolo">Ir para o conteúdo</a>
 <header class="topo"><div class="linha caixa"><span id="data"></span>{f'<a class="clima" id="clima" data-c="{_tc}" data-la="{_la}" data-lo="{_lo}" href="{raiz}editoria/tempo/">{_tc}</a><span class="pat" data-patrocinio="clima"></span>' if W("tempo") else ""}
 {TR_TOPO}<span class="redes">{f'<button type="button" id="grito" aria-pressed="false">{IC["sino"]}<span>Gritar notícia nova</span></button>' if W("grito_novo") else ""}<a href="https://www.instagram.com/{CFG['instagram']}/" target="_blank" rel="noopener">{IC['ig']}@{CFG['instagram']}</a><a href="{zap('Olá! Tenho uma notícia para mandar.')}" target="_blank" rel="noopener">{IC['zap']}Mandar notícia</a><a class="red" href="{raiz}redacao/" rel="nofollow">Painel</a></span></div>
 <div class="marca caixa"><a class="logo" href="{raiz}index.html" aria-label="{NOME} {SOBRE}, início">{AVE}<span><b>{NOME}{TM}</b><em>{SOBRE}</em></span></a><p class="lema">{CFG["lema"]}.</p>
 <form class="busca" role="search" action="{raiz}busca/"><label class="so-leitor" for="q">Buscar notícia</label><input id="q" name="q" type="search" placeholder="Buscar notícia"><button aria-label="Buscar">{IC['busca']}</button></form>
 <a class="bt anun" href="{raiz}anuncie/">Anuncie</a><button class="abre" aria-expanded="false" aria-controls="menu">Menu</button></div>
-<nav id="menu" class="menu" aria-label="Editorias"><div class="caixa">{menu}<a href="{raiz}guia/">Guia comercial</a><a href="{raiz}servicos/">Utilidades</a><a class="radar-l" href="{CFG['radar']}" target="_blank" rel="noopener">Radar BR-365</a></div></nav>
+<nav id="menu" class="menu" aria-label="Editorias"><div class="caixa">{menu}<a href="{raiz}guia/">Guia comercial</a><a href="{raiz}servicos/">Utilidades</a>{"".join(f'<a href="{e(u)}" target="_blank" rel="noopener">{e(t)}</a>' for t, u in EXTRA_MENU)}<a class="radar-l" href="{CFG['radar']}" target="_blank" rel="noopener">Radar BR-365</a></div></nav>
 <div class="cidades" aria-label="Cidades"><div class="caixa"><span>Sua região</span>{"".join(f'<a class="rg" href="{raiz}regiao/{slugar(r)}/">{r}</a>' for r in REGIOES)}<span>Sua cidade</span>{cid}</div></div></header>{URG(raiz)}{APURA}
 <main id="miolo">{miolo}</main>
 <footer class="pe"><div class="caixa"><div><span class="logo claro">{AVE}<span><b>{NOME}{TM}</b><em>{SOBRE}</em></span></span><p class="slogan">{CFG["lema"]}.</p><p>Jornalismo do Cerrado mineiro, feito em Coromandel.</p></div>
@@ -199,7 +212,7 @@ def chapeu(n):
     if n.get("patrocinado"):
         return f'<span class="chapeu patroc">Patrocinado</span><span class="lugar">{e(n["patrocinado"])}</span>'
     lugar = n["cidades"][0] if n["cidades"] else "Minas"
-    return f'<span class="chapeu ed-{n["editoria"]}">{EDIT[n["editoria"]]}</span><span class="lugar">{lugar}</span>'
+    return f'<span class="chapeu ed-{n["editoria"]}">{e(n.get("chapeu")) or EDIT[n["editoria"]]}</span><span class="lugar">{lugar}</span>'
 
 
 def card(n, raiz, tipo="card", linha=False, g=False, h="h3"):
@@ -313,6 +326,8 @@ def materia(n):
             blocos.append(f"<h2>{e(caixa(v))}</h2>")
         elif k == "audio" and re.match(r"arquivos/[\w.-]+\.mp3$", v):
             blocos.append(f'<audio controls preload="none" src="{raiz}{e(v)}"></audio>')
+        elif k == "audio" and v.startswith("https://fxhweyshnyzozubbtglu.supabase.co/storage/v1/object/public/sariema-media/"):
+            blocos.append(f'<audio controls preload="none" src="{e(v)}"></audio>')
         elif k == "video" and re.match(r"arquivos/[\w.-]+\.mp4$", v):
             blocos.append(f'<video controls preload="none" src="{raiz}{e(v)}"></video>')
         elif k == "video":
@@ -325,12 +340,19 @@ def materia(n):
     link = f'{URL or CFG["origem"]}/noticia/{n["slug"]}/'
     comp = f'https://wa.me/?text={quote(n["titulo"] + " " + link)}'
     m = f'''<article class="materia caixa"><header><span class="meta">{chapeu(n)}</span><h1>{e(n["titulo"])}</h1><p class="linhafina">{e(n["linha"])}</p>
-<div class="assina"><span>Redação {NOME} {SOBRE}</span><time datetime="{n["data"]}">{quando(n)}</time>{f'<button id="ouvir">{IC["som"]}Ouvir</button>' if W("leitor") else ""}<a href="{comp}" target="_blank" rel="noopener">{IC["zap"]}Enviar</a></div></header>
+<div class="assina"><span>{e(n.get("autor_nome")) or f"Redação {NOME} {SOBRE}"}</span><time datetime="{n["data"]}">{quando(n)}</time>{f'<button id="ouvir">{IC["som"]}Ouvir</button>' if W("leitor") else ""}<a href="{comp}" target="_blank" rel="noopener">{IC["zap"]}Enviar</a></div></header>
 {f'<p class="marca-pat">Conteúdo pago por {e(n["patrocinado"])}</p>' if n.get("patrocinado") else ""}<figure>{capa(n, raiz, True, True)}{"<figcaption>Imagem ilustrativa feita por IA</figcaption>" if n.get("ia") else f'<figcaption>{e(n["credito"])}</figcaption>' if n.get("credito") else ""}</figure><div class="grade"><div class="texto">{"".join(blocos)}
 {f'<p class="fonte"><b>Fonte:</b> {e(n["fonte"])}</p>' if n["fonte"] else ""}
 {CONVITE}<a class="cta" href="{zap("Sobre a matéria: " + n["titulo"])}" target="_blank" rel="noopener">{IC["zap"]}<span><b>Sabe mais sobre este assunto?</b>Fale com a redação: {CFG["whatsapp_mostra"]}</span></a>{comentarios(n)}</div>
-<div class="lado">{vaga("lateral", "300 × 250", "Quadro lateral", serio=serio)}<div class="cab"><h2>Leia também</h2></div><div class="lista curta">{"".join(card(x, raiz, "deitado") for x in par)}</div></div></div></article>'''
+<div class="lado">{vaga("lateral", "300 × 250", "Quadro lateral", serio=serio)}{MAIS_LIDAS(raiz, n["slug"])}<div class="cab"><h2>Leia também</h2></div><div class="lista curta">{"".join(card(x, raiz, "deitado") for x in par)}</div></div></div></article>'''
     pagina(f"noticia/{n['slug']}/index.html", n["titulo"], m, n["linha"], raiz, f'img/noticias/{n["capa"]}.webp' if n["capa"] else "", ld(n), "serio" if serio else "")
+
+
+def MAIS_LIDAS(raiz, fora=""):
+    arq = AQUI / "dados" / "maislidas.json"
+    S = {n["slug"]: n for n in N}
+    P = [S[s] for s in (json.loads(arq.read_text("utf-8")) if arq.exists() else []) if s in S and s != fora][:5] if W("estatisticas") else []
+    return f'<div class="cab"><h2>Mais lidas</h2></div><ol class="mlidas">{"".join(f"""<li><a href="{raiz}noticia/{n['slug']}/">{e(n['titulo'])}</a></li>""" for n in P)}</ol>' if len(P) > 2 else ""
 
 
 def formulario(tipo, botao, slug=""):
@@ -341,7 +363,7 @@ def formulario(tipo, botao, slug=""):
 
 
 def comentarios(n):
-    if not W("leitor_painel"):
+    if not W("leitor_painel") or n.get("sem_coment"):
         return ""
     arq = AQUI / "dados" / "comentarios.json"
     L = json.loads(arq.read_text("utf-8")).get(n["slug"], []) if arq.exists() else []
@@ -373,6 +395,16 @@ def alcance():
     base = URL or CFG["origem"]
     it = "".join(f"<item><title>{x(n['titulo'])}</title><link>{base}/noticia/{n['slug']}/</link><guid>{base}/noticia/{n['slug']}/</guid><description>{x(n['linha'])}</description><pubDate>{datetime.fromisoformat(n['data']).strftime('%a, %d %b %Y %H:%M:00')} -0300</pubDate></item>" for n in N[:30])
     (PUB / "rss.xml").write_text(f'<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>{NOME} {SOBRE}</title><link>{base}/</link><description>{x(CFG["descricao"])}</description><language>pt-br</language>{it}</channel></rss>', "utf-8")
+    for k, v in EDIT.items():
+        P = [n for n in N if n["editoria"] == k][:30]
+        (PUB / "rss").mkdir(exist_ok=True)
+        it2 = "".join(f"<item><title>{x(n['titulo'])}</title><link>{base}/noticia/{n['slug']}/</link><guid>{base}/noticia/{n['slug']}/</guid><description>{x(n['linha'])}</description></item>" for n in P)
+        (PUB / "rss" / f"{k}.xml").write_text(f'<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>{x(v)} | {NOME} {SOBRE}</title><link>{base}/editoria/{k}/</link><description>{x(v)}</description><language>pt-br</language>{it2}</channel></rss>', "utf-8")
+    ads = PUB / "ads.txt"
+    if re.fullmatch(r"pub-\d{10,20}", str(CFG.get("adsense_pub") or "")):
+        ads.write_text(f"google.com, {CFG['adsense_pub']}, DIRECT, f08c47fec0942fa0\n", "utf-8")
+    elif ads.exists():
+        ads.unlink()
     if URL:
         us = "".join(f"<url><loc>{URL}/{p}</loc></url>" for p in [""] + [f"editoria/{k}/" for k in MENU] + [f"cidade/{slugar(c)}/" for c in NOMES_CIDADE] + ["guia/", "anuncie/"]) + "".join(f"<url><loc>{URL}/noticia/{n['slug']}/</loc><lastmod>{n.get('mudou', n['data'])}:00-03:00</lastmod></url>" for n in N)
         (PUB / "sitemap.xml").write_text(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{us}</urlset>', "utf-8")
@@ -396,7 +428,7 @@ def alcance():
 
 
 def lista(destino, tit, itens, sub=""):
-    raiz = "../../"
+    raiz = "../" * destino.count("/")
     if itens:
         corpo = f'<div class="mosaico um">{card(itens[0], raiz, "card alto", True, True, "h2")}</div><div class="caixinha">{vaga("faixa", "970 × 250", "Faixa do meio")}</div><div class="quatro larga">{"".join(card(n, raiz) for n in itens[1:])}</div>'
     else:
@@ -421,7 +453,7 @@ FORMATOS = [
 def anuncie():
     fm = "".join(f'<li data-f="{k}"><button><b>{a}</b><span>{b}</span></button><p>{c}</p></li>' for k, a, b, c in FORMATOS)
     mini = '<div class="mini" aria-hidden="true"><i class="t"></i><u data-m="topo">Abertura</u><div><i class="g"></i><i class="p"></i></div><u class="fino" data-m="canto">O canto de hoje</u><div><i></i><i></i><i></i></div><u data-m="faixa">Faixa</u><div class="esc"><u class="selo" data-m="estradas">Editoria</u><i></i><i></i></div><div><i class="g b"></i><u class="q" data-m="lateral">Quadro</u></div><u class="meio" data-m="materia">Na matéria</u><u class="fino" data-m="rodape">Rodapé do celular</u></div>'
-    m = f'''<section class="vende"><div class="caixa"><h1>Cantou na Sariema, vendeu.</h1><p>Uma campanha só, em quatro lugares: portal, Instagram, WhatsApp e guia comercial da região.</p><a class="bt" href="{zap("Olá! Quero anunciar no portal. Pode me mandar os valores?")}" target="_blank" rel="noopener">{IC["zap"]}Pedir a tabela de valores</a>{AVE}</div></section>
+    m = f'''<section class="vende"><div class="caixa"><h1>{e(CFG.get("mk_titulo")) or "Cantou na Sariema, vendeu."}</h1><p>{e(CFG.get("mk_texto")) or "Uma campanha só, em quatro lugares: portal, Instagram, WhatsApp e guia comercial da região."}</p><a class="bt" href="{zap("Olá! Quero anunciar no portal. Pode me mandar os valores?")}" target="_blank" rel="noopener">{IC["zap"]}Pedir a tabela de valores</a>{AVE}</div></section>
 {f'<section class="sec clara"><div class="caixa numeros">{"".join(f"<div><b>{e(CFG[k])}</b><span>{r}</span></div>" for k, r in (("acessos", "acessos por mês"), ("seguidores", "seguidores somados")) if CFG.get(k))}<small>Fonte: {e(CFG["fonte_audiencia"])}</small></div></section>' if CFG.get("fonte_audiencia") and (CFG.get("acessos") or CFG.get("seguidores")) else ""}<section class="sec"><div class="caixa formatos"><div><div class="cab"><h2>Onde a sua marca aparece</h2></div><ol class="fmts">{fm}</ol></div>{mini}</div></section>
 <section class="sec clara"><div class="caixa"><div class="cab"><h2>Três jeitos de entrar</h2></div><div class="pacotes">
 <div><h3>Presença</h3><p>Para quem quer ser achado.</p><ul><li>Cartão no guia comercial</li><li>Quadro lateral em rodízio</li><li>Um story por mês no @{CFG["instagram"]}</li></ul></div>
@@ -477,7 +509,7 @@ def ficha(m, i, raiz):
     tit = e(i[M["titulo"]])
     sel = {"eventos": br(i.get("data")) + (f" até {br(i['ate'])}" if i.get("ate") else "") + (f", {i['hora'].replace(':', 'h')}" if i.get("hora") else ""), "vagas": f"Até {br(i.get('ate'))}", "concursos": f"Inscrição até {br(i.get('ate'))}", "licitacoes": f"Abertura {br(i.get('ate'))}", "futebol": ", ".join(x for x in (br(i.get("data")), i.get("hora", "").replace(":", "h"), i.get("situacao", "")) if x), "equipes": i.get("cidade", ""), "enquetes": f"Vote até {br(i.get('ate'))}",
            "cupons": f"Vale até {br(i.get('ate'))}", "farmacias": f"{br(i.get('data'))} a {br(i.get('ate'))}", "guia": i.get("ramo", ""), "classificados": i.get("tipo", ""), "notas": f"{i.get('tipo', '')}, {br(i.get('data'))}", "legal": f"{i.get('secao', '')} {br(i.get('data'))}".strip(), "colunas": i.get("autor", "")}.get(m, br(i.get("data", "")))
-    linhas = "".join(f"<span>{e(str(i[k]))}</span>" for k in ("empresa", "orgao", "programa", "cidade", "local", "endereco", "horario", "salario", "vagas", "preco", "numero", "valor") if i.get(k) and k != M["titulo"])
+    linhas = "".join(f"<span>{e(str(i[k]))}</span>" for k in ("categoria", "empresa", "orgao", "programa", "cidade", "local", "endereco", "horario", "salario", "vagas", "preco", "numero", "valor") if i.get(k) and k != M["titulo"])
     tx = "".join(f"<p>{e(x)}</p>" for x in re.split(r"\n+", i.get("texto", "")) if x.strip()) if m != "colunas" else ""
     if i.get("regras"):
         tx += f"<p>{e(i['regras'])}</p>"
@@ -488,7 +520,7 @@ def ficha(m, i, raiz):
     if i.get("link"):
         bts += f'<a class="bt oco" href="{e(i["link"])}" target="_blank" rel="noopener nofollow">{dict(concursos="Edital", vagas="Inscrever-se", podcasts="Ouvir", cameras="Assistir", licitacoes="Ver no site oficial").get(m, "Saber mais")}</a>'
     if i.get("pdf"):
-        bts += f'<a class="bt oco" href="{raiz}{e(i["pdf"])}" target="_blank" rel="noopener">Abrir PDF</a>'
+        bts += f'<a class="bt oco" href="{"" if i["pdf"].startswith("http") else raiz}{e(i["pdf"])}" target="_blank" rel="noopener">Abrir PDF</a>'
     if m == "colunas":
         bts += f'<a class="bt oco" href="{raiz}colunas/{i["id"]}/">Ler a coluna</a>'
     if m == "futebol":
@@ -509,6 +541,8 @@ def paginas_modulos():
     ativos = []
     for m, M in modulos.MODULOS.items():
         shutil.rmtree(PUB / m, ignore_errors=True)
+        if MODS.get(m) is False:
+            continue
         L = vivos(m)
         if not L and m != "guia":
             continue
@@ -531,7 +565,7 @@ def utilidades():
     col = []
     f = [i for i in vivos("farmacias") if i["data"] <= HOJE]
     for m, tit, L in (("farmacias", "Farmácia de plantão", f), ("eventos", "Agenda", vivos("eventos")), ("vagas", "Vagas de emprego", vivos("vagas")), ("concursos", "Concursos", vivos("concursos")), ("enquetes", "Enquetes", vivos("enquetes")), ("futebol", "Futebol", vivos("futebol")), ("cupons", "Cupons", vivos("cupons")), ("notas", "Notas", vivos("notas")), ("colunas", "Colunas", vivos("colunas")), ("classificados", "Classificados", vivos("classificados")), *([("licitacoes", "Licitações", vivos("licitacoes"))] if W("licitacoes") else [])):
-        if L:
+        if L and MODS.get(m) is not False:
             M = modulos.MODULOS[m]
             col.append(f'<div><h3><a href="{m}/">{tit}</a></h3><ul>' + "".join(f'<li><a href="{m}/#i{i["id"]}"><time>{br(i["data"])[:5] if i.get("data") else "até " + br(i["ate"])[:5] if i.get("ate") else ""}</time><b>{e(i[M["titulo"]])}</b></a></li>' for i in L[:4]) + "</ul></div>")
     return f'<section class="sec util"><div class="caixa"><div class="cab"><h2>Utilidades</h2><a href="servicos/">Ver todas</a></div><div class="utc">{"".join(col[:4])}</div></div></section>' if col else ""
@@ -541,10 +575,12 @@ def tv():
     """Mídia indoor: página para deixar aberta na televisão do comércio. Roda notícias e anúncios."""
     L = [dict(t=n["titulo"], e=EDIT[n["editoria"]], l=(n["cidades"] or ["Minas"])[0], c=n["capa"]) for n in N[:14] if n["capa"] and not DURO.search(n["titulo"] + " " + n["linha"])]
     (PUB / "dados").mkdir(exist_ok=True)
+    tl = AQUI / "dados" / "telas.json"
+    (PUB / "dados" / "telas.json").write_text(tl.read_text("utf-8") if tl.exists() else "{}", "utf-8")
     (PUB / "dados" / "tv.json").write_text(json.dumps(L, ensure_ascii=False), "utf-8")
     (PUB / "tv").mkdir(exist_ok=True)
     shutil.copy(AQUI / "fonte" / "tv.js", PUB / "tv.js")
-    (PUB / "tv" / "index.html").write_text(f'<!doctype html><html lang="pt-BR" data-raiz="../"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta http-equiv="Content-Security-Policy" content="default-src \'self\'; style-src \'self\' \'unsafe-inline\'; img-src \'self\' data:"><title>{NOME} na TV</title><link rel="stylesheet" href="../estilo.css?v={VERSAO}"></head><body class="tvb"><div id="tv"></div><footer><span class="logo claro">{AVE}<span><b>{NOME}{TM}</b><em>{SOBRE}</em></span></span><strong>{CFG["lema"]}.</strong><time id="hora"></time></footer><script src="../tv.js?v={VERSAO}" defer></script></body></html>', "utf-8")
+    (PUB / "tv" / "index.html").write_text(f'<!doctype html><html lang="pt-BR" data-raiz="../" data-api="{API}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta http-equiv="Content-Security-Policy" content="default-src \'self\'; connect-src \'self\' {API}; style-src \'self\' \'unsafe-inline\'; img-src \'self\' data:"><title>{NOME} na TV</title><link rel="stylesheet" href="../estilo.css?v={VERSAO}"></head><body class="tvb"><div id="tv"></div><footer><span class="logo claro">{AVE}<span><b>{NOME}{TM}</b><em>{SOBRE}</em></span></span><strong>{CFG["lema"]}.</strong><time id="hora"></time></footer><script src="../tv.js?v={VERSAO}" defer></script></body></html>', "utf-8")
 
 
 def fixas():
@@ -552,7 +588,7 @@ def fixas():
     tx = lambda tit, corpo: f'<section class="sec"><div class="caixa"><div class="cab grande"><h1>{tit}</h1></div><div class="texto">{corpo}</div></div></section>'
     w, ms = zap("Olá! Falo sobre o portal."), CFG["whatsapp_mostra"]
     pagina("sobre/index.html", "Quem somos", tx("Quem somos", f'''<p>{NOME} {SOBRE} cobre o Cerrado mineiro: Alto Paranaíba, Triângulo Mineiro e Noroeste de Minas, a partir de Coromandel. É feito em Coromandel.</p>
-<h2>Como trabalhamos</h2><ul><li>Toda matéria diz de onde veio a informação.</li><li>Imagem feita por IA leva aviso.</li><li>Conteúdo pago é marcado como publicidade. Anunciar não compra nem muda notícia.</li><li>Quem é citado pode responder; o espaço fica aberto.</li></ul>
+{"".join(f"<p>{e(x)}</p>" for x in CFG.get("texto_sobre", "").splitlines() if x.strip())}<h2>Como trabalhamos</h2><ul><li>Toda matéria diz de onde veio a informação.</li><li>Imagem feita por IA leva aviso.</li><li>Conteúdo pago é marcado como publicidade. Anunciar não compra nem muda notícia.</li><li>Quem é citado pode responder; o espaço fica aberto.</li></ul>
 {"<h2>Expediente</h2><ul>" + "".join(f"<li>{e(x)}</li>" for x in CFG["expediente"].splitlines() if x.strip()) + "</ul>" if CFG.get("expediente") else ""}<h2>Achou um erro?</h2><p>Mande o link da matéria e o que está errado para o <a href="{w}">WhatsApp {ms}</a>. Corrigimos e avisamos no texto quando a mudança altera a informação.</p>'''), "Quem faz o portal e como trabalha.", "../")
     lg = zap("Olá! Quero exercer um direito da LGPD sobre os meus dados. Meu pedido é: ")
     quem = f'{e(TITULAR)}{", " + e(CFG["documento"]) if CFG.get("documento") else ""}'
@@ -567,18 +603,18 @@ def fixas():
 <tr><td>Dados do acesso ao YouTube, só se você tocar no vídeo</td><td>Exibir o vídeo</td><td>Consentimento (art. 7º, I)</td></tr>
 <tr><td>Nome, telefone, relato, fotos e vídeos que você manda</td><td>Apurar e publicar notícia</td><td>Consentimento; uso jornalístico (art. 4º, II)</td></tr>
 {LEITOR_LGPD}<tr><td>Nome, contato e dados de cobrança de anunciantes</td><td>Cumprir o contrato e emitir documentos</td><td>Contrato e obrigação legal (art. 7º, V e II)</td></tr></tbody></table></div>
-<p>Não usamos cookies próprios, contador de visitas, propaganda que persegue o leitor nem vendemos dados.</p>
+<p>{"Contamos visitas por página e por dia, sem guardar endereço IP, aparelho ou histórico de quem lê." if W("estatisticas") else ""} Não usamos cookies próprios, propaganda que persegue o leitor nem vendemos dados.</p>
 <p>A lembrança de que você já ouviu o grito da entrada, ou de que o desligou, também fica só no seu aparelho.</p><h2 id="envio">O que você manda para a redação</h2><p>Só publicamos seu nome ou imagem com a sua autorização ou quando houver interesse público. Relato e contato ficam com a redação enquanto a apuração e a responsabilidade pela matéria exigirem. Não mande dados de outra pessoa sem necessidade. Imagem que identifique criança ou adolescente recebe cuidado especial e, em regra, não é publicada.</p>
 <h2>Com quem os dados passam</h2><p>GitHub e YouTube (Estados Unidos), Open-Meteo (Europa) e WhatsApp, cada um com a sua política. Por isso pode haver transferência para fora do país. Vídeos antigos são carregados do ZapCoró. Também atendemos ordem de autoridade.</p>
 <h2>Seus direitos (art. 18)</h2><ul><li>Saber se usamos dados seus e ver quais são.</li><li>Corrigir o que estiver errado ou incompleto.</li><li>Pedir para anonimizar, bloquear ou apagar o que for excessivo ou irregular.</li><li>Levar os dados para outro serviço, quando couber.</li><li>Saber com quem foram compartilhados.</li><li>Retirar o consentimento e se opor ao uso.</li></ul><p>Peça pelo botão acima. Podemos confirmar a sua identidade antes de atender. Se não resolver, você pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD).</p>
 <h2>Notícia e proteção de dados</h2><p>A LGPD não se aplica ao uso de dados para fins exclusivamente jornalísticos (art. 4º, II, a). Mesmo assim, cuidamos para publicar só o necessário e analisamos pedidos de correção, resposta e retirada.</p>
-<h2>Segurança</h2><p>O site é entregue com conexão protegida. O painel da redação exige senha e os dados de anunciantes ficam fora do site público. Se houver incidente com risco para você, avisaremos como manda a lei.</p><p class="fonte">Atualizada em {datetime.now():%d/%m/%Y}.</p>"""), "Quais dados o portal usa, por quê e como pedir.", "../")
-    pagina("redacao/index.html", "Painel da redação", f'<section class="links"><div class="caixa"><h1>Painel da redação</h1><p class="abre-guia">O painel abre no computador da redação, com senha. Primeiro ligue o ABRIR-PAINEL, na pasta do portal.</p><a href="http://localhost:8770/">Entrar no painel</a></div></section>', "", "../", extra='<meta name="robots" content="noindex,nofollow">')
+<h2>Segurança</h2><p>O site é entregue com conexão protegida. O painel da redação exige senha e os dados de anunciantes ficam fora do site público. Se houver incidente com risco para você, avisaremos como manda a lei.</p>{"".join(f"<p>{e(x)}</p>" for x in CFG.get("texto_privacidade", "").splitlines() if x.strip())}<p class="fonte">Atualizada em {datetime.now():%d/%m/%Y}.</p>"""), "Quais dados o portal usa, por quê e como pedir.", "../")
+    pagina("redacao/index.html", "Painel da redação", f'<section class="links"><div class="caixa"><h1>Painel da redação</h1><p class="abre-guia">Acesso só para a equipe, com senha, no computador ou no celular.</p><a href="https://sariema-painel.pages.dev/" rel="nofollow">Entrar no painel</a></div></section>', "", "../", extra='<meta name="robots" content="noindex,nofollow">')
     pagina("termos/index.html", "Termos de uso", tx("Termos de uso", f"""<h2>Direitos autorais</h2><p>Textos, artes, mapa e logo do portal pertencem a {quem}. Fotos, vídeos e textos de terceiros pertencem aos seus autores. O canto da sariema segue a licença indicada no rodapé.</p>
 <h2>Pode</h2><ul><li>Compartilhar o link e as artes que publicamos nas redes.</li><li>Citar um trecho curto com o nome do portal e o link.</li><li>Usar o nosso quadro de notícias e o RSS no seu site.</li></ul>
 <h2>Não pode</h2><ul><li>Copiar a matéria inteira, a foto ou a arte sem autorização.</li><li>Usar a marca como se fosse sua ou em nome do portal.</li></ul>
 <h2>Publicidade</h2><p>Anúncios e conteúdos pagos são identificados. O anunciante responde pela oferta, pelo preço e pela entrega.</p>
-<h2>Direito de resposta e retirada</h2><p>Se a sua obra ou o seu nome foi usado de forma indevida, fale no <a href="{w}">{ms}</a>, com o link e a explicação.</p>"""), "Regras de uso do portal.", "../")
+{"".join(f"<p>{e(x)}</p>" for x in CFG.get("texto_termos", "").splitlines() if x.strip())}<h2>Direito de resposta e retirada</h2><p>Se a sua obra ou o seu nome foi usado de forma indevida, fale no <a href="{w}">{ms}</a>, com o link e a explicação.</p>"""), "Regras de uso do portal.", "../")
     raiz = (URL + "/") if URL else "./"
     pagina("404.html", "Página não encontrada", f'<section class="sec"><div class="caixa"><div class="cab grande"><h1>Essa a sariema não achou</h1></div><p class="abre-guia">A página mudou de lugar ou não existe.</p><a class="bt" href="{raiz}index.html">Ir para as notícias</a></div></section>', "", raiz, extra='<meta name="robots" content="noindex">')
 
@@ -592,7 +628,7 @@ def busca():
 def main():
     for d in ("noticia", "editoria", "cidade", "regiao"):
         shutil.rmtree(PUB / d, ignore_errors=True)
-    (PUB / "estilo.css").write_text((AQUI / "fonte" / "fontes.css").read_text("utf-8") + (AQUI / "fonte" / "estilo.css").read_text("utf-8") + (":root{" + "".join(f"--{k}:{v};" for k, v in CFG.get("cores", {}).items() if k in marcas.CORES and re.fullmatch(r"#[0-9a-f]{6}", v)) + "}" if CFG.get("cores") else ""), "utf-8")
+    (PUB / "estilo.css").write_text((AQUI / "fonte" / "fontes.css").read_text("utf-8") + (AQUI / "fonte" / "estilo.css").read_text("utf-8") + (":root{" + "".join(f"--{k}:{v};" for k, v in CFG.get("cores", {}).items() if k in marcas.CORES and re.fullmatch(r"#[0-9a-f]{6}", v)) + "}" if CFG.get("cores") else "") + "".join(f".ed-{c['k']}{{color:{c['cor']}}}" for c in CATS if re.fullmatch(r"#[0-9a-fA-F]{6}", str(c.get("cor", "")))), "utf-8")
     for f in ("site.js", "som.js"):
         shutil.copy(AQUI / "fonte" / f, PUB / f)
     (PUB / "som").mkdir(exist_ok=True)
@@ -602,8 +638,13 @@ def main():
     home()
     for n in N:
         materia(n)
-    for k, v in MENU.items():
-        lista(f"editoria/{k}/index.html", v, [n for n in N if n["editoria"] == k], f'<span class="pat" data-patrocinio="{k}"></span>')
+    for k, v in {**MENU, **{k: v for k, v in EDIT.items() if k in COM}}.items():
+        P = [n for n in N if n["editoria"] == k]
+        subs = [s for c in CATS if c["k"] == k for s in c.get("subs") or [] if any(n.get("sub") == s for n in P)]
+        ch = "".join(f'<a href="{{0}}{slugar(s)}/">{e(s)}</a>' for s in subs)
+        lista(f"editoria/{k}/index.html", v, P, f'<span class="pat" data-patrocinio="{k}"></span>' + (f'<nav class="subs" aria-label="Subcategorias">{ch.replace("{0}", "")}</nav>' if ch else ""))
+        for s in subs:
+            lista(f"editoria/{k}/{slugar(s)}/index.html", f"{v}: {e(s)}", [n for n in P if n.get("sub") == s])
     for c in dict.fromkeys(NOMES_CIDADE + NOMES_MAPA):
         lista(f"cidade/{slugar(c)}/index.html", c, [n for n in N if c in n["cidades"]])
     for r in REGIOES:
