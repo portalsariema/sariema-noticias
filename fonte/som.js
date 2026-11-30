@@ -18,7 +18,7 @@
   const trecho = n => gravado[n] = gravado[n] || fetch(raiz + "som/" + n + ".mp3").then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => ctx.decodeAudioData(b)).catch(() => null);
   function ligar() {
     if (!ctx) { ctx = new AC(); const l = ctx.createDynamicsCompressor(); l.threshold.value = -10; l.ratio.value = 12; l.attack.value = .003; saida = ctx.createGain(); saida.gain.value = .85; saida.connect(l).connect(ctx.destination); }
-    return ctx.state === "suspended" ? ctx.resume() : Promise.resolve();
+    return ctx.state !== "running" ? ctx.resume() : Promise.resolve();
   }
   function pio(c, destino, t, f, d, v, lado) {
     const g = c.createGain(), pan = c.createStereoPanner(), bq = c.createBiquadFilter(); pan.pan.value = lado; bq.type = "bandpass"; bq.frequency.setValueAtTime(f * 1.3, t); bq.frequency.linearRampToValueAtTime(f * 2, t + d * .35); bq.frequency.linearRampToValueAtTime(f * 1.2, t + d); bq.Q.value = .8;
@@ -36,8 +36,12 @@
     if (K.chuva) { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = ruido(c, K.chuva); f.type = "highpass"; f.frequency.value = 1800; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.07, t0 + .5); g.gain.setValueAtTime(.07, t0 + K.chuva - .8); g.gain.linearRampToValueAtTime(0, t0 + K.chuva); s.connect(f).connect(g).connect(destino); s.start(t0); }
     return fim + .5;
   }
-  async function cantar(nome) {
-    if (parar) parar(); const meu = ++pedido; await ligar(); const real = await Promise.race([trecho(nome), new Promise(r => setTimeout(r, 2500, null))]); if (meu !== pedido) return;
+  async function cantar(nome, toque) {
+    if (parar) parar(); const meu = ++pedido;
+    if (toque) try { // no botão, toca como música: sai mesmo com o iPhone no silencioso
+      const a = new Audio(raiz + "som/" + nome + ".mp3"); a.volume = .9; await a.play(); if (meu !== pedido) return a.pause();
+      return new Promise(ok => { const fim = () => { a.pause(); parar = null; ok(); }; a.onended = a.onerror = fim; parar = fim; });
+    } catch {} await ligar(); const real = await Promise.race([trecho(nome), new Promise(r => setTimeout(r, 2500, null))]); if (meu !== pedido) return;
     const g = ctx.createGain(); g.connect(saida); let seg; if (real) { const f = ctx.createBufferSource(); f.buffer = real; f.connect(g); f.start(); seg = real.duration; } else seg = compor(ctx, g, nome);
     return new Promise(ok => { const tm = setTimeout(fim, seg * 1000); function fim() { clearTimeout(tm); g.gain.cancelScheduledValues(ctx.currentTime); g.gain.setTargetAtTime(0, ctx.currentTime, .04); setTimeout(() => g.disconnect(), 400); parar = null; ok(); } parar = fim; });
   }
@@ -46,17 +50,17 @@
   // botões das seções
   document.querySelectorAll(".pia").forEach(b => b.addEventListener("click", async () => {
     if (b.classList.contains("on")) { pedido++; b.classList.remove("on"); return parar && parar(); }
-    document.querySelectorAll(".pia.on").forEach(x => x.classList.remove("on")); b.classList.add("on"); try { await cantar(b.dataset.som); } catch {} b.classList.remove("on");
+    document.querySelectorAll(".pia.on").forEach(x => x.classList.remove("on")); b.classList.add("on"); try { await cantar(b.dataset.som, true); } catch {} b.classList.remove("on");
   }));
   addEventListener("pagehide", () => parar && parar());
 
   // boas-vindas: um grito por visita. Se o navegador segurar o som, sai no primeiro toque. Nunca ao lado de tragédia.
   const ouvi = () => { try { return sessionStorage.getItem("oi"); } catch { return "1"; } }, marca = () => { try { sessionStorage.setItem("oi", "1"); } catch {} };
   if (document.body.dataset.oi === "1" && !ouvi() && guarda.ler("mudo") !== "1" && !document.body.classList.contains("serio")) {
-    const oi = async () => { if (ouvi()) return; try { await Promise.race([ligar(), new Promise((_, n) => setTimeout(n, 400))]); } catch {} if (ctx && ctx.state === "running" && !ouvi()) { marca(); solta(); cantar("grito").catch(() => {}); } };
+    const oi = async () => { if (ouvi()) return; try { await Promise.race([ligar(), new Promise((_, n) => setTimeout(n, 400))]); } catch {} if (ctx && ctx.state === "running" && !ouvi()) { marca(); solta(); const t0 = Date.now(); addEventListener("pagehide", () => { if (Date.now() - t0 < 900) try { sessionStorage.removeItem("oi"); } catch {} }, { once: true }); cantar("grito").catch(() => {}); } };
     const toque = e => { if (e.target.closest && e.target.closest(".pia,#toca,#ouvir,#grito,#mudo,video")) { marca(); return solta(); } oi(); };
-    const solta = () => ["pointerup", "keydown"].forEach(k => removeEventListener(k, toque, true));
-    ["pointerup", "keydown"].forEach(k => addEventListener(k, toque, true)); oi();
+    const solta = () => ["pointerup", "touchend", "click", "keydown"].forEach(k => removeEventListener(k, toque, true));
+    ["pointerup", "touchend", "click", "keydown"].forEach(k => addEventListener(k, toque, true)); oi();
   }
   const mu = document.querySelector("#mudo"); if (mu) { const pm = () => { const m = guarda.ler("mudo") === "1"; mu.textContent = m ? "Ligar o grito da entrada" : "Tirar o grito da entrada"; }; pm(); mu.onclick = () => { guarda.por("mudo", guarda.ler("mudo") === "1" ? "0" : "1"); if (parar) parar(); pm(); }; }
 
@@ -65,7 +69,7 @@
   let ligado = guarda.ler("grito") === "1", conhece = null; const titulo = document.title;
   const pinta = () => { bt.setAttribute("aria-pressed", ligado); bt.lastChild.textContent = ligado ? "Grito ligado" : "Gritar notícia nova"; };
   pinta();
-  bt.addEventListener("click", () => { ligado = !ligado; guarda.por("grito", ligado ? "1" : "0"); pinta(); if (ligado) cantar("grito"); else parar && parar(); });
+  bt.addEventListener("click", () => { ligado = !ligado; guarda.por("grito", ligado ? "1" : "0"); pinta(); if (ligado) cantar("grito", true).catch(() => {}); else parar && parar(); });
   if (ligado) ["pointerdown", "keydown"].forEach(t => addEventListener(t, () => ligar().catch(() => {}), { once: true })); // o navegador só libera som depois do 1º toque
   function mostra(n) {
     av.replaceChildren(); const a = document.createElement("a"), s = document.createElement("small"), t = document.createElement("b"), x = document.createElement("button");
