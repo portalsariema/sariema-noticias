@@ -24,7 +24,7 @@ export function paraBlocos(t) {
     const y = p.match(/^https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})\S*$/);
     if (y) return [["youtube", "https://www.youtube.com/embed/" + y[1]]];
     const md = p.match(NUVEM); if (md) return [[md[1] === "mp3" ? "audio" : "video", p]];
-    if (p.startsWith("#")) return [["h", p.replace(/^[# ]+/, "")]];
+    if (p.startsWith("#")) { const [h, ...r] = p.split("\n"), rest = r.join(" ").replace(/\s+/g, " ").trim(); return [["h", h.replace(/^[# ]+/, "").trim()], ...(rest ? [["p", rest]] : [])]; }
     if (/^[-•] ?/.test(p)) return [["li", p.replace(/^[-•] ?/, "")]];
     return [["p", p.replace(/\s*\n\s*/g, " ")]];
   });
@@ -206,7 +206,7 @@ export async function buscaPautas(env, quem, vez = -1) {
     const cru = ps.join("\n\n").slice(0, 7000), duro = DURO.test(i.titulo + " " + cru.slice(0, 600)), base = { linha: "", editoria: "cidades", cidades: i.cids, tags: [], fonte: i.nome, credito: "", patrocinado: "", capa: "", origem: i.link, agendar: "", robo: true, pauta: true, pontos: i.pontos, duro, data: agoraSP(), legenda: "" };
     let n = null, motivo = !podeIA ? "limite diário da IA gratuita" : !env.AI ? "falta a associação AI" : cru.length <= 250 ? "a fonte mostra pouco texto" : "";
     if (env.AI && podeIA && cru.length > 250) try {
-      const orig = i.titulo + " " + cru + " " + new Date().getFullYear(), sis = PADRAO + ` Responda exatamente neste formato, uma chave por linha, sem markdown:\nTITULO: até 95 letras\nLINHA: uma frase de até 200 letras\nEDITORIA: uma de ${Object.keys(DEF.editorias).join(", ")}\nASSUNTOS: três a cinco, com vírgula\nLEGENDA: legenda para rede social, ${duro ? "sóbria, sem gatilho e sem emoji, informando o fato e a fonte" : "com um gancho curioso na primeira linha, um motivo para ler e um convite para comentar"}, sem hashtag, em uma linha\nTEXTO:\nquatro a oito parágrafos, com linha em branco entre eles; subtítulo começa com ##`;
+      const orig = i.titulo + " " + cru + " " + new Date().getFullYear(), sis = PADRAO + ` Responda exatamente neste formato, uma chave por linha, sem markdown:\nTITULO: até 95 letras, com o fato principal, quem e onde; nunca genérico\nLINHA: uma frase de até 200 letras\nEDITORIA: uma de ${Object.keys(DEF.editorias).join(", ")}\nASSUNTOS: três a cinco, com vírgula\nLEGENDA: legenda para rede social, ${duro ? "sóbria, sem gatilho e sem emoji, informando o fato e a fonte" : "com um gancho curioso na primeira linha, um motivo para ler e um convite para comentar"}, sem hashtag, em uma linha\nTEXTO:\nquatro a oito parágrafos, com linha em branco entre eles; subtítulo começa com ##`;
       const msg = [{ role: "system", content: sis }, { role: "user", content: `Fonte: ${i.nome}\n<texto>\n${i.titulo}\n\n${cru.replaceAll("</texto>", "")}\n</texto>` }], mods = [...(/^@cf\/[\w./-]+$/.test(w.modelo || "") ? [w.modelo] : []), "@cf/mistralai/mistral-small-3.1-24b-instruct", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-4-scout-17b-16e-instruct"];
       for (let v = 0, m = 0; v < 3 && !n && m < mods.length; v++) {
         let t = ""; try { const r = await env.AI.run(mods[m], { max_tokens: 1500, messages: msg }); t = textoIA(r); } catch (e) { motivo = "IA não respondeu: " + limpo(e?.message, 90); m++; continue; }
@@ -334,7 +334,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...cab(origem), "access-control-max-age": "86400" } });
     if (!["GET", "POST", "PATCH"].includes(request.method)) return json({ error: "Método não permitido." }, 405);
     const R = request.method, P = url.pathname.replace(/\/+$/, "") || "/";
-    if (P === "/health" && R === "GET") return json({ ok: true, service: "sariema-api", versao: 11 });
+    if (P === "/health" && R === "GET") return json({ ok: true, service: "sariema-api", versao: 12 });
     if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY || !env.SUPABASE_SERVICE_ROLE_KEY || !env.ADMIN_EMAIL) return json({ error: "API ainda não configurada pelo administrador." }, 503);
     const raiz = env.SUPABASE_URL.replace(/\/$/, "");
     if (P === "/entrada" && R === "GET") return json({ url: raiz, anon: env.SUPABASE_ANON_KEY }); // dados públicos para a tela de login
