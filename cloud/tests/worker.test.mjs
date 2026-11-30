@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { criar } from "./falso.mjs";
 
 const fonte = await readFile(new URL("../worker.js", import.meta.url), "utf8");
-const { default: worker, paraBlocos, paraTexto, lerRss, importarRss, rodarFila, buscaPautas, publicaAgendadas, publicaRelevante, legendaAuto, parecido, numerosOk, DURO } = await import("data:text/javascript;base64," + Buffer.from(fonte).toString("base64"));
+const { default: worker, paraBlocos, paraTexto, lerRss, importarRss, rodarFila, buscaPautas, publicaAgendadas, publicaRelevante, legendaAuto, fotoOficial, combina, trocaIlustracao, parecido, numerosOk, DURO } = await import("data:text/javascript;base64," + Buffer.from(fonte).toString("base64"));
 const O = "https://painel-teste.pages.dev";
 const env = { ALLOWED_ORIGIN: O, SUPABASE_URL: "https://projeto-teste.supabase.co", SUPABASE_ANON_KEY: "anon-test", SUPABASE_SERVICE_ROLE_KEY: "service-role-test", ADMIN_EMAIL: "dono@sariema.test" };
 const real = globalThis.fetch;
@@ -202,12 +202,12 @@ test("disparo: publicar chama o GitHub com o segredo, e falha lá não derruba a
 const FEED = (t, d = new Date().toUTCString()) => `<rss><item><title>${t}</title><link>https://p.test/${t.length}</link><pubDate>${d}</pubDate><description>${"<p>A prefeitura de Coromandel entregou nesta segunda a obra da ponte, que custou 120 mil reais, e o trânsito foi liberado para os moradores do bairro logo cedo, segundo a secretaria.</p>".repeat(3)}</description></item></rss>`;
 const BOA = "TITULO: Ponte de Coromandel é liberada após obra de 120 mil reais\nLINHA: Passagem voltou a funcionar.\nEDITORIA: cidades\nASSUNTOS: ponte, obra\nLEGENDA: Você passa por ali? A ponte voltou.\nTEXTO:\n" + "Quem mora na região da ponte já pode passar de carro. A liberação veio com o fim do serviço, informou o portal de origem.\n\n".repeat(4);
 test("robô de pautas: reescreve, ilustra, não repete, recusa cópia e nunca publica", async () => {
-  const b = cena({ fora: async u => u.hostname === "patoshoje.com.br" ? new Response(FEED("Ponte entregue em Coromandel")) : u.hostname.endsWith("supabase.co") || u.hostname === "api.github.com" ? null : new Response("", { status: 404 }) });
+  const b = cena({ fora: async u => u.hostname === "patoshoje.com.br" ? new Response(FEED("Ponte entregue em Coromandel")) : u.hostname === "api.openverse.org" ? Response.json({ results: [{ title: "Woman on bridge", width: 1200, height: 800, url: "https://fotos.test/nao.jpg", thumbnail: "https://fotos.test/nao.jpg", license: "cc0", source: "x", creator: "y" }, { title: "Old bridges", width: 1200, height: 800, url: "https://fotos.test/a.jpg", thumbnail: "https://fotos.test/a.jpg", license: "cc0", source: "flickr", creator: "Fulano" }] }) : u.hostname === "fotos.test" ? new Response(Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(20000)])) : u.hostname.endsWith("supabase.co") || u.hostname === "api.github.com" ? null : new Response("", { status: 404 }) });
   assert.equal((await buscaPautas(env, "t")).ligado, false);
   b.T.sariema_config[0].dados = { widgets: { robo: true }, wcfg: { robo: { ilustrar: true } } };
-  const AI = (tx, im) => ({ run: async m => m.includes("flux") ? { image: im || Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(30)]).toString("base64") } : { response: tx } });
+  const AI = tx => ({ run: async (m, o) => { assert.ok(!m.includes("flux")); return { response: Array.isArray(o.messages[0].content) ? "YES" : /stock photo/.test(o.messages[0].content) ? "bridge\nriver bridge" : tx }; } });
   let r = await buscaPautas({ ...env, AI: AI(BOA) }, "t"); assert.equal(r.novas, 1);
-  let m = b.T.sariema_materias[0]; assert.equal(m.status, "rascunho"); assert.equal(m.conteudo.fonte, "Patos Hoje"); assert.equal(m.conteudo.ia, true); assert.match(m.conteudo.capa, /^nuvem-/); assert.ok(m.conteudo.legenda); assert.equal(m.conteudo.reescrita, true);
+  let m = b.T.sariema_materias[0]; assert.equal(m.status, "rascunho"); assert.equal(m.conteudo.fonte, "Patos Hoje"); assert.equal(m.conteudo.ia, false); assert.match(m.conteudo.capa, /^nuvem-/); assert.equal(m.conteudo.credito, "Imagem ilustrativa: Fulano/flickr, CC0"); assert.equal(m.conteudo.foto_url, "https://fotos.test/a.jpg"); assert.ok(m.conteudo.legenda); assert.equal(m.conteudo.reescrita, true);
   assert.equal((await buscaPautas({ ...env, AI: AI(BOA) }, "t")).novas, 0);
   for (const ruim of [BOA.replace("120 mil", "999 mil"), BOA + "A prefeitura de Coromandel entregou nesta segunda a obra da ponte, que custou 120 mil reais", "nada"]) { b.T.sariema_materias.length = 0; r = await buscaPautas({ ...env, AI: AI(ruim) }, "t"); assert.equal(r.novas, 0); assert.equal(r.so_pauta, 1); assert.ok(!JSON.stringify(b.T.sariema_materias).includes("entregou nesta segunda")); }
   b.T.sariema_materias.length = 0; assert.equal((await buscaPautas(env, "t", 1)).so_pauta, 0); // rodízio: a fonte é da vez 0
@@ -215,6 +215,18 @@ test("robô de pautas: reescreve, ilustra, não repete, recusa cópia e nunca pu
   assert.equal((await ped("/api/materias/" + b.T.sariema_materias[0].id, { m: "PATCH", corpo: { status: "publicado" } })).s, 400);
   assert.ok(DURO.test("Motociclista morre na BR-365")); assert.ok(!DURO.test("Feira de artesanato abre sábado"));
   assert.ok(numerosOk("custou 1.200,50", "foi 1.200,50.")); assert.ok(parecido("a b c d e f g h i j k l", "x a b c d e f g h i j k l"));
+});
+test("foto: órgão público com crédito entra; foto de imprensa não", () => {
+  const fig = c => `<meta property="og:image" content="https://x.test/og.jpg"><figure><img src="/a.jpg"><figcaption>Crédito: ${c} <a>Baixar imagem</a></figcaption></figure>`;
+  assert.deepEqual(fotoOficial(fig("Emater-MG / Divulgação"), "https://www.agenciaminas.mg.gov.br/n"), { u: "https://www.agenciaminas.mg.gov.br/a.jpg", credito: "Foto: Emater-MG / Divulgação" });
+  assert.equal(fotoOficial(fig("Prefeitura de Patos de Minas"), "https://patoshoje.com.br/n").credito, "Foto: Prefeitura de Patos de Minas");
+  assert.equal(fotoOficial(fig("João da Silva / Patos Hoje"), "https://patoshoje.com.br/n"), null); assert.equal(fotoOficial(fig("Reprodução / redes sociais da Prefeitura"), "https://patoshoje.com.br/n"), null); assert.equal(fotoOficial("<p>nada</p>", "https://patoshoje.com.br/n"), null);
+  assert.ok(combina("Coffee farms in Minas", "coffee farm")); assert.ok(!combina("Golf day", "coffee farm"));
+});
+test("troca a ilustração de IA antiga por foto ou pela arte própria", async () => {
+  const b = cena({ fora: async u => u.hostname.endsWith("supabase.co") || u.hostname === "api.github.com" ? null : new Response("", { status: 404 }) });
+  b.T.sariema_materias.push({ id: crypto.randomUUID(), slug: "x", titulo: "Feira", status: "publicado", criado_em: "2026-11-30", conteudo: { robo: true, ia: true, capa: "nuvem-1", origem: "https://patoshoje.com.br/n", credito: "Ilustração feita por IA" } });
+  const AI = { run: async () => ({ response: "market" }) }; assert.ok(await trocaIlustracao({ ...env, AI })); const c = b.T.sariema_materias[0].conteudo; assert.equal(c.ia, false); assert.equal(c.capa, ""); assert.equal(c.credito, ""); assert.equal(await trocaIlustracao({ ...env, AI }), null);
 });
 test("agendada sai na hora e entra na fila das redes com a arte pronta", async () => {
   const b = cena(), n = (await ped("/api/materias", { m: "POST", corpo: mat() })).d, img = "nuvem-11111111-1111-4111-8111-111111111111";
