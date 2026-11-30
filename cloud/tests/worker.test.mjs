@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { criar } from "./falso.mjs";
 
 const fonte = await readFile(new URL("../worker.js", import.meta.url), "utf8");
-const { default: worker, paraBlocos, paraTexto } = await import("data:text/javascript;base64," + Buffer.from(fonte).toString("base64"));
+const { default: worker, paraBlocos, paraTexto, lerRss, importarRss, rodarFila } = await import("data:text/javascript;base64," + Buffer.from(fonte).toString("base64"));
 const O = "https://painel-teste.pages.dev";
 const env = { ALLOWED_ORIGIN: O, SUPABASE_URL: "https://projeto-teste.supabase.co", SUPABASE_ANON_KEY: "anon-test", SUPABASE_SERVICE_ROLE_KEY: "service-role-test", ADMIN_EMAIL: "dono@sariema.test" };
 const real = globalThis.fetch;
@@ -74,7 +74,7 @@ test("anúncios", async () => {
 test("configurações, widgets, cores e logo", async () => {
   const b = cena(), C = x => ped("/api/config", { m: "PATCH", corpo: x });
   assert.equal((await C({ lema: "Novo", em_teste: false, service_role: "x", "__proto__": 1 })).s, 200); assert.deepEqual(Object.keys(b.T.sariema_config[0].dados), ["lema"]);
-  for (const x of [{ lema: "" }, { facebook: "http://x" }, { whatsapp_mostra: "12" }, { cores: { mata: "#eeeeee" } }, { cores: { mata: "red" } }, { logo: "z" }, { widgets: { radio: true } }, {}]) assert.equal((await C(x)).s, 400, JSON.stringify(x));
+  for (const x of [{ lema: "" }, { facebook: "http://x" }, { whatsapp_mostra: "12" }, { cores: { mata: "#eeeeee" } }, { cores: { mata: "red" } }, { logo: "z" }, { wcfg: { feed: { fundo: "red" } } }, { wcfg: { canais: { whatsapp: "javascript:1" } } }, { wcfg: { notificacoes: { app_id: "x" } } }, {}]) assert.equal((await C(x)).s, 400, JSON.stringify(x));
   await C({ widgets: { mapa: false, invento: true } }); await C({ logo: "s", cores: { mata: "#123456" } }); const d = b.T.sariema_config[0].dados; assert.equal(d.widgets.mapa, false); assert.ok(!("invento" in d.widgets)); assert.equal(d.logo, "s"); assert.equal(d.cores.mata, "#123456"); assert.equal(d.lema, "Novo");
 });
 test("módulos", async () => {
@@ -92,8 +92,60 @@ test("upload: só imagem de verdade, até 8 MB", async () => {
 test("erro do banco não vaza detalhe nem confirma gravação", async () => { cena({ falha: (u, m) => u.pathname.startsWith("/rest/") && m === "POST" }); const r = await ped("/api/materias", { m: "POST", corpo: mat() }); assert.equal(r.s, 502); assert.ok(!r.t.includes("segredo")); });
 test("a chave service_role nunca aparece em resposta", async () => { cena(); for (const c of ["/health", "/entrada", "/api/eu", "/api/materias", "/api/config", "/api/usuarios", "/api/historico", "/api/arquivos", "/x"]) assert.ok(!(await ped(c)).t.includes("service-role-test"), c); });
 test("texto vai e volta sem mudar", () => { const t = "A\n\n## B\n\n- c\n\n- d\n\nE"; assert.equal(paraTexto(paraBlocos(t)), t); });
+test("opções dos widgets", async () => { const b = cena(), C = x => ped("/api/config", { m: "PATCH", corpo: x }); assert.equal((await C({ wcfg: { botao_zap: { numero: "34 92004-3717", frase: "Oi", extra: 1 }, invento: { a: 1 }, __proto__: { x: 1 } } })).s, 200); await C({ wcfg: { tempo: { cidade: "Uberaba" } } }); const w = b.T.sariema_config[0].dados.wcfg; assert.deepEqual(Object.keys(w).sort(), ["botao_zap", "tempo"]); assert.ok(!("extra" in w.botao_zap)); assert.equal((await C({ wcfg: { tempo: { cidade: "Paris" } } })).s, 400); });
+const RSS = `<rss><item><title><![CDATA[Uberaba recebe obra nova]]></title><link>https://f.test/1</link><description>&lt;p&gt;Primeiro parágrafo bem comprido sobre a obra em Uberaba.&lt;/p&gt;&lt;script&gt;alert(1)&lt;/script&gt;&lt;p&gt;Segundo parágrafo também comprido da notícia.&lt;/p&gt;</description></item><item><title>Fora daqui</title><link>https://f.test/2</link><description>Texto longo que não fala de nenhuma cidade da nossa área.</description></item><item><title>x</title><link>javascript:1</link></item></rss>`;
+test("postagem automática: só rascunho, sem repetir, sem script e com crédito", async () => {
+  assert.equal(lerRss(RSS).length, 2); const b = cena({ fora: u => u.hostname === "f.test" ? new Response(RSS) : u.hostname === "ruim.test" ? new Response("", { status: 500 }) : null });
+  assert.equal((await ped("/api/importar", { m: "POST", corpo: {} })).d.ligado, false);
+  b.T.sariema_config[0].dados = { widgets: { postagem: true }, wcfg: { postagem: { rss1: "https://f.test/rss", rss2: "https://ruim.test/x", rss3: "https://127.0.0.1/x", so_regiao: true } } };
+  const r = await ped("/api/importar", { m: "POST", corpo: {} }); assert.equal(r.d.novas, 1); assert.equal(r.d.falhas.length, 2); assert.equal((await ped("/api/importar", { m: "POST", corpo: {} })).d.novas, 0);
+  const n = b.T.sariema_materias[0]; assert.equal(n.status, "rascunho"); assert.equal(n.conteudo.fonte, "f.test"); assert.ok(!JSON.stringify(n).includes("alert")); assert.ok(!b.chamadas.some(([, p]) => p === "/x" && false)); assert.ok(n.conteudo.cidades.includes("Uberaba"));
+});
+test("Auto Share: fila, ordem, sem dobrar e sem vazar a chave", async () => {
+  let noAr = false, falhaIg = true; const posts = []; const b = cena({ fora: (u, m, o) => { if (u.hostname === "portalsariema.github.io") return new Response("", { status: noAr ? 200 : 404 }); if (u.hostname === "graph.facebook.com") { posts.push([u.pathname, o.headers.authorization, u.search]); if (u.pathname.endsWith("/feed")) return new Response('{"id":"1_2"}'); if (u.pathname.endsWith("/media")) return falhaIg ? new Response('{"error":{"message":"imagem ruim"}}', { status: 400 }) : new Response('{"id":"77"}'); if (u.search.includes("status_code")) return new Response('{"status_code":"FINISHED"}'); return new Response('{"id":"88"}'); } return null; } });
+  const e = { ...env, META_TOKEN: "meta-teste", ESPERA_MS: 0 }, A = "11111111-1111-4111-8111-111111111111"; b.T.sariema_arquivos.push({ id: A, caminho: A + ".jpg", tipo: "image/jpeg" });
+  const n = (await ped("/api/materias", { m: "POST", corpo: mat({ status: "publicado" }) })).d, F = x => ped("/api/fila", { m: "POST", e, corpo: { id: n.id, canais: ["facebook", "instagram", "whatsapp"], arte: "nuvem-" + A, textos: { instagram: "oi", facebook: "oi", whatsapp: "oi" }, ...x } });
+  assert.equal((await F()).s, 400); b.T.sariema_config[0].dados = { widgets: { autoshare: true }, wcfg: { autoshare: { facebook: true, instagram: true, pagina_fb: "12345", id_ig: "67890" } } };
+  assert.equal((await F({ arte: "" })).s, 400); b.T.sariema_fila.length = 0; assert.equal((await F()).d.length, 3); assert.equal((await F()).d.length, 0);
+  const roda = () => ped("/api/fila/rodar", { m: "POST", corpo: {}, e }).then(r => r.d); assert.equal((await roda()).esperando, 2); assert.equal(posts.length, 0); noAr = true; let r = await roda(); assert.equal(r.enviados, 1); assert.equal(r.erros, 1); r = await roda(); assert.equal(r.enviados + r.erros, 0); assert.equal(posts.filter(p => p[0].endsWith("/feed")).length, 1);
+  const ig = b.T.sariema_fila.find(f => f.canal === "instagram"); assert.equal(ig.status, "erro"); falhaIg = false; await ped("/api/fila/" + ig.id, { m: "PATCH", corpo: { status: "pendente" } }); assert.equal((await roda()).enviados, 1); assert.equal((await ped("/api/fila/" + ig.id, { m: "PATCH", corpo: { status: "pendente" } })).s, 400);
+  const z = b.T.sariema_fila.find(f => f.canal === "whatsapp"); assert.equal(z.status, "pendente"); assert.equal((await ped("/api/fila/" + z.id, { m: "PATCH", corpo: { status: "enviado" } })).d.status, "enviado"); assert.ok(posts.every(p => !p[2].includes("meta-teste"))); assert.ok(!(await ped("/api/fila", { e })).t.includes("meta-teste"));
+});
+test("matéria despublicada sai da fila", async () => { const b = cena({ fora: u => u.hostname.includes("github.io") ? new Response("") : null }); b.T.sariema_config[0].dados = { widgets: { autoshare: true }, wcfg: { autoshare: { facebook: true, pagina_fb: "12345" } } }; const n = (await ped("/api/materias", { m: "POST", corpo: mat({ status: "publicado" }) })).d; await ped("/api/fila", { m: "POST", corpo: { id: n.id, canais: ["facebook"], textos: { facebook: "x" } } }); await ped("/api/materias/" + n.id, { m: "PATCH", corpo: { status: "lixeira" } }); await rodarFila({ ...env, META_TOKEN: "x" }); assert.equal(b.T.sariema_fila[0].status, "cancelado"); });
+test("IA e notificações: só ligadas, e aviso uma vez", async () => {
+  const b = cena({ fora: u => u.hostname === "api.onesignal.com" ? new Response("{}") : null }), I = (e = env) => ped("/api/ia", { m: "POST", e, corpo: { acao: "titulos", texto: "texto" } }); assert.equal((await I()).s, 400); b.T.sariema_config[0].dados = { widgets: { ia: true, notificacoes: true }, wcfg: { notificacoes: { app_id: "11111111-1111-4111-8111-111111111111" } } }; assert.equal((await I()).s, 503); assert.equal((await I({ ...env, AI: { run: async () => ({ response: "A\nB" }) } })).d.texto, "A\nB"); assert.equal((await ped("/api/ia", { m: "POST", e: { ...env, AI: {} }, corpo: { acao: "x", texto: "t" } })).s, 400);
+  const n = (await ped("/api/materias", { m: "POST", corpo: mat() })).d, e = { ...env, ONESIGNAL_KEY: "k" }, N = () => ped("/api/notificar", { m: "POST", e, corpo: { id: n.id } }); assert.equal((await N()).s, 400); await ped("/api/materias/" + n.id, { m: "PATCH", corpo: { status: "publicado" } }); assert.equal((await N()).s, 200); assert.equal((await N()).s, 409);
+});
 test("painel e Worker sem segredo e com as mesmas definições", async () => {
   for (const f of ["../painel/painel.js", "../painel/index.html", "../painel/config.js", "../painel/definicoes.js", "../painel/_headers", "../worker.js", "../wrangler.toml"]) { const t = await readFile(new URL(f, import.meta.url), "utf8"); assert.ok(!/eyJ[A-Za-z0-9_-]{20,}\.|sb_secret_|github_pat_|sk-ant-/.test(t), f); assert.ok(f.includes("worker") || f.includes("toml") || !/SERVICE_ROLE/.test(t), f); }
   const d = JSON.parse((await readFile(new URL("../painel/definicoes.js", import.meta.url), "utf8")).replace(/^[\s\S]*?window\.DEF = /, "").replace(/;\s*$/, "")), w = JSON.parse(fonte.match(/\/\*DEF\*\/([\s\S]*?)\/\*FIM\*\//)[1]); assert.deepEqual(w.modulos, d.modulos); assert.deepEqual(w.vagas, d.vagas);
   const h = await readFile(new URL("../painel/_headers", import.meta.url), "utf8"); assert.match(h, /Content-Security-Policy/); assert.ok(!/script-src[^;]*unsafe-inline/.test(h)); assert.ok(!/<script>(?!<)|onclick=/.test(await readFile(new URL("../painel/index.html", import.meta.url), "utf8")));
+});
+
+test("leitor: voto conta uma vez por conexão, recado exige aceite, limite e aprovação", async () => {
+  const b = cena(), site = "https://sariema.com.br", pub = (cam, corpo, ip = "1.1.1.1", origem = site) => ped(cam, { m: corpo ? "POST" : "GET", token: "", corpo, origem, cab: { "cf-connecting-ip": ip } });
+  const q = (await ped("/api/modulos/enquetes", { m: "POST", corpo: { titulo: "Qual obra?", op1: "A", op2: "B", ate: "2099-01-01" } })).d, ref = q.id.replace(/-/g, "").slice(0, 12);
+  assert.deepEqual((await pub("/publico/voto", { enquete: ref, opcao: 2 })).d, { votos: { 2: 1 } });
+  assert.deepEqual((await pub("/publico/voto", { enquete: ref, opcao: 1 })).d, { votos: { 2: 1 } });
+  assert.deepEqual((await pub("/publico/voto", { enquete: ref, opcao: 1 }, "2.2.2.2")).d, { votos: { 1: 1, 2: 1 } });
+  assert.equal((await pub("/publico/voto", { enquete: ref, opcao: 4 }, "3.3.3.3")).s, 400);
+  assert.equal((await pub("/publico/voto", { enquete: ref, opcao: 1 }, "3.3.3.3", "https://falsa.test")).s, 403);
+  assert.equal((await ped("/api/eu", { origem: site })).s, 403); // a origem do site não abre o painel
+  assert.equal(JSON.stringify(b.T.sariema_votos).includes("1.1.1.1"), false);
+  const r = { tipo: "sugestao", nome: "Ana", texto: "Buraco na rua", aceite: true };
+  assert.equal((await pub("/publico/recado", r)).s, 403);
+  await ped("/api/config", { m: "PATCH", corpo: { widgets: { leitor_painel: true } } });
+  assert.equal((await pub("/publico/recado", { ...r, aceite: false })).s, 400);
+  assert.equal((await pub("/publico/recado", { ...r, site: "x" })).s, 201); assert.equal(b.T.sariema_leitor.length, 0);
+  for (let i = 0; i < 5; i++) assert.equal((await pub("/publico/recado", r)).s, 201);
+  assert.equal((await pub("/publico/recado", r)).s, 429);
+  const n = (await ped("/api/materias", { m: "POST", corpo: mat({ status: "publicado" }) })).d;
+  assert.equal((await pub("/publico/recado", { ...r, tipo: "comentario", contato: "a@b.com", materia: "nao-existe" }, "4.4.4.4")).s, 404);
+  assert.equal((await pub("/publico/recado", { ...r, tipo: "comentario", contato: "a@b.com", materia: n.slug }, "4.4.4.4")).s, 201);
+  const [c] = (await ped("/api/leitor?tipo=comentario")).d; assert.equal(c.status, "novo");
+  assert.equal((await ped("/api/leitor/" + c.id, { m: "PATCH", corpo: { status: "aprovado" } })).d.status, "aprovado");
+  assert.equal((await ped("/api/leitor/" + b.T.sariema_leitor[0].id, { m: "PATCH", corpo: { status: "aprovado" } })).s, 400);
+  assert.equal((await ped("/api/leitor/" + c.id, { m: "PATCH", corpo: { apagar: true } })).s, 200); assert.equal(b.T.sariema_leitor.length, 5);
+  assert.deepEqual((await ped("/api/votos")).d[q.id], { 1: 1, 2: 1 });
+  assert.equal((await ped("/api/leitor?tipo=assinante", { token: "intruso" })).s, 403);
 });

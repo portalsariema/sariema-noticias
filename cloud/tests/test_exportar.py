@@ -34,8 +34,9 @@ class Exportar(unittest.TestCase):
         self.T = dict(sariema_materias=[dict(slug=n["slug"], titulo=n["titulo"], status="publicado", conteudo=n) for n in antigas],
                       sariema_anuncios=[dict(id="a1", empresa="Loja", vaga="topo", arte="nuvem-" + ident, link="", de="2026-01-01", ate="2099-01-01", valor=999, pago="nao")],
                       sariema_itens=[dict(id=ident, modulo="eventos", dados=dict(titulo="Festa", data="2099-01-01", cidade="Coromandel", foto="nuvem-" + ident), criado_em="2026-11-29T10:00:00Z"), dict(id=ident, modulo="clientes", dados=dict(nome="Segredo SA"), criado_em="2026-11-29T10:00:00Z")],
-                      sariema_arquivos=[dict(id=ident, caminho=ident + ".png")], sariema_config=[dict(dados=dict(lema="Lema novo", em_teste=False, dominio="x.com", widgets=dict(alta=False)))])
+                      sariema_arquivos=[dict(id=ident, caminho=ident + ".png")], sariema_config=[dict(dados=dict(lema="Lema novo", em_teste=False, dominio="x.com", widgets=dict(alta=False, licitacoes=True, tradutor=True, adblock=True, eleicoes=True, radio=True, notificacoes=True), wcfg=dict(tempo=dict(cidade="Uberaba"), botao_zap=dict(numero="34 99999-0000", frase="Oi"), canais=dict(telegram="https://t.me/x"), eleicoes=dict(link="https://resultados.tse.jus.br/"), radio=dict(audio="https://radio.test/a.mp3", titulo="Minha rádio"), notificacoes=dict(app_id="11111111-1111-4111-8111-111111111111"))))])
         c = dict(linha="l", data="2026-11-30T10:00", editoria="cidades", cidades=["Coromandel"], tags=[], fonte="f", capa="nuvem-" + ident, corpo=[["p", "oi"]], origem="", destaque=True)
+        self.T["sariema_leitor"] = [dict(dados=dict(materia=antigas[0]["slug"], nome="Ana", contato="ana@segredo.com", texto="Muito bom"), criado_em="2026-11-29T10:00:00Z")]
         M = self.T["sariema_materias"]
         M += [dict(slug="nova", titulo="Nova", status="publicado", conteudo=c), dict(slug="sem-capa", titulo="Sem capa", status="publicado", conteudo={**c, "capa": "", "destaque": True, "data": "2026-11-29T10:00"}), dict(slug="chegou", titulo="Chegou", status="agendada", conteudo={**c, "agendar": "2026-01-01T10:00", "capa": ""}), dict(slug="futura", titulo="Futura", status="agendada", conteudo={**c, "agendar": "2099-01-01T10:00"}), dict(slug="ruim", titulo="Ruim", status="publicado", conteudo=dict(data="x"))]
 
@@ -59,6 +60,7 @@ class Exportar(unittest.TestCase):
         sys.path[:] = [p for p in sys.path if p != str(self.d)]
 
     def test_exporta(self):
+        self.e.pncp = lambda c, h: [dict(id="p1", titulo="Compra teste", orgao="Prefeitura", numero="1", valor="", cidade="Coromandel", link="https://pncp.gov.br/app/editais/1/2026/1", ate="2099-01-01", criado="")]
         self.e.main()
         L = json.loads((self.d / "dados" / "noticias.json").read_text("utf-8"))
         S = {n["slug"]: n for n in L}
@@ -84,6 +86,12 @@ class Exportar(unittest.TestCase):
         import subprocess
         r = subprocess.run([sys.executable, str(self.d / "gerar.py")], capture_output=True, text=True, encoding="utf-8", errors="replace", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
         self.assertEqual(r.returncode, 0, r.stderr[-800:])
+        h = (self.d / "publico" / "index.html").read_text("utf-8")
+        for x in ('data-c="Uberaba"', "wa.me/5534999990000", 'id="bloq"', "data-tr", "resultados.tse.jus.br", "Minha rádio", "radio.test", 'id="push"', "cdn.onesignal.com"):
+            self.assertIn(x, h, x)
+        self.assertIn("t.me/x", (self.d / "publico" / "noticia" / "nova" / "index.html").read_text("utf-8"))
+        self.assertIn("Compra teste", (self.d / "publico" / "licitacoes" / "index.html").read_text("utf-8"))
+        self.assertEqual(len(json.loads((self.d / "publico" / "alexa.json").read_text("utf-8"))), 5)
         self.assertTrue((self.d / "publico" / "noticia" / "nova" / "index.html").exists())
         self.assertFalse((self.d / "publico" / "noticia" / "futura").exists())
         self.assertFalse(any("Segredo SA" in f.read_text("utf-8") for f in (self.d / "publico").rglob("*.html")))

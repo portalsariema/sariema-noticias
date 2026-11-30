@@ -35,6 +35,12 @@ MODULOS = {
         ("titulo", "Edição*", "texto"), ("data", "Data*", "data"), ("pdf", "Arquivo PDF*", "pdf"), ("foto", "Capa", "foto")]),
     "cameras": dict(nome="Câmeras ao vivo", grupo="Conteúdo", titulo="titulo", campos=[
         ("titulo", "Câmera*", "texto"), ("cidade", "Cidade", "cidade"), ("link", "Link da transmissão*", "link"), ("texto", "Sobre", "longo")]),
+    "equipes": dict(nome="Equipes", grupo="Futebol", titulo="nome", campos=[
+        ("nome", "Equipe*", "texto"), ("cidade", "Cidade", "cidade"), ("foto", "Escudo (com autorização)", "foto"), ("texto", "Sobre", "longo")]),
+    "futebol": dict(nome="Jogos", grupo="Futebol", titulo="titulo", campos=[
+        ("titulo", "Campeonato e rodada*", "texto"), ("mandante", "Mandante*", "texto"), ("gols_m", "Gols do mandante", "numero"), ("visitante", "Visitante*", "texto"), ("gols_v", "Gols do visitante", "numero"), ("situacao", "Situação", "escolha", "Vai jogar|Ao vivo|Encerrado|Adiado"), ("data", "Data*", "data"), ("hora", "Hora", "hora"), ("local", "Estádio ou campo", "texto"), ("cidade", "Cidade", "cidade"), ("texto", "Detalhes", "longo"), ("link", "Transmissão", "link")]),
+    "enquetes": dict(nome="Enquetes", grupo="Comunidade", titulo="titulo", campos=[
+        ("titulo", "Pergunta*", "texto"), ("op1", "Resposta 1*", "texto"), ("op2", "Resposta 2*", "texto"), ("op3", "Resposta 3", "texto"), ("op4", "Resposta 4", "texto"), ("op5", "Resposta 5", "texto"), ("ate", "Votação até*", "data"), ("texto", "Explicação", "longo")]),
     "faq": dict(nome="Perguntas frequentes", grupo="Conteúdo", titulo="titulo", campos=[
         ("titulo", "Pergunta*", "texto"), ("texto", "Resposta*", "longo")]),
 }

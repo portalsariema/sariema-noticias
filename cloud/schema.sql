@@ -108,3 +108,55 @@ revoke update, delete, truncate on public.sariema_historico from service_role;
 grant select, insert on public.sariema_historico to service_role;
 
 notify pgrst, 'reload schema';
+
+-- ---------------------------------------------------------------------------
+-- Terceira parte: fila do Auto Share. Só acrescenta.
+-- ---------------------------------------------------------------------------
+create table if not exists public.sariema_fila (
+  id uuid primary key default gen_random_uuid(),
+  materia uuid not null references public.sariema_materias(id),
+  canal text not null check (canal in ('facebook','instagram','story','whatsapp')),
+  texto text not null default '',
+  arte text not null default '',
+  status text not null default 'pendente' check (status in ('pendente','enviando','enviado','erro','cancelado')),
+  tentativas integer not null default 0,
+  aviso text not null default '',
+  resultado text not null default '',
+  quem text not null default '',
+  criado_em timestamptz not null default now(),
+  atualizado_em timestamptz not null default now(),
+  unique (materia, canal)
+);
+create index if not exists sariema_fila_status_idx on public.sariema_fila(status, criado_em);
+alter table public.sariema_fila enable row level security;
+revoke all on public.sariema_fila from anon, authenticated;
+grant select, insert, update on public.sariema_fila to service_role;
+notify pgrst, 'reload schema';
+
+-- ---------------------------------------------------------------------------
+-- Quarta parte: painel do leitor e enquetes. Só acrescenta.
+-- "quem" é um código embaralhado da conexão: não guarda o endereço IP.
+-- ---------------------------------------------------------------------------
+create table if not exists public.sariema_leitor (
+  id uuid primary key default gen_random_uuid(),
+  tipo text not null check (tipo in ('sugestao','correcao','assinante','comentario')),
+  dados jsonb not null default '{}'::jsonb,
+  status text not null default 'novo' check (status in ('novo','visto','aprovado','arquivado')),
+  quem text not null default '',
+  criado_em timestamptz not null default now()
+);
+create index if not exists sariema_leitor_tipo_idx on public.sariema_leitor(tipo, status, criado_em desc);
+create index if not exists sariema_leitor_quem_idx on public.sariema_leitor(quem);
+create table if not exists public.sariema_votos (
+  enquete uuid not null references public.sariema_itens(id) on delete cascade,
+  quem text not null,
+  opcao smallint not null check (opcao between 1 and 5),
+  criado_em timestamptz not null default now(),
+  primary key (enquete, quem)
+);
+alter table public.sariema_leitor enable row level security;
+alter table public.sariema_votos enable row level security;
+revoke all on public.sariema_leitor, public.sariema_votos from anon, authenticated;
+grant select, insert, update, delete on public.sariema_leitor to service_role;
+grant select, insert on public.sariema_votos to service_role;
+notify pgrst, 'reload schema';

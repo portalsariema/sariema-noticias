@@ -49,6 +49,30 @@ def write(path, value):
     temp.replace(path)
 
 
+def pncp(cidades, hoje):
+    """Licitações abertas, direto do Portal Nacional de Contratações Públicas. Falha aqui nunca derruba a exportação."""
+    from datetime import date
+    out, cods = [], {m["nome"]: m["id"] for m in json.loads((DATA / "mun31.json").read_text("utf-8"))}
+    for c in dict.fromkeys(x for x in cidades if x in cods):
+        u = f"https://pncp.gov.br/api/consulta/v1/contratacoes/proposta?dataFinal={(hoje + timedelta(days=60)).strftime('%Y%m%d')}&codigoMunicipioIbge={cods[c]}&pagina=1&tamanhoPagina=50"
+        try:
+            with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"}), timeout=40) as r:
+                L = json.loads(r.read() or b"{}").get("data") or []
+        except Exception:
+            print("PNCP não respondeu:", c)
+            continue
+        for x in L:
+            try:
+                cn = x["orgaoEntidade"]["cnpj"]
+                if not re.fullmatch(r"\d{14}", cn) or not x.get("dataEncerramentoProposta"):
+                    continue
+                v = x.get("valorTotalEstimado")
+                out.append(dict(id="p" + re.sub(r"\D", "", x["numeroControlePNCP"])[-11:], titulo=re.sub(r"^\[[^\]]*\]\s*-?\s*", "", x["objetoCompra"]).strip()[:220].capitalize(), orgao=x["orgaoEntidade"]["razaoSocial"].title()[:120], numero=f"{x.get('modalidadeNome', '')} {x.get('numeroCompra', '')}/{x.get('anoCompra', '')}".strip(), valor=f"R$ {v:,.2f}".replace(",", "#").replace(".", ",").replace("#", ".") if v else "", cidade=c, link=f"https://pncp.gov.br/app/editais/{cn}/{int(x['anoCompra'])}/{int(x['sequencialCompra'])}", ate=x["dataEncerramentoProposta"][:10], criado=""))
+            except (KeyError, TypeError, ValueError):
+                continue
+    return out
+
+
 class Imagens:
     """Baixa do Storage só o que a página usa e grava no formato do portal."""
 
@@ -148,6 +172,10 @@ def main():
                     d[c[0]] = f"img/modulos/{d[c[0]]}.webp" if img.salvar(d[c[0]], PUB / "img" / "modulos" / d[c[0]], ((1200, ""),)) else ""
             lista.append(d)
         write(DATA / f"mod_{m}.json", lista)
+    coment = {}
+    for i in get(base, key, "sariema_leitor", {"select": "dados,criado_em", "tipo": "eq.comentario", "status": "eq.aprovado", "order": "criado_em.asc"}):  # contato nunca sai
+        coment.setdefault(i["dados"].get("materia", ""), []).append(dict(nome=i["dados"].get("nome", ""), texto=i["dados"].get("texto", ""), data=i["criado_em"][:10]))
+    write(DATA / "comentarios.json", coment)
     cfgs = get(base, key, "sariema_config", {"select": "dados", "id": "eq.1"})
     if not cfgs or not isinstance(cfgs[0].get("dados"), dict):
         raise SystemExit("Configuração do portal não encontrada na base.")
@@ -155,6 +183,14 @@ def main():
     existente = json.loads(cfg_path.read_text("utf-8")) if cfg_path.exists() else {}
     novo = {**existente, **cfgs[0]["dados"]}
     novo["em_teste"] = existente.get("em_teste", True)  # sair do modo de teste é decisão fora do painel
+    if novo.get("widgets", {}).get("licitacoes"):
+        w = novo.get("wcfg", {}).get("licitacoes", {})
+        ext = pncp([w.get("cidade") or "Coromandel", w.get("cidade2"), w.get("cidade3")], datetime.now(SP).date())
+        arq = DATA / "mod_licitacoes.json"
+        mao = json.loads(arq.read_text("utf-8")) if arq.exists() else []
+        links = {x.get("link") for x in mao}
+        write(arq, mao + [x for x in ext if x["link"] not in links])
+        print("Licitações do PNCP:", len(ext))
     if "--com-dominio" not in sys.argv:
         novo["dominio"] = ""
     write(DATA / "noticias.json", noticias)

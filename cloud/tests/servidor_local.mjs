@@ -4,7 +4,7 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { criar } from "./falso.mjs";
 const B = criar(), W = "http://localhost:8790", base = new URL("../", import.meta.url);
 const { default: worker } = await import("data:text/javascript;base64," + Buffer.from(await readFile(new URL("worker.js", base))).toString("base64"));
-const env = { ALLOWED_ORIGIN: W, SUPABASE_URL: W + "/sb", SUPABASE_ANON_KEY: "anon", SUPABASE_SERVICE_ROLE_KEY: "s", ADMIN_EMAIL: "dono@sariema.test" };
+const env = { ALLOWED_ORIGIN: W, SUPABASE_URL: W + "/sb", SUPABASE_ANON_KEY: "anon", SUPABASE_SERVICE_ROLE_KEY: "s", ADMIN_EMAIL: "dono@sariema.test", AI: { run: async () => ({ response: "Título sugerido um\nTítulo sugerido dois" }) } };
 const tira = u => String(u).replace(W + "/sb", "https://x");
 globalThis.fetch = (u, o) => B.fetch(tira(u), o);
 try { for (const n of JSON.parse(await readFile(new URL("../dados/noticias.json", base), "utf8"))) B.T.sariema_materias.push({ id: crypto.randomUUID(), slug: n.slug, titulo: n.titulo, status: n.status || "publicado", conteudo: n, criado_em: n.data, atualizado_em: new Date().toISOString() }); } catch {}
