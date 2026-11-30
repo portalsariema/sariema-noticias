@@ -343,7 +343,7 @@ def materia(n):
     m = f'''<article class="materia caixa"><header><span class="meta">{chapeu(n)}</span><h1>{e(n["titulo"])}</h1><p class="linhafina">{e(n["linha"])}</p>
 <div class="assina"><span>{e(n.get("autor_nome")) or f"Redação {NOME} {SOBRE}"}</span><time datetime="{n["data"]}">{quando(n)}</time>{f'<button id="ouvir">{IC["som"]}Ouvir</button>' if W("leitor") else ""}<a href="{comp}" target="_blank" rel="noopener">{IC["zap"]}Enviar</a></div></header>
 {f'<p class="marca-pat">Conteúdo pago por {e(n["patrocinado"])}</p>' if n.get("patrocinado") else ""}<figure>{capa(n, raiz, True, True)}{"<figcaption>Imagem ilustrativa feita por IA</figcaption>" if n.get("ia") else f'<figcaption>{e(n["credito"])}</figcaption>' if n.get("credito") else ""}</figure><div class="grade"><div class="texto">{"".join(blocos)}
-{f'<p class="fonte"><b>Fonte:</b> {e(n["fonte"])}</p>' if n["fonte"] else ""}
+{f'<p class="fonte"><b>Fonte:</b> {FONTE(n)}</p>' if n["fonte"] else ""}{"<p class=fonte>Texto produzido com apoio de inteligência artificial a partir das informações da fonte citada. Achou um erro? Avise a redação.</p>" if n.get("auto") else ""}
 {CONVITE}<a class="cta" href="{zap("Sobre a matéria: " + n["titulo"])}" target="_blank" rel="noopener">{IC["zap"]}<span><b>Sabe mais sobre este assunto?</b>Fale com a redação: {CFG["whatsapp_mostra"]}</span></a>{comentarios(n)}</div>
 <div class="lado">{vaga("lateral", "300 × 250", "Quadro lateral", serio=serio)}{MAIS_LIDAS(raiz, n["slug"])}<div class="cab"><h2>Leia também</h2></div><div class="lista curta">{"".join(card(x, raiz, "deitado") for x in par)}</div></div></div></article>'''
     pagina(f"noticia/{n['slug']}/index.html", n["titulo"], m, n["linha"], raiz, f'img/noticias/{n["capa"]}.webp' if n["capa"] else "", ld(n), "serio" if serio else "")
@@ -390,6 +390,28 @@ def participe():
         return
     b = lambda t, p, f: f"<div><h2>{t}</h2><p>{p}</p>{f}</div>"
     pagina("participe/index.html", "Participe", f'<section class="sec"><div class="caixa"><div class="cab grande"><h1>Participe</h1></div><div class="tresf">{b("Sugerir pauta", "Conte o que acontece na sua cidade.", formulario("sugestao", "Enviar sugestão"))}{b("Apontar um erro", "Diga a matéria e o que está errado.", formulario("correcao", "Enviar correção"))}{b("Receber notícias", "Entre na lista e saia quando quiser.", formulario("assinante", "Entrar na lista"))}</div></div></section>', "Fale com a redação", "../")
+
+
+def FONTE(n):
+    o = str(n.get("origem") or "")
+    return f'<a href="{e(o)}" target="_blank" rel="noopener nofollow">{e(n["fonte"])}</a>' if n.get("robo") and re.match(r"https?://[^\s\"<>]+$", o) else e(n["fonte"])
+
+
+def redes():
+    """Artes de feed e story das matérias mais novas, com a nossa identidade. O Auto Share usa estas imagens."""
+    try:
+        import artes
+    except ImportError:
+        return
+    pasta = PUB / "img" / "redes"
+    shutil.rmtree(pasta, ignore_errors=True)
+    for n in N[:24]:
+        rot = ", ".join(x for x in (EDIT[n["editoria"]], (n["cidades"] or [""])[0]) if x)
+        for st, suf in ((False, "feed"), (True, "story")):
+            try:
+                artes.arte(n, rot, pasta / f"{n['slug']}-{suf}.jpg", st)
+            except Exception as ex:
+                print("arte", n["slug"][:40], type(ex).__name__)
 
 
 def ld(n):
@@ -666,7 +688,7 @@ def main():
         lista(f"regiao/{slugar(r)}/index.html", r, [n for n in N if any(REGIAO.get(c) == r for c in n["cidades"])], "")
         pr = PUB / "regiao" / slugar(r) / "index.html"
         pr.write_text(pr.read_text("utf-8").replace("</main>", f'<section class="sec clara"><div class="caixa"><div class="cab"><h2>Municípios</h2></div><div class="muns">{li}</div></div></section></main>', 1), "utf-8")
-    anuncie(); app(); participe(); paginas_modulos(); tv(); links(); busca(); fixas(); alcance()
+    redes(); anuncie(); app(); participe(); paginas_modulos(); tv(); links(); busca(); fixas(); alcance()
     shutil.rmtree(PUB / "gestor", ignore_errors=True)
     if CFG.get("dominio"):
         (PUB / "CNAME").write_text(CFG["dominio"], "utf-8")
