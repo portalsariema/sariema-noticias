@@ -45,3 +45,10 @@ Leia este arquivo inteiro antes de mexer. Fale em português do Brasil, simples,
 
 ## Pedido pronto para colar no ChatGPT
 > Continue o projeto Sariema Notícias. Leia `cloud/CONTINUAR.md` da branch `painel-online-zero-custo` do repositório `portalsariema/sariema-noticias` e siga as regras de lá. Não leia nem peça chaves. Primeiro me diga o estado de cada pendência e pergunte qual faço.
+
+## Situação em 30/11/2026, 15h20 (vale mais que o texto acima)
+- Worker versão 14. Robô publica sozinho (teste real: 14h30 e 15h02). Publica uma a cada meia hora, 6h às 22h30, até 24 por dia.
+- Auto Share: página do Facebook 1428879916981600 já gravada; a conta do Instagram o Worker acha pela página. A fila solta 1 post por canal a cada 10 minutos.
+- FALTA só o segredo META_TOKEN no Worker (a pessoa gera na Meta: Usuários do sistema > Sariema Robo > Gerar token, app Sariema AutoShare). Sem ele nada sai no Facebook e no Instagram.
+- Site: main c84aeb37. relogio-1/2/3.yml pedem a publicação do site, porque o GitHub atrasa agendas. GITHUB_DISPARO (segredo opcional no Worker) deixa a matéria no ar na hora.
+- Capa: sempre a matéria mais nova. Google ainda bloqueado a pedido.
