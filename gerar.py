@@ -1,6 +1,6 @@
 """Monta o portal em publico/ a partir de config.json e dados/. Uso: python gerar.py"""
 import html, json, re, shutil, unicodedata
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import quote
 
@@ -254,7 +254,8 @@ def home():
         usados.update(n["slug"] for n in r)
         return r
     hoje = datetime.now().strftime("%Y-%m-%d")
-    man = (pega(lambda n: n.get("destaque") or ("iptu" in n["slug"] and hoje <= "2026-11-30"), 1) or pega(lambda n: True, 1))[0]
+    limite = (datetime.now() - timedelta(hours=6)).strftime("%Y-%m-%dT%H:%M")  # manchete marcada vale 6 horas; depois, a capa é sempre a mais nova
+    man = (pega(lambda n: n.get("destaque") and n["data"] >= limite, 1) or pega(lambda n: True, 1))[0]
     irmas = [n for n in N if n["slug"] != man["slug"] and (n["editoria"] == man["editoria"] or set(n["cidades"]) & set(man["cidades"]))][:2]
     segunda = pega(lambda n: True, 4)
     ult = [n for n in N if n["slug"] != man["slug"]][:6]
