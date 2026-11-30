@@ -1,0 +1,34 @@
+name: Prévia com dados do Supabase (sem publicar)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código da branch de teste
+        uses: actions/checkout@v4
+        with:
+          ref: painel-online-zero-custo
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pillow
+      - name: Exportar dados do Supabase para o formato do portal
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python cloud/exportar_nuvem.py
+      - name: Gerar portal estático
+        run: python gerar.py
+      - name: Guardar prévia para conferência
+        uses: actions/upload-artifact@v4
+        with:
+          name: sariema-preview-supabase
+          path: publico/
+          retention-days: 7

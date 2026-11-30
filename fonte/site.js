@@ -1,6 +1,6 @@
 (() => {
   const $ = (s, p = document) => p.querySelector(s), $$ = (s, p = document) => [...p.querySelectorAll(s)];
-  const raiz = document.documentElement.dataset.raiz || "", ZAP = "5534920002818";
+  const raiz = document.documentElement.dataset.raiz || "", ZAP = "5534920043717";
   const el = (t, o = {}, ...f) => { const x = Object.assign(document.createElement(t), o); x.append(...f); return x; };
   const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   const ligacao = v => { v = (v || "").trim(); if (!v) return ""; if (/^https?:\/\//i.test(v)) return v; const n = v.replace(/\D/g, ""); if (/^[\d\s()+.-]+$/.test(v) && n.length >= 10) return "https://wa.me/" + (n.length <= 11 ? "55" + n : n); return /^[\w.-]+\.[a-z]{2,}/i.test(v) ? "https://" + v : ""; };
@@ -10,8 +10,8 @@
   const dt = $("#data"); if (dt) { const s = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }); dt.textContent = s[0].toUpperCase() + s.slice(1); }
   const ab = $(".abre"); ab && ab.addEventListener("click", () => ab.setAttribute("aria-expanded", $(".topo").classList.toggle("aberto")));
   const cl = $("#clima");
-  if (cl) fetch("https://api.open-meteo.com/v1/forecast?latitude=-18.473&longitude=-47.200&current=temperature_2m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=America%2FSao_Paulo&forecast_days=1")
-    .then(r => r.json()).then(j => { cl.textContent = `Coromandel ${Math.round(j.current.temperature_2m)}°, chuva ${j.daily.precipitation_probability_max[0]}%`; }).catch(() => {});
+  if (cl) fetch("https://api.open-meteo.com/v1/forecast?latitude=" + cl.dataset.la + "&longitude=" + cl.dataset.lo + "&current=temperature_2m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=America%2FSao_Paulo&forecast_days=1")
+    .then(r => r.json()).then(j => { cl.textContent = `${cl.dataset.c} ${Math.round(j.current.temperature_2m)}°, chuva ${j.daily.precipitation_probability_max[0]}%`; }).catch(() => {});
 
   // voz: boletim do dia e matéria
   const voz = () => speechSynthesis.getVoices().find(v => /pt[-_]BR/i.test(v.lang));
@@ -56,6 +56,18 @@
 
   // vídeo do YouTube só carrega com o toque da pessoa (LGPD)
   $$(".yt").forEach(d => $("button", d).addEventListener("click", () => { if (!/^[\w-]{11}$/.test(d.dataset.yt)) return; d.replaceWith(el("iframe", { src: `https://www.youtube-nocookie.com/embed/${d.dataset.yt}?autoplay=1`, title: "Vídeo", allow: "autoplay; fullscreen", allowFullscreen: true })); }));
+
+  // tradutor, aviso de bloqueador e notificações
+  $$("[data-tr]").forEach(a => a.href = `https://translate.google.com/translate?sl=pt&tl=${a.dataset.tr}&u=${encodeURIComponent(location.href)}`);
+  const bq = $("#bloq"), isca = $(".adsbox"); if (bq && isca) setTimeout(() => { let v; try { v = sessionStorage.getItem("bq"); } catch {} if (!v && (!isca.offsetHeight || getComputedStyle(isca).display === "none")) { const f = el("button", { textContent: "Entendi" }); f.onclick = () => { bq.hidden = true; try { sessionStorage.setItem("bq", "1"); } catch {} }; bq.replaceChildren(bq.dataset.m, f); bq.hidden = false; } }, 900);
+  const ps = $("#push"); if (ps) ps.onclick = () => { ps.disabled = true; window.OneSignalDeferred = window.OneSignalDeferred || []; window.OneSignalDeferred.push(async O => { try { const p = new URL(raiz || "./", location.href).pathname; await O.init({ appId: ps.dataset.app, serviceWorkerPath: (p + "OneSignalSDKWorker.js").slice(1), serviceWorkerParam: { scope: p } }); await O.Notifications.requestPermission(); ps.textContent = O.Notifications.permission ? "Avisos ligados" : "Avisos não liberados"; } catch { ps.textContent = "Não deu para ligar os avisos"; } }); document.head.append(el("script", { src: "https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js", defer: true, onerror: () => ps.textContent = "Não deu para ligar os avisos" })); };
+
+  // leitor: enquetes e formulários
+  const api = document.documentElement.dataset.api || "", manda = async (c, d) => { const r = await fetch(api + c, d ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(d) } : {}), j = await r.json().catch(() => ({})); if (!r.ok) throw Error(j.error || "Não foi agora. Tente de novo."); return j; };
+  $$("[data-enq]").forEach(q => { const bs = $$("button", q), k = "enq-" + q.dataset.enq, mostra = r => { const t = Object.values(r.votos).reduce((s, n) => s + n, 0); bs.forEach(b => { const n = r.votos[b.dataset.op] || 0, p = t ? Math.round(n * 100 / t) : 0; b.disabled = true; b.style.setProperty("--p", p + "%"); $("em", b).textContent = p + "%"; }); $("small", q).textContent = t + (t === 1 ? " voto" : " votos") + ". Enquete não é pesquisa: só mostra a opinião de quem votou aqui."; };
+    bs.forEach(b => b.onclick = async () => { bs.forEach(x => x.disabled = true); try { const r = await manda("/publico/voto", { enquete: q.dataset.enq, opcao: Number(b.dataset.op) }); try { localStorage.setItem(k, "1"); } catch {} mostra(r); } catch (x) { bs.forEach(y => y.disabled = false); $("small", q).textContent = x.message; } });
+    let ja; try { ja = localStorage.getItem(k); } catch {} if (ja) manda("/publico/voto?enquete=" + q.dataset.enq).then(mostra).catch(() => {}); });
+  $$("form.recado").forEach(f => f.onsubmit = async e => { e.preventDefault(); const b = $("button", f), p = $("[role=status]", f); b.disabled = true; try { await manda("/publico/recado", { tipo: f.dataset.tipo, materia: f.dataset.mat, nome: f.nome.value, contato: f.contato.value, texto: f.texto ? f.texto.value : "", site: f.site.value, aceite: f.aceite.checked }); f.reset(); p.textContent = "Recebido. A redação vai ler."; } catch (x) { p.textContent = x.message; } b.disabled = false; });
 
   // mídia kit
   const fm = $$(".fmts li"); const liga = li => { fm.forEach(x => x.classList.toggle("on", x === li)); $$(".mini [data-m]").forEach(m => m.classList.toggle("on", m.dataset.m === li.dataset.f)); };

@@ -1,0 +1,35 @@
+name: Testes do painel em nuvem
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ["cloud/**", "modulos.py", "marcas.py", ".github/workflows/cloud-panel-tests.yml"]
+  push:
+    branches: [painel-online-zero-custo]
+    paths: ["cloud/**", "modulos.py", "marcas.py", ".github/workflows/cloud-panel-tests.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pillow
+      - name: Sintaxe do painel
+        run: node --check cloud/painel/painel.js && node --check cloud/painel/definicoes.js
+      - name: API, autenticação, autorização e upload
+        run: node --test cloud/tests/worker.test.mjs
+      - name: Exportação e geração do portal (sem publicar)
+        run: python cloud/tests/test_exportar.py
+      - name: Sintaxe dos scripts
+        run: python -m py_compile cloud/montar.py cloud/migrar_materias.py cloud/migrar_portal.py cloud/exportar_nuvem.py
+      - name: Nenhuma chave no código
+        run: "! grep -rnE 'sb_secret_|github_pat_|sk-ant-|eyJhbGciOi[A-Za-z0-9_-]{30,}' cloud .github --include=* --exclude=worker.test.mjs --exclude=cloud-panel-tests.yml"
