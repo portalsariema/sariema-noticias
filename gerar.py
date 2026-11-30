@@ -505,8 +505,7 @@ def cidade(c):
     s, reg = slugar(c), REGIAO.get(c, "")
     itens = [n for n in N if c in n["cidades"]]
     px = [v for v, _ in sorted(((v, (PINOS[v][0] - PINOS[c][0]) ** 2 + (PINOS[v][1] - PINOS[c][1]) ** 2) for v in PINOS if v != c), key=lambda y: y[1])[:6]] if c in PINOS else []
-    ass = [EDIT[k] for k in dict.fromkeys(n["editoria"] for n in itens)][:4]
-    texto = f'Notícias de {c}{", no " + reg if reg else ""}, em Minas Gerais: {", ".join(ass).lower() + ", " if ass else ""}acidentes, estradas, vagas, serviços, prefeitura, saúde e agenda. A Sariema Notícias acompanha {c} e as cidades vizinhas todos os dias.'
+    texto = f'Notícias de {c}{", no " + reg if reg else ""}, em Minas Gerais: estradas, serviços, saúde, prefeitura, vagas e agenda. A Sariema Notícias acompanha {c} e as cidades vizinhas todos os dias.'
     if itens:
         corpo = f'<div class="mosaico um">{card(itens[0], "../../", "card alto", True, True, "h2")}</div><div class="caixinha">{vaga("faixa", "970 × 250", "Faixa do meio")}</div><div class="quatro larga">{"".join(card(n, "../../") for n in itens[1:])}</div>'
     else:
