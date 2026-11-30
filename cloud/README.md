@@ -53,6 +53,12 @@ O script de matérias preserva o registro original em `conteudo`. O script do po
 
 Todas as rotas de conteúdo exigem token válido e e-mail administrador autorizado. O bucket de mídia é público para leitura porque as artes precisam aparecer no portal; somente o Worker usa a chave privilegiada para upload.
 
+## Prévia automatizada usando Supabase
+
+Foi adicionado o workflow manual `.github/workflows/cloud-preview-from-supabase.yml`. Para habilitá-lo, configure no GitHub (Settings > Secrets and variables > Actions) os segredos de repositório `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY`. Não use valores públicos para a chave privilegiada e nunca a envie pelo chat. Depois, em Actions, execute “Prévia com dados do Supabase (sem publicar)”. O fluxo exporta somente matérias com status publicado, anúncios e configurações, executa `gerar.py` e guarda o resultado como artefato por 7 dias. A prévia força domínio vazio e não tem permissão de escrita no repositório; não publica em GitHub Pages.
+
+O exportador interrompe a geração se uma matéria não contiver os campos obrigatórios esperados pelo gerador. Ele não faz upload das imagens antigas locais para o Storage; URLs públicas já gravadas nas matérias podem ser usadas, mas caminhos locais ainda exigem migração das imagens.
+
 ## Publicação automática — ainda não liberada
 O painel já grava matérias, anúncios, configurações e imagens na nuvem, mas isso **não atualiza automaticamente o portal GitHub Pages**. O gerador atual depende de arquivos locais e de caminhos de imagens relativos. Antes de ligar a publicação:
 1. Adaptar a exportação dos registros Supabase para o formato exato esperado por `gerar.py`.
