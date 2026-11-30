@@ -178,7 +178,7 @@ def pagina(destino, titulo, miolo, desc="", raiz="", img="", extra="", classe=""
     if URL:
         robo += f'<link rel="canonical" href="{URL}/{destino.replace("index.html", "")}">' 
     ogimg = f'<meta property="og:image" content="{URL + "/" if URL else raiz}{img}"><meta name="twitter:card" content="summary_large_image">' if img else ""
-    t = f"{titulo} | {NOME} {SOBRE}" if titulo else f"{NOME} {SOBRE}: {CFG['lema']}"
+    t = f"{titulo} | {NOME} {SOBRE}" if titulo else f"{NOME} {SOBRE}: notícias de Coromandel, Alto Paranaíba, Triângulo e Noroeste de Minas"
     doc = f'''<!doctype html><html lang="pt-BR" data-raiz="{raiz}" data-api="{API}"{" data-sw" if W("app") and not OS_ID else ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{e(t)}</title><meta name="description" content="{e(desc or CFG['descricao'])}">{robo}<meta property="og:title" content="{e(titulo or t)}"><meta property="og:description" content="{e(desc)}">{ogimg}{"".join(f'<meta name="{k}" content="{e(CFG[c])}">' for k, c in (("google-site-verification", "google_verificacao"), ("msvalidate.01", "bing_verificacao")) if CFG.get(c) and not raiz)}<meta name="theme-color" content="#0b5233">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'{' https://cdn.onesignal.com https://api.onesignal.com' if OS_ID else ''}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' https://fxhweyshnyzozubbtglu.supabase.co https://www.zapcoro.com.br{(' ' + '/'.join(_audio.split('/')[:3])) if RADIO else ''}; frame-src https://www.youtube-nocookie.com; connect-src 'self' {API} https://api.open-meteo.com{' https://onesignal.com https://api.onesignal.com' if OS_ID else ''}; base-uri 'self'; form-action 'self'"><meta name="referrer" content="strict-origin-when-cross-origin">
@@ -302,7 +302,9 @@ def home():
     if pat:
         m += secao("Conteúdo de marca", f'<div class="quatro larga">{"".join(card(n, "") for n in pat)}</div>', "", "", "clara")
     m += f'''<section class="conecta"><div class="caixa"><div><h2>Viu algo na sua rua?</h2><p>Mande foto ou vídeo. A redação confere e publica. <a href="privacidade/#envio">Como cuidamos do que você manda</a>.</p></div><a class="bt" href="{zap("Olá! Tenho uma notícia para mandar.")}" target="_blank" rel="noopener">{IC["zap"]}{CFG["whatsapp_mostra"]}</a><a class="bt oco" href="https://www.instagram.com/{CFG["instagram"]}/" target="_blank" rel="noopener">{IC["ig"]}@{CFG["instagram"]}</a></div></section>'''
-    pagina("index.html", "", m, CFG["descricao"])
+    rs = [f"https://www.instagram.com/{CFG['instagram']}/"] + ([CFG["facebook"]] if str(CFG.get("facebook", "")).startswith("https://") else [])
+    g = dados_ld({"@type": "NewsMediaOrganization", "name": f"{NOME} {SOBRE}", "url": URL + "/", "logo": URL + "/icone-512.png", "sameAs": rs, "areaServed": [{"@type": "City", "name": f"{c}, Minas Gerais"} for c in NOMES_MAPA]}, {"@type": "WebSite", "name": f"{NOME} {SOBRE}", "url": URL + "/", "inLanguage": "pt-BR", "potentialAction": {"@type": "SearchAction", "target": URL + "/busca/?q={search_term_string}", "query-input": "required name=search_term_string"}}) if URL else ""
+    pagina("index.html", "", m, "Notícias de Coromandel, Patos de Minas, Patrocínio, Uberlândia e de 85 cidades do Alto Paranaíba, Triângulo Mineiro e Noroeste de Minas, todos os dias.", extra=g)
 
 
 CONVITE = "".join(f'<a class="cta conv" href="{e(u)}" target="_blank" rel="noopener">{IC["zap"] if "what" in u else ""}<span><b>{a}</b>{b}</span></a>' for u, a, b in ((WC("canais", "whatsapp", CANAIS.get("canal_zap")), "Siga o canal no WhatsApp", "As notícias da região no seu celular."), (WC("canais", "comunidade", CANAIS.get("comunidade")), "Entre na comunidade", "Avisos de Coromandel e região."), (WC("canais", "telegram"), "Siga no Telegram", "Receba cada notícia nova."), (WC("canais", "facebook"), "Siga no Facebook", "Comente e compartilhe.")) if u) if W("canais") else ""
@@ -439,7 +441,7 @@ def redes():
 def ld(n):
     """Dados que o Google lê para mostrar como notícia."""
     d = {"@context": "https://schema.org", "@type": "AdvertiserContentArticle" if n.get("patrocinado") else "NewsArticle", "headline": n["titulo"][:110], "description": n["linha"], "datePublished": n["data"] + ":00-03:00",
-         "dateModified": n.get("mudou", n["data"]) + ":00-03:00", "articleSection": EDIT[n["editoria"]], "author": {"@type": "Organization", "name": f"Redação {NOME}"}, "publisher": {"@type": "NewsMediaOrganization", "name": f"{NOME} {SOBRE}"}}
+         "dateModified": n.get("mudou", n["data"]) + ":00-03:00", "articleSection": EDIT[n["editoria"]], "author": {"@type": "Organization", "name": f"Redação {NOME}"}, "publisher": {"@type": "NewsMediaOrganization", "name": f"{NOME} {SOBRE}", **({"url": URL + "/", "logo": {"@type": "ImageObject", "url": URL + "/icone-512.png"}} if URL else {})}, "inLanguage": "pt-BR", "isAccessibleForFree": True, **({"contentLocation": [{"@type": "City", "name": c} for c in n["cidades"]]} if n["cidades"] else {})}
     if URL:
         d["mainEntityOfPage"] = f"{URL}/noticia/{n['slug']}/"
         if n["capa"]:
@@ -464,7 +466,7 @@ def alcance():
     elif ads.exists():
         ads.unlink()
     if URL:
-        us = "".join(f"<url><loc>{URL}/{p}</loc></url>" for p in [""] + [f"editoria/{k}/" for k in MENU] + [f"cidade/{slugar(c)}/" for c in NOMES_CIDADE] + ["guia/", "anuncie/"]) + "".join(f"<url><loc>{URL}/noticia/{n['slug']}/</loc><lastmod>{n.get('mudou', n['data'])}:00-03:00</lastmod></url>" for n in N)
+        us = "".join(f"<url><loc>{URL}/{p}</loc></url>" for p in [""] + [f"editoria/{k}/" for k in MENU] + [f"regiao/{slugar(r)}/" for r in REGIOES] + [f"cidade/{slugar(c)}/" for c in dict.fromkeys(NOMES_CIDADE + NOMES_MAPA)] + ["guia/", "anuncie/"]) + "".join(f"<url><loc>{URL}/noticia/{n['slug']}/</loc><lastmod>{n.get('mudou', n['data'])}:00-03:00</lastmod></url>" for n in N)
         (PUB / "sitemap.xml").write_text(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{us}</urlset>', "utf-8")
         rec = [n for n in N if (datetime.now() - datetime.fromisoformat(n["data"])).total_seconds() < 172800 and not n.get("patrocinado")]
         ns = "".join(f"<url><loc>{URL}/noticia/{n['slug']}/</loc><news:news><news:publication><news:name>{NOME} {SOBRE}</news:name><news:language>pt</news:language></news:publication><news:publication_date>{n['data']}:00-03:00</news:publication_date><news:title>{x(n['titulo'])}</news:title></news:news></url>" for n in rec)
@@ -492,6 +494,32 @@ def lista(destino, tit, itens, sub=""):
     else:
         corpo = "<p class='vazio'>Ainda não há notícia aqui. Mande a primeira pelo WhatsApp.</p>"
     pagina(destino, tit, f'<section class="sec"><div class="caixa"><div class="cab grande"><h1>{tit}</h1>{pia(tit)}{sub}</div>{corpo}</div></section>', f"{tit}: notícias", raiz)
+
+
+def dados_ld(*ds):
+    return '<script type="application/ld+json">' + json.dumps({"@context": "https://schema.org", "@graph": list(ds)}, ensure_ascii=False).replace("<", "\\u003c") + "</script>"
+
+
+def cidade(c):
+    """Página da cidade: título, texto, vizinhas e dados que o Google usa para quem busca o nome do município."""
+    s, reg = slugar(c), REGIAO.get(c, "")
+    itens = [n for n in N if c in n["cidades"]]
+    px = [v for v, _ in sorted(((v, (PINOS[v][0] - PINOS[c][0]) ** 2 + (PINOS[v][1] - PINOS[c][1]) ** 2) for v in PINOS if v != c), key=lambda y: y[1])[:6]] if c in PINOS else []
+    ass = [EDIT[k] for k in dict.fromkeys(n["editoria"] for n in itens)][:4]
+    texto = f'Notícias de {c}{", no " + reg if reg else ""}, em Minas Gerais: {", ".join(ass).lower() + ", " if ass else ""}acidentes, estradas, vagas, serviços, prefeitura, saúde e agenda. A Sariema Notícias acompanha {c} e as cidades vizinhas todos os dias.'
+    if itens:
+        corpo = f'<div class="mosaico um">{card(itens[0], "../../", "card alto", True, True, "h2")}</div><div class="caixinha">{vaga("faixa", "970 × 250", "Faixa do meio")}</div><div class="quatro larga">{"".join(card(n, "../../") for n in itens[1:])}</div>'
+    else:
+        corpo = f'<p class="vazio">Ainda não publicamos notícia só de {c}. Aconteceu algo aí? Mande pelo WhatsApp.</p>'
+    perto = [n for n in N if n not in itens and any(v in n["cidades"] for v in px)][:8] or [n for n in N if n not in itens and any(REGIAO.get(v) == reg for v in n["cidades"])][:8]
+    if perto and len(itens) < 9:
+        corpo += f'<div class="cab"><h2>Perto de {c}</h2></div><div class="quatro larga">{"".join(card(n, "../../") for n in perto)}</div>'
+    viz = "".join(f'<a href="../{slugar(v)}/">Notícias de {v}</a>' for v in px)
+    corpo += f'<div class="cab"><h2>Cidades vizinhas</h2></div><div class="muns">{viz}</div>' if viz else ""
+    u = f"{URL}/cidade/{s}/"
+    g = dados_ld({"@type": "CollectionPage", "name": f"Notícias de {c} (MG)", "url": u, "inLanguage": "pt-BR", "about": {"@type": "City", "name": c, "containedInPlace": {"@type": "State", "name": "Minas Gerais"}}, "mainEntity": {"@type": "ItemList", "itemListElement": [{"@type": "ListItem", "position": i + 1, "url": f"{URL}/noticia/{n['slug']}/", "name": n["titulo"]} for i, n in enumerate(itens[:10])]}},
+                 {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": i + 1, "name": a, "item": b} for i, (a, b) in enumerate([("Início", URL + "/")] + ([(reg, f"{URL}/regiao/{slugar(reg)}/")] if reg else []) + [(c, u)])]}) if URL else ""
+    pagina(f"cidade/{s}/index.html", f"Notícias de {c} MG hoje", f'<section class="sec"><div class="caixa"><div class="cab grande"><h1>Notícias de {c}</h1>{pia(c)}</div><p class="abre-guia">{e(texto)}</p>{corpo}</div></section>', texto[:158].rsplit(" ", 1)[0] + "." if len(texto) > 158 else texto, "../../", extra=g)
 
 
 FORMATOS = [
@@ -709,7 +737,7 @@ def main():
         for s in subs:
             lista(f"editoria/{k}/{slugar(s)}/index.html", f"{v}: {e(s)}", [n for n in P if n.get("sub") == s])
     for c in dict.fromkeys(NOMES_CIDADE + NOMES_MAPA):
-        lista(f"cidade/{slugar(c)}/index.html", c, [n for n in N if c in n["cidades"]])
+        cidade(c)
     for r in REGIOES:
         li = "".join(f'<a href="../../cidade/{slugar(c)}/">{c}</a>' for c in sorted(NOMES_MAPA) if REGIAO[c] == r)
         lista(f"regiao/{slugar(r)}/index.html", r, [n for n in N if any(REGIAO.get(c) == r for c in n["cidades"])], "")
