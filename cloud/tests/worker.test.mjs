@@ -214,7 +214,7 @@ test("robô de pautas: reescreve, ilustra, não repete, recusa cópia e nunca pu
   assert.equal((await buscaPautas(env, "t", 0)).so_pauta, 1);
   assert.equal((await ped("/api/materias/" + b.T.sariema_materias[0].id, { m: "PATCH", corpo: { status: "publicado" } })).s, 400);
   assert.ok(DURO.test("Motociclista morre na BR-365")); assert.ok(!DURO.test("Feira de artesanato abre sábado"));
-  assert.ok(numerosOk("custou 1.200,50", "foi 1.200,50.")); assert.ok(parecido("a b c d e f g h i", "x a b c d e f g h i"));
+  assert.ok(numerosOk("custou 1.200,50", "foi 1.200,50.")); assert.ok(parecido("a b c d e f g h i j k l", "x a b c d e f g h i j k l"));
 });
 test("agendada sai na hora e entra na fila das redes com a arte pronta", async () => {
   const b = cena(), n = (await ped("/api/materias", { m: "POST", corpo: mat() })).d, img = "nuvem-11111111-1111-4111-8111-111111111111";

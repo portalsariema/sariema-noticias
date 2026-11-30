@@ -33,8 +33,10 @@ Leia este arquivo inteiro antes de mexer. Fale em português do Brasil, simples,
 - Na pasta do computador: `portal-sariema/` (origem do site), `portal-nuvem/` (cópia da branch), `portal-nuvem/enviar.py` (manda para a branch), `portal-nuvem/publicar_main.py --enviar` (main, só com autorização).
 
 ## Pendências em 29/11/2026
-- Worker: conferir se `/health` está na versão 7 (robô de pautas, publica sozinho, legendas, agendadas); segredo opcional `GITHUB_DISPARO` (chave do GitHub só com Actions, para o site atualizar na hora); adicionar cron `*/10 * * * *`; associação `AI` (nome `AI`).
+- Worker: conferir se `/health` está na versão 10 (robô de pautas, publica sozinho, legendas, agendadas); segredo opcional `GITHUB_DISPARO` (chave do GitHub só com Actions, para o site atualizar na hora); adicionar cron `*/10 * * * *`; associação `AI` (nome `AI`).
 - Auto Share: ligar a página Sariema Notícias do Facebook ao @sariemanoticias (tela Conectar ao Instagram), segredo `META_TOKEN`, números da página e da conta em Widgets.
+- Meta (30/11/2026): página Sariema Notícias (número 1428879916981600) ligada ao @sariemanoticias; app Sariema AutoShare 1842795216955237 no portfólio sariemanoticias (1168098565933601), ainda não publicado (falta a URL de privacidade https://sariema.com.br/privacidade/ e o modo ativo); usuário do sistema Sariema Robo com Conteúdo na página e no Instagram. Falta: a pessoa gerar o token (pages_show_list, pages_read_engagement, pages_manage_posts, instagram_basic, instagram_content_publish, business_management) e colar como META_TOKEN; pôr o número da página e o da conta do Instagram em Widgets, Auto Share.
+- Robô: em 30/11 de manhã achou 12 pautas e a IA não reescreveu nenhuma (Worker 7); a versão 10 grava o motivo em conteudo.motivo e no histórico. Conferir a primeira rodada depois de colar.
 - Notificações: conta na OneSignal e segredo `ONESIGNAL_KEY`.
 - Domínio `sariema.com.br` já aponta e tem certificado. Na zona do Registro.br: A na raiz 185.199.108.153, 185.199.109.153, 185.199.110.153 e 185.199.111.153; CNAME `www` para `portalsariema.github.io`.
 - Preencher o responsável e o CNPJ (LGPD) em Config, Expediente. Escolher a logo.
