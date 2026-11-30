@@ -199,6 +199,12 @@ export async function rodarFila(env) {
   return fim;
 }
 
+// ---------- pede ao GitHub para atualizar o site logo (opcional: segredo GITHUB_DISPARO, só com permissão de Actions)
+async function dispara(env) {
+  if (!env.GITHUB_DISPARO) return false;
+  const r = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO || "portalsariema/sariema-noticias"}/actions/workflows/deploy-pages.yml/dispatches`, { method: "POST", headers: { authorization: "Bearer " + env.GITHUB_DISPARO, accept: "application/vnd.github+json", "user-agent": "sariema-api", "content-type": "application/json" }, body: JSON.stringify({ ref: "main" }) }).catch(() => null);
+  if (!r?.ok) console.error("disparo", r?.status); return !!r?.ok;
+}
 // ---------- rotas do leitor (públicas): enquete e recado, com limite por conexão
 async function publico(request, env, url, json) {
   const raiz = env.SUPABASE_URL.replace(/\/$/, ""), R = request.method, P = url.pathname.replace(/\/+$/, ""), H = { apikey: env.SUPABASE_SERVICE_ROLE_KEY, authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY, "content-type": "application/json" };
@@ -244,7 +250,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...cab(origem), "access-control-max-age": "86400" } });
     if (!["GET", "POST", "PATCH"].includes(request.method)) return json({ error: "Método não permitido." }, 405);
     const R = request.method, P = url.pathname.replace(/\/+$/, "") || "/";
-    if (P === "/health" && R === "GET") return json({ ok: true, service: "sariema-api", versao: 4 });
+    if (P === "/health" && R === "GET") return json({ ok: true, service: "sariema-api", versao: 5 });
     if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY || !env.SUPABASE_SERVICE_ROLE_KEY || !env.ADMIN_EMAIL) return json({ error: "API ainda não configurada pelo administrador." }, 503);
     const raiz = env.SUPABASE_URL.replace(/\/$/, "");
     if (P === "/entrada" && R === "GET") return json({ url: raiz, anon: env.SUPABASE_ANON_KEY }); // dados públicos para a tela de login
@@ -317,6 +323,7 @@ export default {
         const r = await db(`sariema_materias?id=eq.${n.id}&atualizado_em=eq.${encodeURIComponent(n.atualizado_em)}`, "PATCH", { titulo, status: st, conteudo: c, atualizado_em: new Date().toISOString() });
         if (!r[0]) throw new Aviso("Outra pessoa salvou esta matéria agora. Abra de novo antes de salvar.", 409);
         await anota(st !== n.status ? `matéria: ${n.status} para ${st}` : "editou matéria", titulo);
+        if (st === "publicado" || n.status === "publicado") await dispara(env);
         return json({ ...r[0], texto: paraTexto(r[0].conteudo?.corpo) });
       }
 
@@ -412,7 +419,7 @@ export default {
       }
 
       // ---------- robô de RSS, IA editora, notificações e Auto Share
-      if (P === "/api/recursos" && R === "GET") return json({ ia: !!env.AI, meta: !!env.META_TOKEN, push: !!env.ONESIGNAL_KEY });
+      if (P === "/api/recursos" && R === "GET") return json({ ia: !!env.AI, meta: !!env.META_TOKEN, push: !!env.ONESIGNAL_KEY, disparo: !!env.GITHUB_DISPARO });
       if (P === "/api/importar" && R === "POST") { soDono(); return json(await importarRss(env, email)); }
       if (P === "/api/ia" && R === "POST") {
         const b = await corpo(), tx = exige(String(b.texto ?? "").slice(0, 9000), 9000, "Escreva o texto antes."), [x] = await db("sariema_config?id=eq.1&select=dados&limit=1"), w = x?.dados?.wcfg?.ia || {};
@@ -442,6 +449,7 @@ export default {
       }
       const mf = P.match(/^\/api\/fila\/([0-9a-f-]{36})$/i);
       if (mf && R === "PATCH") { const b = await corpo(); if (!UUID.test(mf[1]) || !["pendente", "cancelado", "enviado"].includes(b.status)) throw new Aviso("Pedido inválido."); const [f] = await db(`sariema_fila?id=eq.${mf[1]}&select=*&limit=1`); if (!f) throw new Aviso("Não está na fila.", 404); if (f.status === "enviado" || f.status === "enviando") throw new Aviso("Já foi enviado."); if (b.status === "enviado" && f.canal !== "whatsapp") throw new Aviso("Só o WhatsApp é marcado à mão."); const [r] = await db(`sariema_fila?id=eq.${f.id}`, "PATCH", { status: b.status, aviso: "", tentativas: 0, atualizado_em: new Date().toISOString() }); await anota("fila: " + b.status, f.canal); return json(r); }
+      if (P === "/api/atualizar" && R === "POST") { soDono(); if (!env.GITHUB_DISPARO) throw new Aviso("Falta o segredo GITHUB_DISPARO no Worker. Sem ele, o site se atualiza sozinho de tempos em tempos.", 503); if (!await dispara(env)) throw new Aviso("O GitHub recusou o pedido.", 502); await anota("atualizou o site"); return json({ ok: true }); }
       if (P === "/api/fila/rodar" && R === "POST") { soDono(); return json(await rodarFila(env)); }
 
       // ---------- painel do leitor

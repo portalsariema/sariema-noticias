@@ -190,3 +190,11 @@ test("robô: YouTube vira vídeo e a IA que inventa número é descartada", asyn
   r = await importarRss(env, "t"); assert.equal(r.novas, 0); assert.equal(r.videos, 0);
   b.T.sariema_materias.length = 0; await importarRss({ ...env, AI: AI("A prefeitura entregou a obra de 10 reais. ".repeat(10)) }, "t"); assert.equal(b.T.sariema_materias[0].conteudo.reescrita, true); assert.equal(b.T.sariema_materias[0].status, "rascunho");
 });
+
+test("disparo: publicar chama o GitHub com o segredo, e falha lá não derruba a gravação", async () => {
+  let n = 0, st = 204; cena({ fora: async u => u.hostname === "api.github.com" ? (n++, new Response(null, { status: st })) : null });
+  const e = { ...env, GITHUB_DISPARO: "g" }, m = (await ped("/api/materias", { m: "POST", corpo: mat(), e })).d; assert.equal(n, 0);
+  assert.equal((await ped("/api/materias/" + m.id, { m: "PATCH", corpo: { status: "publicado" }, e })).s, 200); assert.equal(n, 1);
+  st = 500; assert.equal((await ped("/api/materias/" + m.id, { m: "PATCH", corpo: { linha: "Outra" }, e })).s, 200);
+  assert.equal((await ped("/api/atualizar", { m: "POST", corpo: {}, e })).s, 502); assert.equal((await ped("/api/atualizar", { m: "POST", corpo: {} })).s, 503);
+});

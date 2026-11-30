@@ -3,7 +3,7 @@
 Leia este arquivo inteiro antes de mexer. Fale em português do Brasil, simples, uma pergunta por vez.
 
 ## O que já funciona sem nenhum assistente aberto
-- **Site:** https://portalsariema.github.io/sariema-noticias/ (GitHub Pages, gerado por `gerar.py`).
+- **Site:** https://sariema.com.br/ (www também) (GitHub Pages, gerado por `gerar.py`).
 - **Painel:** https://sariema-painel.pages.dev (Cloudflare Pages, arquivos de `cloud/painel`).
 - **API:** https://sariema-noticias-api.portalsariema.workers.dev (`cloud/worker.js`; `/health` mostra a versão).
 - **Banco, login e arquivos:** Supabase (`cloud/schema.sql`, cinco partes, todas podem rodar de novo).
@@ -31,10 +31,10 @@ Leia este arquivo inteiro antes de mexer. Fale em português do Brasil, simples,
 - Na pasta do computador: `portal-sariema/` (origem do site), `portal-nuvem/` (cópia da branch), `portal-nuvem/enviar.py` (manda para a branch), `portal-nuvem/publicar_main.py --enviar` (main, só com autorização).
 
 ## Pendências em 29/11/2026
-- Worker: conferir se `/health` está na versão 4; adicionar cron `*/10 * * * *`; associação `AI` (nome `AI`).
+- Worker: conferir se `/health` está na versão 5; segredo opcional `GITHUB_DISPARO` (chave do GitHub só com Actions, para o site atualizar na hora); adicionar cron `*/10 * * * *`; associação `AI` (nome `AI`).
 - Auto Share: conta profissional do Instagram ligada a uma página, segredo `META_TOKEN`, números da página e da conta em Widgets.
 - Notificações: conta na OneSignal e segredo `ONESIGNAL_KEY`.
-- Domínio `sariema.com.br` (Registro.br, modo avançado, zona vazia, pausado a pedido): A na raiz 185.199.108.153, 185.199.109.153, 185.199.110.153 e 185.199.111.153; CNAME `www` para `portalsariema.github.io`; depois o domínio em Pages. No mesmo dia, trocar `origem`/`endereco`, o `PORTAL` de `cloud/painel/config.js`, o endereço de `versao.txt` na rotina e o `PORTAL_URL` do Worker.
+- Domínio `sariema.com.br` já aponta e tem certificado. Na zona do Registro.br: A na raiz 185.199.108.153, 185.199.109.153, 185.199.110.153 e 185.199.111.153; CNAME `www` para `portalsariema.github.io`; depois o domínio em Pages. No mesmo dia, trocar `origem`/`endereco`, o `PORTAL` de `cloud/painel/config.js`, o endereço de `versao.txt` na rotina e o `PORTAL_URL` do Worker.
 - Preencher o responsável e o CNPJ (LGPD) em Config, Expediente. Escolher a logo.
 - Vídeos antigos ainda são carregados do ZapCoró.
 - Telefone e WhatsApp: (34) 92004-3717.
