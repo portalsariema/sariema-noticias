@@ -58,7 +58,7 @@
   ["ad-company","ad-from","ad-until","ad-link","ad-value","ad-image"].forEach(id=>$(id).value="");$("ad-preview").classList.add("hidden");say("Anúncio salvo na base em nuvem.");await listAds();
  }catch(e){say("Não foi possível salvar o anúncio: "+e.message);}};
  const configFields=["nome","sobrenome","lema","descricao","whatsapp_mostra","instagram","endereco","radar","titular","documento","contato_lgpd"];
- async function loadConfig(){try{const c=await call("/api/config");configFields.forEach(k=>{const el $("cfg-"+k);if(el)el.value=c[k]||"";});}catch(e){say("Não foi possível carregar configurações: "+e.message);}}
+ async function loadConfig(){try{const c=await call("/api/config");configFields.forEach(k=>{const el=$("cfg-"+k);if(el)el.value=c[k]||"";});}catch(e){say("Não foi possível carregar configurações: "+e.message);}}
  $("cfg-save").onclick=async()=>{try{const c={};configFields.forEach(k=>c[k]=$("cfg-"+k).value.trim());if(!c.lema)throw Error("Informe o slogan.");await call("/api/config",{method:"PATCH",body:JSON.stringify(c)});say("Configurações salvas na nuvem. O portal público não foi alterado.");}catch(e){say("Não foi possível salvar: "+e.message);}};
  $("reload").onclick=async()=>{await Promise.all([list(),listAds(),loadConfig()]);say("Dados atualizados.");};
  $("cancel-edit").onclick=resetForm;
