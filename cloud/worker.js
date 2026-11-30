@@ -260,17 +260,21 @@ export async function rodarFila(env) {
   if (!cf.widgets?.autoshare || !env.META_TOKEN) return { ...fim, aviso: "Auto Share desligado ou sem META_TOKEN" };
   const meta = async (c, d, tk = env.META_TOKEN) => { const r = await fetch(`https://graph.facebook.com/${env.META_VERSAO || "v24.0"}/${c}`, { method: d ? "POST" : "GET", headers: { authorization: "Bearer " + tk, ...(d ? { "content-type": "application/x-www-form-urlencoded" } : {}) }, ...(d ? { body: new URLSearchParams(d) } : {}) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error("A Meta recusou: " + limpo(j?.error?.error_user_msg || j?.error?.message || r.status, 160)); return j; };
   const portal = (env.PORTAL_URL || "https://sariema.com.br").replace(/\/$/, "");
-  for (const f of await db("sariema_fila?status=eq.pendente&canal=neq.whatsapp&select=*&order=criado_em.asc&limit=5")) {
+  const usado = new Set(); // um por canal a cada rodada: fila acumulada não vira enxurrada
+  for (const f of await db("sariema_fila?status=eq.pendente&canal=neq.whatsapp&select=*&order=criado_em.asc&limit=20")) {
+    if (usado.has(f.canal)) continue;
     const [n] = await db(`sariema_materias?id=eq.${f.materia}&select=slug,titulo,status&limit=1`), marca = (d, q = "") => db(`sariema_fila?id=eq.${f.id}${q}`, "PATCH", { ...d, atualizado_em: new Date().toISOString() });
     if (!n || n.status !== "publicado") { await marca({ status: "cancelado", aviso: "A matéria saiu do ar." }); continue; }
     const link = `${portal}/noticia/${n.slug}/`, v = await fetch(link, { method: "HEAD" }).catch(() => null);
     const va = f.canal === "facebook" || f.arte ? { ok: true } : await fetch(`${portal}/img/redes/${n.slug}-${f.canal === "story" ? "story" : "feed"}.jpg`, { method: "HEAD" }).catch(() => null);
     if (!v?.ok || !va?.ok) { fim.esperando++; await marca({ aviso: "Esperando a matéria aparecer no portal." }); continue; }
+    usado.add(f.canal);
     if (!(await marca({ status: "enviando", tentativas: f.tentativas + 1, aviso: "" }, "&status=eq.pendente")).length) continue; // outro já pegou
     try {
       let id;
       if (f.canal === "facebook") { if (!/^\d{5,25}$/.test(w.pagina_fb || "")) throw new Error("Falta o número da página."); const pt = (await meta(w.pagina_fb + "?fields=access_token").catch(() => ({}))).access_token; id = (await meta(w.pagina_fb + "/feed", { message: f.texto, link }, pt || env.META_TOKEN)).id; }
       else {
+        if (!w.id_ig && /^\d{5,25}$/.test(w.pagina_fb || "")) w.id_ig = (await meta(w.pagina_fb + "?fields=instagram_business_account")).instagram_business_account?.id; // acha sozinho pela página
         if (!/^\d{5,25}$/.test(w.id_ig || "")) throw new Error("Falta o número da conta do Instagram.");
         let im = `${portal}/img/redes/${n.slug}-${f.canal === "story" ? "story" : "feed"}.jpg`; if (f.arte) { const [a] = await db(`sariema_arquivos?id=eq.${f.arte.slice(6)}&select=caminho,tipo&limit=1`); if (a?.tipo !== "image/jpeg") throw new Error("A arte não está em JPG."); im = `${raiz}/storage/v1/object/public/sariema-media/${a.caminho}`; }
         const c = (await meta(w.id_ig + "/media", f.canal === "story" ? { image_url: im, media_type: "STORIES" } : { image_url: im, caption: f.texto })).id; let pr = false;
@@ -334,7 +338,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...cab(origem), "access-control-max-age": "86400" } });
     if (!["GET", "POST", "PATCH"].includes(request.method)) return json({ error: "Método não permitido." }, 405);
     const R = request.method, P = url.pathname.replace(/\/+$/, "") || "/";
-    if (P === "/health" && R === "GET") return json({ ok: true, service: "sariema-api", versao: 13 });
+    if (P === "/health" && R === "GET") return json({ ok: true, service: "sariema-api", versao: 14 });
     if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY || !env.SUPABASE_SERVICE_ROLE_KEY || !env.ADMIN_EMAIL) return json({ error: "API ainda não configurada pelo administrador." }, 503);
     const raiz = env.SUPABASE_URL.replace(/\/$/, "");
     if (P === "/entrada" && R === "GET") return json({ url: raiz, anon: env.SUPABASE_ANON_KEY }); // dados públicos para a tela de login
