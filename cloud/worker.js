@@ -322,7 +322,7 @@ async function publico(request, env, url, json) {
 }
 
 export default {
-  async scheduled(ev, env, ctx) { ctx.waitUntil((async () => { const mi = new Date(ev?.scheduledTime || Date.now()).getUTCMinutes(); try { await publicaAgendadas(env); } catch (e) { console.error("agenda", e?.message); } try { await buscaPautas(env, "robô", Math.floor(mi / 10)); } catch (e) { console.error("pautas", e?.message); } if (!ev?.cron || mi % 30 < 10) try { await publicaRelevante(env); } catch (e) { console.error("publica", e?.message); } try { await rodarFila(env); } catch (e) { console.error("fila", e?.message); } if (!ev?.cron || mi < 10) try { await importarRss(env, "robô"); } catch (e) { console.error("robô", e?.message); } })()); },
+  async scheduled(ev, env, ctx) { ctx.waitUntil((async () => { const mi = new Date(ev?.scheduledTime || Date.now()).getUTCMinutes(); try { await publicaAgendadas(env); } catch (e) { console.error("agenda", e?.message); } try { await publicaRelevante(env); } catch (e) { console.error("publica", e?.message); } try { await buscaPautas(env, "robô", Math.floor(mi / 10)); } catch (e) { console.error("pautas", e?.message); } try { await rodarFila(env); } catch (e) { console.error("fila", e?.message); } if (!ev?.cron || mi < 10) try { await importarRss(env, "robô"); } catch (e) { console.error("robô", e?.message); } })()); },
   async fetch(request, env) {
     const origem = request.headers.get("Origin") || "", aceitas = String(env.ALLOWED_ORIGIN || "").split(",").map(x => x.trim().replace(/\/$/, "")).filter(Boolean);
     const cab = o => ({ "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "content-security-policy": "default-src 'none'; frame-ancestors 'none'", vary: "Origin", ...(o ? { "access-control-allow-origin": o, "access-control-allow-headers": "authorization, content-type", "access-control-allow-methods": "GET, POST, PATCH, OPTIONS" } : {}) });
@@ -334,7 +334,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...cab(origem), "access-control-max-age": "86400" } });
     if (!["GET", "POST", "PATCH"].includes(request.method)) return json({ error: "Método não permitido." }, 405);
     const R = request.method, P = url.pathname.replace(/\/+$/, "") || "/";
-    if (P === "/health" && R === "GET") return json({ ok: true, service: "sariema-api", versao: 12 });
+    if (P === "/health" && R === "GET") return json({ ok: true, service: "sariema-api", versao: 13 });
     if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY || !env.SUPABASE_SERVICE_ROLE_KEY || !env.ADMIN_EMAIL) return json({ error: "API ainda não configurada pelo administrador." }, 503);
     const raiz = env.SUPABASE_URL.replace(/\/$/, "");
     if (P === "/entrada" && R === "GET") return json({ url: raiz, anon: env.SUPABASE_ANON_KEY }); // dados públicos para a tela de login
