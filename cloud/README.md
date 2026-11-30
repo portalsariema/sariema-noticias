@@ -1,58 +1,64 @@
 # Painel online — Sariema Notícias
 
-Esta é uma implementação em desenvolvimento, isolada na branch `painel-online-zero-custo`. Não altera o site público nem substitui o painel local.
+Implementação em desenvolvimento na branch `painel-online-zero-custo`. Não altera o site público nem substitui o painel local.
 
-## Arquitetura prevista
-- Cloudflare Pages: interface web do painel.
+## Arquitetura
+- Cloudflare Pages: interface web.
 - Cloudflare Workers: API privada.
 - Supabase Auth: autenticação.
-- Supabase Postgres: matérias e metadados.
-- Supabase Storage: fotos e PDFs (integração ainda pendente).
+- Supabase Postgres: matérias, anúncios e configurações.
+- Supabase Storage: imagens.
 - GitHub Pages: portal público atual, preservado.
 
 Os planos gratuitos têm limites e regras que podem mudar. Não há garantia de custo zero se os limites forem excedidos. Não habilite faturamento automático nem escolha planos pagos.
 
-## O que já existe nesta branch
-- Interface inicial de login e gerenciamento de matérias.
-- Login por Supabase Auth.
-- API com validação do token e autorização por e-mail administrador.
-- Criação, edição e envio de matéria para a lixeira.
-- Esquema SQL e script para importar as matérias do arquivo local.
+## Recursos já preparados nesta branch
+- Login com Supabase Auth e autorização da conta pelo e-mail configurado no Worker.
+- Cadastro, listagem, edição e lixeira de matérias.
+- Cadastro e listagem de anúncios com espaço, empresa, datas, link, valor e situação de pagamento.
+- Upload de arte JPG, PNG e WebP até 8 MB para bucket Supabase Storage.
+- Edição de dados de identidade e contato do portal.
+- Script para importar matérias, anúncios e configurações dos arquivos locais.
+- Testes automatizados da API e verificação de sintaxe do painel/scripts.
 
-## Preparação da infraestrutura (ainda depende de configurar as contas)
+## Configuração externa necessária
 1. Criar projeto Supabase no plano Free.
-2. Executar `schema.sql` no SQL Editor.
-3. Em Authentication > Users, criar o usuário da redação e confirmar o e-mail.
-4. Criar Worker na Cloudflare a partir de `worker.js`.
-5. Definir no Worker estes segredos/variáveis:
+2. Executar `schema.sql` no SQL Editor. Ele cria as tabelas e o bucket público de mídia.
+3. Criar usuário da redação em Authentication > Users e confirmar o e-mail.
+4. Criar Worker na Cloudflare e publicar `worker.js`.
+5. Definir no Worker:
    - `SUPABASE_URL`
    - `SUPABASE_ANON_KEY`
    - `SUPABASE_SERVICE_ROLE_KEY` (segredo privado)
-   - `ALLOWED_ORIGIN` (origem exata da interface Pages, incluindo https)
-   - `ADMIN_EMAIL` (e-mail exato do usuário autorizado)
-6. Publicar o Worker somente depois de preencher os segredos.
-7. Criar projeto Cloudflare Pages apontando para este repositório, branch `painel-online-zero-custo`, diretório raiz `cloud/painel`, sem comando de build e saída `.`.
-8. Na primeira abertura do painel, informar URL Supabase, chave pública anon e URL do Worker. A configuração fica no armazenamento local daquele navegador.
+   - `ALLOWED_ORIGIN` (origem exata do painel)
+   - `ADMIN_EMAIL` (e-mail exato autorizado)
+6. Criar Cloudflare Pages apontando para este repositório, branch `painel-online-zero-custo`, diretório raiz `cloud/painel`, sem comando de build e saída `.`.
+7. Na primeira abertura, informar URL Supabase, chave pública anon e URL do Worker.
 
-## Importação inicial das matérias
-O script `migrar_materias.py` lê `dados/noticias.json` no checkout local do projeto. Ele envia os registros para a tabela usando o slug como chave de conflito. Faça backup do banco antes de repetir a importação. O script não envia fotos nem PDFs.
+Não coloque a chave `service_role` no navegador, no Git ou em mensagens. Configure-a apenas como segredo do Worker.
 
-Nunca coloque a chave `service_role` no navegador, em arquivo versionado ou em mensagens. Use variável de ambiente apenas no computador seguro da redação ou segredo do Worker.
+## Importação dos dados existentes
+Faça backup local antes da importação. No computador da redação, configure `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` como variáveis de ambiente e execute:
+- `python cloud/migrar_materias.py`
+- `python cloud/migrar_portal.py`
 
-## Rotas disponíveis
-- `GET /health`: verificação pública simples.
-- `GET /api/materias`: lista até 200 matérias para o administrador.
-- `POST /api/materias`: cria rascunho/agendamento.
-- `PATCH /api/materias/:uuid`: edita título/conteúdo/status; mover para lixeira é reversível.
+O script de matérias preserva o registro original em `conteudo`. O script do portal importa anúncios e configurações. As artes antigas não são copiadas automaticamente para Storage; precisam ser migradas separadamente e verificadas.
 
-Todas as rotas de conteúdo exigem token válido do Supabase Auth e correspondência exata com `ADMIN_EMAIL`. A chave service_role fica somente no Worker.
+## Rotas da API
+- `GET /health`: verificação simples.
+- `GET /api/materias`, `POST /api/materias`, `PATCH /api/materias/:uuid`.
+- `GET /api/anuncios`, `POST /api/anuncios`, `PATCH /api/anuncios/:id`.
+- `GET /api/config`, `PATCH /api/config`.
+- `POST /api/upload`: upload de imagem.
 
-## O que ainda NÃO está pronto
-- Upload e armazenamento de fotos/PDFs.
-- Migração de anúncios, configurações, usuários, histórico, pautas e módulos adicionais.
-- Preservação integral dos campos editoriais do painel atual na interface.
-- Rotina segura de geração e publicação do portal estático no GitHub Pages.
-- Testes ponta a ponta com projeto real e revisão de segurança.
-- Testes de recuperação, backup e restauração.
+Todas as rotas de conteúdo exigem token válido e e-mail administrador autorizado. O bucket de mídia é público para leitura porque as artes precisam aparecer no portal; somente o Worker usa a chave privilegiada para upload.
 
-**Não mescle esta branch nem conecte o painel ao portal em produção ainda.** O painel não está pronto para substituir o sistema local. O site público atual deve permanecer como está até que a migração completa seja validada.
+## Publicação automática — ainda não liberada
+O painel já grava matérias, anúncios, configurações e imagens na nuvem, mas isso **não atualiza automaticamente o portal GitHub Pages**. O gerador atual depende de arquivos locais e de caminhos de imagens relativos. Antes de ligar a publicação:
+1. Adaptar a exportação dos registros Supabase para o formato exato esperado por `gerar.py`.
+2. Baixar e validar imagens do Storage para os caminhos locais corretos.
+3. Gerar um preview em artefato de teste, sem publicar em Pages.
+4. Conferir contagem de notícias, links, imagens, anúncios e páginas.
+5. Só depois criar a ação de publicação real, com token de GitHub guardado como segredo e aprovação explícita.
+
+**Não mescle esta branch nem conecte o painel ao portal em produção ainda.** O site público deve permanecer como está até a migração e a publicação de teste serem aprovadas.
