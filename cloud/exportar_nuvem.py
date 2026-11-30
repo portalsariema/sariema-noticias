@@ -176,6 +176,12 @@ def main():
     for i in get(base, key, "sariema_leitor", {"select": "dados,criado_em", "tipo": "eq.comentario", "status": "eq.aprovado", "order": "criado_em.asc"}):  # contato nunca sai
         coment.setdefault(i["dados"].get("materia", ""), []).append(dict(nome=i["dados"].get("nome", ""), texto=i["dados"].get("texto", ""), data=i["criado_em"][:10]))
     write(DATA / "comentarios.json", coment)
+    write(DATA / "telas.json", {re.sub(r"[^0-9a-f]", "", i["id"])[:12]: dict(n=i["dados"].get("nome", ""), m=i["dados"].get("mostrar", ""), a=i["dados"].get("aviso", ""), s=max(4, min(120, int(re.sub(r"\D", "", str(i["dados"].get("segundos") or "")) or 11)))) for i in itens if i["modulo"] == "telas"})
+    lidas = {}
+    for v in get(base, key, "sariema_visitas", {"select": "pagina,n", "dia": f"gte.{(datetime.now(SP) - timedelta(days=7)).date()}", "order": "dia.asc,pagina.asc"}):
+        if v["pagina"].startswith("noticia:"):
+            lidas[v["pagina"][8:]] = lidas.get(v["pagina"][8:], 0) + v["n"]
+    write(DATA / "maislidas.json", [s for s, _ in sorted(lidas.items(), key=lambda x: (-x[1], x[0]))[:8]])
     cfgs = get(base, key, "sariema_config", {"select": "dados", "id": "eq.1"})
     if not cfgs or not isinstance(cfgs[0].get("dados"), dict):
         raise SystemExit("Configuração do portal não encontrada na base.")

@@ -6,7 +6,7 @@ MODULOS = {
         ("nome", "Empresa*", "texto"), ("ramo", "Ramo*", "escolha", "Comer e beber|Saúde|Casa e construção|Carro e moto|Campo|Moda e beleza|Serviços|Lazer|Onde ficar|Onde estudar"),
         ("cidade", "Cidade", "cidade"), ("endereco", "Endereço", "texto"), ("zap", "WhatsApp", "zap"), ("horario", "Horário", "texto"), ("texto", "Descrição", "longo"), ("link", "Site ou Instagram", "link"), ("foto", "Foto ou logo", "foto"), ("destaque", "Destaque (pago)", "sim"), ("ate", "Contrato até", "data")]),
     "cupons": dict(nome="Cupons de desconto", grupo="Negócios", titulo="titulo", campos=[
-        ("titulo", "Desconto*", "texto"), ("empresa", "Empresa*", "texto"), ("codigo", "Código", "texto"), ("regras", "Regras", "longo"), ("zap", "WhatsApp da empresa", "zap"), ("link", "Link", "link"), ("foto", "Imagem", "foto"), ("ate", "Vale até*", "data")]),
+        ("titulo", "Desconto*", "texto"), ("categoria", "Categoria", "escolha", "Comida|Moda|Beleza|Saúde|Casa|Lazer|Outros"), ("empresa", "Empresa*", "texto"), ("codigo", "Código", "texto"), ("regras", "Regras", "longo"), ("zap", "WhatsApp da empresa", "zap"), ("link", "Link", "link"), ("foto", "Imagem", "foto"), ("ate", "Vale até*", "data")]),
     "classificados": dict(nome="Classificados", grupo="Negócios", titulo="titulo", campos=[
         ("titulo", "O que é*", "texto"), ("tipo", "Tipo*", "escolha", "Imóveis|Veículos|Máquinas e campo|Animais|Serviços|Outros"), ("preco", "Preço", "texto"), ("cidade", "Cidade", "cidade"), ("texto", "Descrição", "longo"), ("zap", "WhatsApp*", "zap"), ("foto", "Foto", "foto"), ("ate", "Sai do ar em*", "data")]),
     "legal": dict(nome="Publicidade legal", grupo="Negócios", titulo="titulo", campos=[
@@ -24,17 +24,19 @@ MODULOS = {
     "notas": dict(nome="Notas e obituário", grupo="Comunidade", titulo="titulo", campos=[
         ("titulo", "Título*", "texto"), ("tipo", "Tipo*", "escolha", "Obituário|Aviso|Utilidade pública|Achados e perdidos"), ("data", "Data*", "data"), ("cidade", "Cidade", "cidade"), ("texto", "Texto*", "longo"), ("foto", "Foto (com autorização da família)", "foto")]),
     "colunas": dict(nome="Colunas", grupo="Conteúdo", titulo="titulo", campos=[
-        ("titulo", "Título*", "texto"), ("autor", "Colunista*", "texto"), ("data", "Data*", "data"), ("texto", "Texto*", "longo"), ("foto", "Foto do colunista", "foto")]),
+        ("titulo", "Título*", "texto"), ("autor", "Colunista*", "texto"), ("categoria", "Categoria", "escolha", "Opinião|Política|Campo|Cultura|Religião|Saúde"), ("data", "Data*", "data"), ("texto", "Texto*", "longo"), ("foto", "Foto do colunista", "foto")]),
     "videos": dict(nome="Vídeos", grupo="Conteúdo", titulo="titulo", campos=[
         ("titulo", "Título*", "texto"), ("youtube", "Link do YouTube*", "link"), ("data", "Data*", "data"), ("texto", "Descrição", "longo")]),
     "podcasts": dict(nome="Podcasts", grupo="Conteúdo", titulo="titulo", campos=[
-        ("titulo", "Episódio*", "texto"), ("programa", "Programa", "texto"), ("data", "Data*", "data"), ("link", "Link para ouvir*", "link"), ("texto", "Sobre", "longo"), ("foto", "Capa", "foto")]),
+        ("titulo", "Episódio*", "texto"), ("programa", "Programa", "texto"), ("categoria", "Categoria", "escolha", "Jornalismo|Esporte|Entrevista|Campo|Cultura"), ("data", "Data*", "data"), ("link", "Link para ouvir*", "link"), ("texto", "Sobre", "longo"), ("foto", "Capa", "foto")]),
     "albuns": dict(nome="Álbuns de fotos", grupo="Conteúdo", titulo="titulo", campos=[
         ("titulo", "Álbum*", "texto"), ("data", "Data*", "data"), ("cidade", "Cidade", "cidade"), ("texto", "Legenda", "longo"), ("credito", "Crédito*", "texto"), ("foto", "Foto 1*", "foto"), ("foto2", "Foto 2", "foto"), ("foto3", "Foto 3", "foto"), ("foto4", "Foto 4", "foto"), ("foto5", "Foto 5", "foto"), ("foto6", "Foto 6", "foto")]),
     "edicoes": dict(nome="Edições em PDF", grupo="Conteúdo", titulo="titulo", campos=[
         ("titulo", "Edição*", "texto"), ("data", "Data*", "data"), ("pdf", "Arquivo PDF*", "pdf"), ("foto", "Capa", "foto")]),
+    "jornal": dict(nome="Jornal digital", grupo="Conteúdo", titulo="titulo", campos=[
+        ("titulo", "Edição*", "texto"), ("data", "Data*", "data"), ("pdf", "Arquivo PDF*", "pdf"), ("texto", "Destaques da edição", "longo"), ("foto", "Capa", "foto")]),
     "cameras": dict(nome="Câmeras ao vivo", grupo="Conteúdo", titulo="titulo", campos=[
-        ("titulo", "Câmera*", "texto"), ("cidade", "Cidade", "cidade"), ("link", "Link da transmissão*", "link"), ("texto", "Sobre", "longo")]),
+        ("titulo", "Câmera*", "texto"), ("categoria", "Categoria", "escolha", "Rodovia|Cidade|Turismo|Clima"), ("cidade", "Cidade", "cidade"), ("link", "Link da transmissão*", "link"), ("texto", "Sobre", "longo")]),
     "equipes": dict(nome="Equipes", grupo="Futebol", titulo="nome", campos=[
         ("nome", "Equipe*", "texto"), ("cidade", "Cidade", "cidade"), ("foto", "Escudo (com autorização)", "foto"), ("texto", "Sobre", "longo")]),
     "futebol": dict(nome="Jogos", grupo="Futebol", titulo="titulo", campos=[
@@ -47,4 +49,8 @@ MODULOS = {
 CLIENTES = dict(nome="Clientes e propostas", grupo="Publicidade", titulo="nome", campos=[
     ("nome", "Empresa*", "texto"), ("contato", "Falar com", "texto"), ("zap", "WhatsApp*", "zap"), ("cidade", "Cidade", "cidade"), ("situacao", "Situação*", "escolha", "Para visitar|Proposta enviada|Fechado|Não agora"), ("valor", "Valor combinado por mês (R$)", "numero"), ("retorno", "Voltar a falar em", "data"), ("texto", "Anotações", "longo")])
 # "clientes" é particular: nunca vira página
-TODOS = {**MODULOS, "clientes": CLIENTES}
+TELAS = dict(nome="Telas", grupo="Mídia Indoor", titulo="nome", campos=[
+    ("nome", "Nome da tela*", "texto"), ("local", "Onde fica", "texto"), ("cidade", "Cidade", "cidade"), ("mostrar", "O que passa*", "escolha", "Notícias e anúncios|Só notícias|Só anúncios"), ("segundos", "Segundos por cartaz", "numero"), ("aviso", "Aviso do comércio (aparece entre as notícias)", "texto")])
+TODOS = {**MODULOS, "clientes": CLIENTES, "telas": TELAS}
+# campo que guarda a categoria de cada módulo; a lista pode ser trocada no painel
+MCAT = dict(guia="ramo", classificados="tipo", legal="secao", notas="tipo", colunas="categoria", podcasts="categoria", cameras="categoria", cupons="categoria")

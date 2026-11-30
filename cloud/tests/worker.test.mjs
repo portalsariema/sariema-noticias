@@ -149,3 +149,44 @@ test("leitor: voto conta uma vez por conexão, recado exige aceite, limite e apr
   assert.deepEqual((await ped("/api/votos")).d[q.id], { 1: 1, 2: 1 });
   assert.equal((await ped("/api/leitor?tipo=assinante", { token: "intruso" })).s, 403);
 });
+
+test("funções completas: categorias, menu, tags, módulos, mídia, estatísticas e telas", async () => {
+  const b = cena();
+  const cf = async corpo => ped("/api/config", { m: "PATCH", corpo });
+  let r = await cf({ cats: [{ k: "cidades", n: "Nossa cidade", menu: true, subs: ["Bairros", "Bairros"] }, { n: "Turismo rural", cor: "#0b5233" }] });
+  assert.equal(r.d.cats[1].k, "turismo-rural"); assert.deepEqual(r.d.cats[0].subs, ["Bairros"]); assert.equal(r.d.cats.length, 12);
+  assert.equal((await cf({ cats: [{ n: "Clara", cor: "#ffff00" }] })).s, 400);
+  assert.equal((await cf({ cats: [{ n: "X Y" }, { n: "x y" }] })).s, 400);
+  assert.equal((await ped("/api/materias", { m: "POST", corpo: mat({ editoria: "turismo-rural", chapeu: "Roça", sub: "Trilha", autor_nome: "Ana", alt: "foto", sem_coment: true }) })).d.conteudo.chapeu, "Roça");
+  assert.equal((await ped("/api/materias", { m: "POST", corpo: mat({ editoria: "constructor" }) })).s, 400);
+  assert.equal((await cf({ menu: [{ t: "Loja", u: "javascript:alert(1)" }] })).s, 400);
+  assert.equal((await cf({ menu: [{ t: "Loja", u: "https://loja.com" }], tags: ["a", "a", "b"], mods: { faq: false, inventado: false }, mcats: { guia: "Bar|Loja" } })).d.tags.length, 2);
+  assert.equal(b.T.sariema_config[0].dados.mods.inventado, undefined);
+  assert.equal((await ped("/api/modulos/guia", { m: "POST", corpo: { nome: "Bar do Zé", ramo: "Bar" } })).s, 201);
+  assert.equal((await ped("/api/modulos/guia", { m: "POST", corpo: { nome: "Outro", ramo: "Saúde" } })).s, 400);
+  const sobe = (bytes, nome) => worker.fetch(new Request("https://api.test/api/midia?nome=" + nome, { method: "POST", headers: { Origin: O, Authorization: "Bearer dono-ok", "content-type": "application/octet-stream" }, body: bytes }), env);
+  const pdf = await sobe(new TextEncoder().encode("%PDF-1.7 teste"), "edital"); assert.equal(pdf.status, 201); assert.match((await pdf.json()).url, /\.pdf$/);
+  assert.equal((await sobe(new TextEncoder().encode("<html>"), "x")).status, 400);
+  const mp3 = await (await sobe(new TextEncoder().encode("ID3xxxxxxxxxxxx"), "som")).json(), u = mp3.url.replace("https://projeto-teste.supabase.co", "https://projeto-teste.supabase.co");
+  const bl = paraBlocos("Oi.\n\n" + u); assert.deepEqual(bl[1], ["audio", u]); assert.ok(paraTexto(bl).includes(u));
+  const n = (await ped("/api/materias", { m: "POST", corpo: mat({ titulo: "Com áudio na matéria", texto: "Oi.\n\n" + u }) })).d;
+  const n2 = (await ped("/api/materias/" + n.id, { m: "PATCH", corpo: { texto: "Mudou.\n\n" + u } })).d; assert.equal(n2.conteudo.corpo.filter(x => x[0] === "audio").length, 1);
+  const tg = (await ped("/api/tags")).d; assert.ok(tg.some(x => x.t === "a"));
+  assert.equal((await ped("/api/tags", { m: "POST", corpo: { de: "a", para: "c" } })).d.feitas, 2);
+  const pv = (p, ua) => worker.fetch(new Request("https://api.test/publico/visita", { method: "POST", headers: { Origin: "https://sariema.com.br", "content-type": "application/json", ...(ua ? { "user-agent": ua } : {}) }, body: JSON.stringify({ p }) }), env).then(r => r.json());
+  assert.equal((await pv("capa")).ok, true); assert.equal((await pv("capa; drop")).ok, false); assert.equal((await pv("capa", "Googlebot")).ok, false);
+  assert.equal(b.T.sariema_visitas[0].n, 1); assert.equal((await ped("/api/estatisticas?dias=7")).d.length, 1);
+  assert.equal((await ped("/api/modulos/telas", { m: "POST", corpo: { nome: "Padaria", mostrar: "Só notícias" } })).s, 201);
+  b.T.sariema_usuarios.push({ email: "ana@sariema.test", papel: "redator", ativo: true });
+  assert.equal((await ped("/api/modulos/telas", { token: "ana-ok" })).s, 403); assert.ok((await ped("/api/config", { token: "ana-ok" })).d.cats);
+});
+test("robô: YouTube vira vídeo e a IA que inventa número é descartada", async () => {
+  const xml = "<feed><entry><yt:videoId>abcdefghijk</yt:videoId><title>Vídeo &amp; teste</title><published>2026-11-20T10:00</published></entry></feed>", rss = `<rss><item><title>Obra entregue em Coromandel hoje</title><link>https://x.test/1</link><description>${"<p>A obra custou 10 reais e foi entregue pela prefeitura na cidade de Coromandel hoje cedo.</p>"}</description></item></rss>`;
+  const b = cena({ fora: async u => u.hostname === "www.youtube.com" ? new Response(xml) : u.hostname === "fonte.test" ? new Response(rss) : null });
+  b.T.sariema_config[0].dados = { widgets: { postagem: true }, wcfg: { postagem: { rss1: "https://fonte.test/rss", youtube: "UC" + "a".repeat(22), reescrever: true } } };
+  const AI = r => ({ run: async () => ({ response: r }) });
+  let r = await importarRss({ ...env, AI: AI("A obra custou 99 reais. ".repeat(20)) }, "t"); assert.equal(r.novas, 1); assert.equal(r.videos, 1); assert.equal(r.falhas.length, 1);
+  assert.equal(b.T.sariema_materias[0].conteudo.reescrita, undefined); assert.equal(b.T.sariema_itens[0].dados.titulo, "Vídeo & teste");
+  r = await importarRss(env, "t"); assert.equal(r.novas, 0); assert.equal(r.videos, 0);
+  b.T.sariema_materias.length = 0; await importarRss({ ...env, AI: AI("A prefeitura entregou a obra de 10 reais. ".repeat(10)) }, "t"); assert.equal(b.T.sariema_materias[0].conteudo.reescrita, true); assert.equal(b.T.sariema_materias[0].status, "rascunho");
+});

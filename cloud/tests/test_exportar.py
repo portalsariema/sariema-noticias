@@ -35,8 +35,12 @@ class Exportar(unittest.TestCase):
                       sariema_anuncios=[dict(id="a1", empresa="Loja", vaga="topo", arte="nuvem-" + ident, link="", de="2026-01-01", ate="2099-01-01", valor=999, pago="nao")],
                       sariema_itens=[dict(id=ident, modulo="eventos", dados=dict(titulo="Festa", data="2099-01-01", cidade="Coromandel", foto="nuvem-" + ident), criado_em="2026-11-29T10:00:00Z"), dict(id=ident, modulo="clientes", dados=dict(nome="Segredo SA"), criado_em="2026-11-29T10:00:00Z")],
                       sariema_arquivos=[dict(id=ident, caminho=ident + ".png")], sariema_config=[dict(dados=dict(lema="Lema novo", em_teste=False, dominio="x.com", widgets=dict(alta=False, licitacoes=True, tradutor=True, adblock=True, eleicoes=True, radio=True, notificacoes=True), wcfg=dict(tempo=dict(cidade="Uberaba"), botao_zap=dict(numero="34 99999-0000", frase="Oi"), canais=dict(telegram="https://t.me/x"), eleicoes=dict(link="https://resultados.tse.jus.br/"), radio=dict(audio="https://radio.test/a.mp3", titulo="Minha rádio"), notificacoes=dict(app_id="11111111-1111-4111-8111-111111111111"))))])
-        c = dict(linha="l", data="2026-11-30T10:00", editoria="cidades", cidades=["Coromandel"], tags=[], fonte="f", capa="nuvem-" + ident, corpo=[["p", "oi"]], origem="", destaque=True)
+        c = dict(linha="l", data="2026-11-30T10:00", editoria="cidades", cidades=["Coromandel"], tags=[], chapeu="Meu chapéu", sub="Bairros", autor_nome="Ana Autora", fonte="f", capa="nuvem-" + ident, corpo=[["p", "oi"]], origem="", destaque=True)
         self.T["sariema_leitor"] = [dict(dados=dict(materia=antigas[0]["slug"], nome="Ana", contato="ana@segredo.com", texto="Muito bom"), criado_em="2026-11-29T10:00:00Z")]
+        self.T["sariema_visitas"] = [dict(pagina="noticia:" + n["slug"], n=9 - i) for i, n in enumerate(antigas[:6])]
+        self.T["sariema_itens"].append(dict(id="22222222-2222-4222-8222-222222222222", modulo="telas", dados=dict(nome="Padaria", mostrar="Só notícias", segundos="7"), criado_em="2026-11-29T10:00:00Z"))
+        self.T["sariema_itens"].append(dict(id="33333333-3333-4333-8333-333333333333", modulo="jornal", dados=dict(titulo="Edição 1", data="2026-11-29", pdf="https://x.test/a.pdf"), criado_em="2026-11-29T10:00:00Z"))
+        self.T["sariema_config"][0]["dados"].update(cats=[dict(k="cidades", n="Nossa cidade", cor="#0b5233", menu=True, subs=["Bairros"]), dict(k="turismo", n="Turismo", cor="", menu=True, subs=[])], menu=[dict(t="Loja", u="https://loja.test")], mods=dict(faq=False), texto_sobre="Texto extra", google_verificacao="abc123", adsense_pub="pub-1234567890123456", mk_titulo="Venda aqui")
         M = self.T["sariema_materias"]
         M += [dict(slug="nova", titulo="Nova", status="publicado", conteudo=c), dict(slug="sem-capa", titulo="Sem capa", status="publicado", conteudo={**c, "capa": "", "destaque": True, "data": "2026-11-29T10:00"}), dict(slug="chegou", titulo="Chegou", status="agendada", conteudo={**c, "agendar": "2026-01-01T10:00", "capa": ""}), dict(slug="futura", titulo="Futura", status="agendada", conteudo={**c, "agendar": "2099-01-01T10:00"}), dict(slug="ruim", titulo="Ruim", status="publicado", conteudo=dict(data="x"))]
 
@@ -89,6 +93,18 @@ class Exportar(unittest.TestCase):
         h = (self.d / "publico" / "index.html").read_text("utf-8")
         for x in ('data-c="Uberaba"', "wa.me/5534999990000", 'id="bloq"', "data-tr", "resultados.tse.jus.br", "Minha rádio", "radio.test", 'id="push"', "cdn.onesignal.com"):
             self.assertIn(x, h, x)
+        for x in ("Nossa cidade", "loja.test", 'content="abc123"', 'data-v="capa"'):
+            self.assertIn(x, h, x)
+        nv = (self.d / "publico" / "noticia" / "nova" / "index.html").read_text("utf-8")
+        for x in ("Meu chapéu", "Ana Autora", "Mais lidas", 'data-v="noticia:nova"'):
+            self.assertIn(x, nv, x)
+        self.assertTrue((self.d / "publico" / "editoria" / "cidades" / "bairros" / "index.html").exists())
+        self.assertIn('href="https://x.test/a.pdf"', (self.d / "publico" / "jornal" / "index.html").read_text("utf-8"))
+        self.assertIn("Texto extra", (self.d / "publico" / "sobre" / "index.html").read_text("utf-8"))
+        self.assertIn("Venda aqui", (self.d / "publico" / "anuncie" / "index.html").read_text("utf-8"))
+        self.assertIn("pub-1234567890123456", (self.d / "publico" / "ads.txt").read_text("utf-8"))
+        self.assertEqual(json.loads((self.d / "publico" / "dados" / "telas.json").read_text("utf-8"))["222222222222"]["s"], 7)
+        self.assertTrue((self.d / "publico" / "rss" / "cidades.xml").exists())
         self.assertIn("t.me/x", (self.d / "publico" / "noticia" / "nova" / "index.html").read_text("utf-8"))
         self.assertIn("Compra teste", (self.d / "publico" / "licitacoes" / "index.html").read_text("utf-8"))
         self.assertEqual(len(json.loads((self.d / "publico" / "alexa.json").read_text("utf-8"))), 5)
