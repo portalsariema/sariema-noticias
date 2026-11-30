@@ -9,7 +9,7 @@ const tira = u => String(u).replace(W + "/sb", "https://x");
 globalThis.fetch = (u, o) => B.fetch(tira(u), o);
 try { for (const n of JSON.parse(await readFile(new URL("../dados/noticias.json", base), "utf8"))) B.T.sariema_materias.push({ id: crypto.randomUUID(), slug: n.slug, titulo: n.titulo, status: n.status || "publicado", conteudo: n, criado_em: n.data, atualizado_em: new Date().toISOString() }); } catch {}
 const TP = { html: "text/html; charset=utf-8", js: "text/javascript", css: "text/css", woff2: "font/woff2", svg: "image/svg+xml" };
-const csp = (await readFile(new URL("painel/_headers", base), "utf8")).match(/Content-Security-Policy: (.*)/)[1].replaceAll("https://sariema-noticias-api.portalsariema.workers.dev", W).replaceAll("https://fxhweyshnyzozubbgtlu.supabase.co", W);
+const csp = (await readFile(new URL("painel/_headers", base), "utf8")).match(/Content-Security-Policy: (.*)/)[1].replaceAll("https://sariema-noticias-api.portalsariema.workers.dev", W).replaceAll("https://fxhweyshnyzozubbtglu.supabase.co", W);
 http.createServer(async (q, s) => {
   const pd = []; for await (const c of q) pd.push(c); const corpo = Buffer.concat(pd), H = { ...q.headers };
   const manda = async r => { const h = Object.fromEntries(r.headers); s.writeHead(r.status, h); s.end(Buffer.from(await r.arrayBuffer())); };

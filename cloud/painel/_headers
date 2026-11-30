@@ -7,4 +7,4 @@
   Cross-Origin-Opener-Policy: same-origin
   Strict-Transport-Security: max-age=31536000
   Cache-Control: no-store
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://portalsariema.github.io https://fxhweyshnyzozubbgtlu.supabase.co; connect-src https://sariema-noticias-api.portalsariema.workers.dev https://fxhweyshnyzozubbgtlu.supabase.co; form-action 'none'; base-uri 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://portalsariema.github.io https://fxhweyshnyzozubbtglu.supabase.co; connect-src https://sariema-noticias-api.portalsariema.workers.dev https://fxhweyshnyzozubbtglu.supabase.co; form-action 'none'; base-uri 'none'; frame-ancestors 'none'

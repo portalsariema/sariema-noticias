@@ -3,7 +3,7 @@
 O código está pronto e testado com um Supabase de mentira. **Nada foi testado com as contas de verdade.**
 Nenhum passo abaixo publica no portal, mexe na `main` ou custa dinheiro (planos gratuitos, sem cartão).
 
-## 1. Supabase (projeto `fxhweyshnyzozubbgtlu`, São Paulo)
+## 1. Supabase (projeto `fxhweyshnyzozubbtglu`, São Paulo)
 - [ ] SQL Editor: colar e rodar `cloud/schema.sql` inteiro. Pode rodar de novo: só acrescenta.
 - [ ] Authentication > Sign In / Providers > Email: **desligar "Allow new users to sign up"** e manter "Confirm email" ligado.
 - [ ] Authentication > Users > Add user: criar o dono com o mesmo e-mail de `ADMIN_EMAIL`, senha de 12 letras ou mais, confirmado.
