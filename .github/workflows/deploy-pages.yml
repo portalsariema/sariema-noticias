@@ -86,7 +86,7 @@ jobs:
               Path("publico/dados/versao.txt").write_text(v)
               if not sim:
                   try:
-                      no_ar = urllib.request.urlopen("https://portalsariema.github.io/sariema-noticias/dados/versao.txt", timeout=20).read().decode().strip()
+                      no_ar = urllib.request.urlopen("https://sariema.com.br/dados/versao.txt", timeout=20).read().decode().strip()
                   except Exception:
                       no_ar = ""
                   sim = no_ar != v
