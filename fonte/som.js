@@ -74,7 +74,7 @@
     if (ligado && !n.q && ctx && ctx.state === "running") cantar("grito").catch(() => {});
   }
   async function olhar() {
-    try { const L = await (await fetch(raiz + "dados/novas.json?" + Date.now(), { cache: "no-store" })).json(); if (conhece) { const n = L.find(x => !conhece.has(x.s)); if (n) mostra(n); } conhece = new Set([...(conhece || []), ...L.map(x => x.s)]); } catch {}
+    try { const L = await (await fetch(raiz + "dados/novas.json?" + Date.now(), { cache: "no-store" })).json(); if (conhece) { const nv = L.filter(x => !conhece.has(x.s)); if (nv[0]) mostra(nv[0]); nv.forEach(x => (x.c || []).forEach(c => document.dispatchEvent(new CustomEvent('sariema-pino', { detail: { c, s: x.s, t: x.t } })))); } conhece = new Set([...(conhece || []), ...L.map(x => x.s)]); } catch {}
   }
   olhar(); setInterval(olhar, 90000); window.sariema.olhar = olhar;
 })();

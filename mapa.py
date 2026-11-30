@@ -53,7 +53,7 @@ def rotulo(nome, p):
             quebras[f"{i}{j}"] = [" ".join(pal[:i]), " ".join(pal[i:j]), " ".join(pal[j:])]
     xs, ys = [q[0] for q in p], [q[1] for q in p]
     cx, cy = sum(xs) / len(xs), sum(ys) / len(ys)
-    for fs in (22, 20, 18, 16, 14.5, 13, 12, 11):
+    for fs in (22, 20, 18, 16, 14.5, 13, 12, 11, 10, 9.2, 8.5, 7.8, 7.2):
         achou = []
         for L in quebras.values():
             w, h = max(len(t) for t in L) * fs * .54, len(L) * fs * 1.02
@@ -65,7 +65,7 @@ def rotulo(nome, p):
         if achou:
             _, x, y, L = min(achou, key=lambda a: a[0])
             return fs, x, y, L
-    return 11, cx, cy, pal if len(pal) < 4 else [nome]
+    return 7.2, cx, cy, pal if len(pal) < 4 else [nome]
 
 
 REG = {}
@@ -99,6 +99,7 @@ mapa.sort(key=lambda d: (d[0] == "Coromandel", d[0]))
 d = lambda p: "M" + "L".join(f"{x:.1f} {y:.1f}" for x, y in p) + "Z"
 base = "".join(f'<path d="{d(p)}"/>' for _, p in mapa)
 corpo = letras = ""
+ROT = {}
 for n, p in mapa:
     sede = n == "Coromandel"
     fs, x, y, L = rotulo(n, p)
@@ -110,14 +111,17 @@ for n, p in mapa:
         op = [(i, j) for i in range(int(min(xs)), int(max(xs)), 4) for j in range(int(min(ys)) + 40, int(max(ys)), 4) if cabe(i, j, 122, 20, p)]
         if op:
             x, y = min(op, key=lambda q: math.hypot(q[0] - x, q[1] - y))
+    fs = max(fs, 10)  # nenhuma cidade fica sem nome
     t = "".join(f'<tspan x="{x:.1f}" y="{y + (i - (len(L) - 1) / 2) * fs * 1.02 + fs * .34:.1f}">{l}</tspan>' for i, l in enumerate(L))
     pin = f'<g class="pin" transform="translate({x:.1f} {y - 18:.1f}) scale(1.15)"><ellipse cx="0" cy="0" rx="9" ry="3"/><path d="M0 0C-5-12-17-20-17-33a17 17 0 1 1 34 0C17-20 5-12 0 0z"/><circle cx="0" cy="-33" r="6.500"/></g>' if sede else ""
     cl = "sede" if sede else "pri" if n in PRINCIPAIS else "sec"
     corpo += f'<a href="cidade/{slug(n)}/" class="mu {cl} r-{slug(REG[n])}" aria-label="{n}"><title>{n}</title><path d="{d(p)}"/></a>'
-    if fs >= 13:
-        letras += f'<g class="{cl}"><text font-size="{fs}">{t}</text>{pin}</g>'
+    ROT[n] = [round(x, 1), round(y - len(L) * fs * .51 - 2, 1), slug(n)]  # ponta do pino: logo acima do nome
+    letras += f'<g class="{cl}{"" if fs >= 13 else " mini"}" data-c="{slug(n)}"><text font-size="{fs}">{t}</text>{pin}</g>'
 svg = f'<svg class="mapa" viewBox="-8 -8 1016 {alt + 34:.0f}" role="group" aria-label="Mapa dos municípios do Alto Paranaíba, Triângulo Mineiro e Noroeste de Minas"><g class="fundo" transform="translate(0 16)">{base}</g>{corpo}<g class="nm" aria-hidden="true">{letras}</g></svg>'
 (AQUI / "dados" / "mapa.svg").write_text(svg, "utf-8")
+(AQUI / "dados" / "mapa_pinos.json").write_text(json.dumps(ROT, ensure_ascii=False), "utf-8")
+print(sorted((v for v in [(rotulo(n, p)[0], n) for n, p in mapa] if v[0] < 11)))
 (AQUI / "dados" / "regioes.json").write_text(json.dumps(REG, ensure_ascii=False), "utf-8")
 (AQUI / "dados" / "mapa_pontos.json").write_text(json.dumps({n: [[round(x, 1), round(y, 1)] for x, y in p] for n, p in mapa}, ensure_ascii=False), "utf-8")
 (AQUI / "dados" / "mapa.json").write_text(json.dumps([n for n, _ in reversed(mapa)], ensure_ascii=False), "utf-8")
