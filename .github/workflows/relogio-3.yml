@@ -1,0 +1,21 @@
+name: Relogio 3 do site
+
+# Chama a publicacao, que so muda o site se houver materia nova. O GitHub atrasa agendas, por isso sao tres.
+on:
+  schedule:
+    - cron: '26,56 * * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  chama:
+    if: github.repository == 'portalsariema/sariema-noticias'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Pedir a atualizacao
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-pages.yml --repo "$GITHUB_REPOSITORY" --ref main -f origem=relogio
