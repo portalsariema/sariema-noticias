@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { criar } from "./falso.mjs";
 
 const fonte = await readFile(new URL("../worker.js", import.meta.url), "utf8");
-const { default: worker, paraBlocos, paraTexto, lerRss, importarRss, rodarFila } = await import("data:text/javascript;base64," + Buffer.from(fonte).toString("base64"));
+const { default: worker, paraBlocos, paraTexto, lerRss, importarRss, rodarFila, buscaPautas, publicaAgendadas, parecido, numerosOk, DURO } = await import("data:text/javascript;base64," + Buffer.from(fonte).toString("base64"));
 const O = "https://painel-teste.pages.dev";
 const env = { ALLOWED_ORIGIN: O, SUPABASE_URL: "https://projeto-teste.supabase.co", SUPABASE_ANON_KEY: "anon-test", SUPABASE_SERVICE_ROLE_KEY: "service-role-test", ADMIN_EMAIL: "dono@sariema.test" };
 const real = globalThis.fetch;
@@ -197,4 +197,28 @@ test("disparo: publicar chama o GitHub com o segredo, e falha lá não derruba a
   assert.equal((await ped("/api/materias/" + m.id, { m: "PATCH", corpo: { status: "publicado" }, e })).s, 200); assert.equal(n, 1);
   st = 500; assert.equal((await ped("/api/materias/" + m.id, { m: "PATCH", corpo: { linha: "Outra" }, e })).s, 200);
   assert.equal((await ped("/api/atualizar", { m: "POST", corpo: {}, e })).s, 502); assert.equal((await ped("/api/atualizar", { m: "POST", corpo: {} })).s, 503);
+});
+
+const FEED = (t, d = new Date().toUTCString()) => `<rss><item><title>${t}</title><link>https://p.test/${t.length}</link><pubDate>${d}</pubDate><description>${"<p>A prefeitura de Coromandel entregou nesta segunda a obra da ponte, que custou 120 mil reais, e o trânsito foi liberado para os moradores do bairro logo cedo, segundo a secretaria.</p>".repeat(3)}</description></item></rss>`;
+const BOA = "TITULO: Ponte de Coromandel é liberada após obra de 120 mil reais\nLINHA: Passagem voltou a funcionar.\nEDITORIA: cidades\nASSUNTOS: ponte, obra\nLEGENDA: Você passa por ali? A ponte voltou.\nTEXTO:\n" + "Quem mora na região da ponte já pode passar de carro. A liberação veio com o fim do serviço, informou o portal de origem.\n\n".repeat(4);
+test("robô de pautas: reescreve, ilustra, não repete, recusa cópia e nunca publica", async () => {
+  const b = cena({ fora: async u => u.hostname === "patoshoje.com.br" ? new Response(FEED("Ponte entregue em Coromandel")) : u.hostname.endsWith("supabase.co") || u.hostname === "api.github.com" ? null : new Response("", { status: 404 }) });
+  assert.equal((await buscaPautas(env, "t")).ligado, false);
+  b.T.sariema_config[0].dados = { widgets: { robo: true }, wcfg: { robo: { ilustrar: true } } };
+  const AI = (tx, im) => ({ run: async m => m.includes("flux") ? { image: im || Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(30)]).toString("base64") } : { response: tx } });
+  let r = await buscaPautas({ ...env, AI: AI(BOA) }, "t"); assert.equal(r.novas, 1);
+  let m = b.T.sariema_materias[0]; assert.equal(m.status, "rascunho"); assert.equal(m.conteudo.fonte, "Patos Hoje"); assert.equal(m.conteudo.ia, true); assert.match(m.conteudo.capa, /^nuvem-/); assert.ok(m.conteudo.legenda); assert.equal(m.conteudo.reescrita, true);
+  assert.equal((await buscaPautas({ ...env, AI: AI(BOA) }, "t")).novas, 0);
+  for (const ruim of [BOA.replace("120 mil", "999 mil"), BOA + "A prefeitura de Coromandel entregou nesta segunda a obra da ponte, que custou 120 mil reais", "nada"]) { b.T.sariema_materias.length = 0; r = await buscaPautas({ ...env, AI: AI(ruim) }, "t"); assert.equal(r.novas, 0); assert.equal(r.so_pauta, 1); assert.ok(!JSON.stringify(b.T.sariema_materias).includes("entregou nesta segunda")); }
+  b.T.sariema_materias.length = 0; assert.equal((await buscaPautas(env, "t", 1)).so_pauta, 0); // rodízio: a fonte é da vez 0
+  assert.equal((await buscaPautas(env, "t", 0)).so_pauta, 1);
+  assert.equal((await ped("/api/materias/" + b.T.sariema_materias[0].id, { m: "PATCH", corpo: { status: "publicado" } })).s, 400);
+  assert.ok(DURO.test("Motociclista morre na BR-365")); assert.ok(!DURO.test("Feira de artesanato abre sábado"));
+  assert.ok(numerosOk("custou 1.200,50", "foi 1.200,50.")); assert.ok(parecido("a b c d e f g h i", "x a b c d e f g h i"));
+});
+test("agendada sai na hora e entra na fila das redes com a arte pronta", async () => {
+  const b = cena(), n = (await ped("/api/materias", { m: "POST", corpo: mat() })).d, img = "nuvem-11111111-1111-4111-8111-111111111111";
+  const p = (await ped("/api/materias/" + n.id, { m: "PATCH", corpo: { status: "agendada", agendar: "2099-01-01T10:00", legenda: "Gancho\n\nlinha", share: { canais: ["instagram", "facebook", "story", "x"], arte: img, textos: { instagram: "oi", facebook: "oi" } } } })).d; assert.deepEqual(p.conteudo.share.canais, ["instagram", "facebook", "story"]); assert.equal(p.conteudo.legenda, "Gancho\n\nlinha");
+  assert.equal(await publicaAgendadas(env), 0); b.T.sariema_materias[0].conteudo.agendar = "2020-01-01T10:00";
+  assert.equal(await publicaAgendadas(env), 1); assert.equal(b.T.sariema_materias[0].status, "publicado"); assert.deepEqual(b.T.sariema_fila.map(f => f.canal), ["instagram", "facebook"]); assert.equal(await publicaAgendadas(env), 0);
 });

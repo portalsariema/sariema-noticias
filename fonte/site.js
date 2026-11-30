@@ -74,6 +74,13 @@
   visita(document.body.dataset.v);
   addEventListener("click", ev => { const x = ev.target.closest && ev.target.closest("[data-ad]"); if (x && document.body.dataset.v) visita("anuncio:" + x.dataset.ad); });
 
+  // app pelo navegador
+  if ("serviceWorker" in navigator && "sw" in document.documentElement.dataset && location.protocol === "https:") navigator.serviceWorker.register((raiz || "./") + "sw.js").catch(() => {});
+  let pedido; const bi = $("#instala"), st = $("#insta"), dentro = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  addEventListener("beforeinstallprompt", ev => { ev.preventDefault(); pedido = ev; if (bi) bi.hidden = false; }); addEventListener("appinstalled", () => { if (bi) bi.hidden = true; if (st) st.textContent = "App instalado. Procure a sariema na tela inicial."; });
+  if (bi) bi.onclick = async () => { if (!pedido) return; pedido.prompt(); await pedido.userChoice; pedido = null; bi.hidden = true; };
+  if (st && dentro) st.textContent = "Você já está no app.";
+
   // mídia kit
   const fm = $$(".fmts li"); const liga = li => { fm.forEach(x => x.classList.toggle("on", x === li)); $$(".mini [data-m]").forEach(m => m.classList.toggle("on", m.dataset.m === li.dataset.f)); };
   fm.forEach(li => { li.addEventListener("mouseenter", () => liga(li)); $("button", li).addEventListener("click", () => liga(li)); $("button", li).addEventListener("focus", () => liga(li)); }); fm[0] && liga(fm[0]);
