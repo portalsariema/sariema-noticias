@@ -9,6 +9,28 @@
   // data, menu e tempo
   const dt = $("#data"); if (dt) { const s = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }); dt.textContent = s[0].toUpperCase() + s.slice(1); }
   const ab = $(".abre"); ab && ab.addEventListener("click", () => ab.setAttribute("aria-expanded", $(".topo").classList.toggle("aberto")));
+  // mapa: aproximar, arrastar e pino da sariema em notícia nova
+  const mz = $(".mz"); if (mz) {
+    const sv = $("svg", mz), bs = $$(".mzb button"), NZ = [1, 1.8, 3, 4.6]; let z = 0;
+    const centro = () => { const p = $(".pnovo", sv) || $(".nm .sede", sv), r = p.getBoundingClientRect(), m = mz.getBoundingClientRect(); mz.scrollLeft += r.left + r.width / 2 - m.left - m.width / 2; mz.scrollTop += r.top + r.height / 2 - m.top - m.height / 2; };
+    bs.forEach(b => b.onclick = () => {
+      const a = z, v = z ? [(mz.scrollLeft + mz.clientWidth / 2) / mz.scrollWidth, (mz.scrollTop + mz.clientHeight / 2) / mz.scrollHeight] : null;
+      if (!a) mz.style.height = mz.offsetHeight + "px"; z = Math.max(0, Math.min(3, z + Number(b.dataset.z)));
+      mz.classList.toggle("z", z > 0); mz.style.setProperty("--z", NZ[z]); if (!z) mz.style.height = ""; bs[0].disabled = z === 3; bs[1].disabled = z === 0;
+      if (z && v) { mz.scrollLeft = v[0] * mz.scrollWidth - mz.clientWidth / 2; mz.scrollTop = v[1] * mz.scrollHeight - mz.clientHeight / 2; } else if (z) centro();
+    });
+    let ini = null, andou = false;
+    mz.addEventListener("pointerdown", e => { if (e.pointerType === "mouse" && z) { ini = [e.clientX, e.clientY, mz.scrollLeft, mz.scrollTop]; andou = false; } });
+    addEventListener("pointermove", e => { if (!ini) return; const dx = e.clientX - ini[0], dy = e.clientY - ini[1]; if (Math.abs(dx) + Math.abs(dy) > 5) andou = true; mz.scrollLeft = ini[2] - dx; mz.scrollTop = ini[3] - dy; });
+    addEventListener("pointerup", () => ini = null); mz.addEventListener("dragstart", e => e.preventDefault());
+    mz.addEventListener("click", e => { if (andou) { e.preventDefault(); andou = false; } }, true);
+    document.addEventListener("sariema-pino", ev => {
+      const { c, s, t } = ev.detail, g = $(`.nm [data-c="${CSS.escape(c)}"]`, sv), tp = $("#pinot"); if (!g || !tp) return;
+      $(`.pnovo[data-c="${CSS.escape(c)}"]`, sv)?.remove(); const bb = $("text", g).getBBox(), a = document.createElementNS("http://www.w3.org/2000/svg", "a");
+      a.setAttribute("class", "pnovo chega"); a.setAttribute("data-c", c); a.setAttribute("href", `${raiz}noticia/${encodeURIComponent(s)}/`); a.setAttribute("aria-label", "Notícia nova: " + t); a.setAttribute("transform", `translate(${bb.x + bb.width / 2} ${bb.y - 1})`);
+      a.append(tp.content.querySelector(".pz").cloneNode(true)); $(".pnovos", sv).append(a);
+    });
+  }
   const cl = $("#clima");
   if (cl) fetch("https://api.open-meteo.com/v1/forecast?latitude=" + cl.dataset.la + "&longitude=" + cl.dataset.lo + "&current=temperature_2m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=America%2FSao_Paulo&forecast_days=1")
     .then(r => r.json()).then(j => { cl.textContent = `${cl.dataset.c} ${Math.round(j.current.temperature_2m)}°, chuva ${j.daily.precipitation_probability_max[0]}%`; }).catch(() => {});

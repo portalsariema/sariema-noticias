@@ -318,7 +318,7 @@ export async function rodarFila(env) {
       else {
         if (!w.id_ig && /^\d{5,25}$/.test(w.pagina_fb || "")) w.id_ig = (await meta(w.pagina_fb + "?fields=instagram_business_account")).instagram_business_account?.id; // acha sozinho pela página
         if (!/^\d{5,25}$/.test(w.id_ig || "")) throw new Error("Falta o número da conta do Instagram.");
-        let im = `${portal}/img/redes/${n.slug}-${f.canal === "story" ? "story" : "feed"}.jpg`; if (f.arte) { const [a] = await db(`sariema_arquivos?id=eq.${f.arte.slice(6)}&select=caminho,tipo&limit=1`); if (a?.tipo !== "image/jpeg") throw new Error("A arte não está em JPG."); im = `${raiz}/storage/v1/object/public/sariema-media/${a.caminho}`; }
+        let im = `${portal}/img/redes/${n.slug}-${f.canal === "story" ? "story" : "feed"}.jpg`; if (/^site-[a-z]{3,20}$/.test(f.arte || "")) im = `${portal}/img/destaques/${f.arte.slice(5)}.jpg`; else if (f.arte) { const [a] = await db(`sariema_arquivos?id=eq.${f.arte.slice(6)}&select=caminho,tipo&limit=1`); if (a?.tipo !== "image/jpeg") throw new Error("A arte não está em JPG."); im = `${raiz}/storage/v1/object/public/sariema-media/${a.caminho}`; }
         const c = (await meta(w.id_ig + "/media", f.canal === "story" ? { image_url: im, media_type: "STORIES" } : { image_url: im, caption: f.texto })).id; let pr = false;
         for (let i = 0; i < 6 && !pr; i++) { const s = (await meta(`${c}?fields=status_code`)).status_code; if (s === "ERROR" || s === "EXPIRED") throw new Error("O Instagram não aceitou a imagem."); pr = s === "FINISHED"; if (!pr) await new Promise(r => setTimeout(r, env.ESPERA_MS ?? 2000)); }
         if (!pr) throw new Error("O Instagram demorou para preparar a imagem."); id = (await meta(w.id_ig + "/media_publish", { creation_id: c })).id;
@@ -380,7 +380,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...cab(origem), "access-control-max-age": "86400" } });
     if (!["GET", "POST", "PATCH"].includes(request.method)) return json({ error: "Método não permitido." }, 405);
     const R = request.method, P = url.pathname.replace(/\/+$/, "") || "/";
-    if (P === "/health" && R === "GET") return json({ ok: true, service: "sariema-api", versao: 15 });
+    if (P === "/health" && R === "GET") return json({ ok: true, service: "sariema-api", versao: 16 });
     if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY || !env.SUPABASE_SERVICE_ROLE_KEY || !env.ADMIN_EMAIL) return json({ error: "API ainda não configurada pelo administrador." }, 503);
     const raiz = env.SUPABASE_URL.replace(/\/$/, "");
     if (P === "/entrada" && R === "GET") return json({ url: raiz, anon: env.SUPABASE_ANON_KEY }); // dados públicos para a tela de login

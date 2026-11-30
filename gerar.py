@@ -27,6 +27,7 @@ NOMES_CIDADE = ["Coromandel", "Patos de Minas", "Patrocínio", "Monte Carmelo", 
 NOMES_MAPA = json.loads((AQUI / "dados" / "mapa.json").read_text("utf-8"))
 MAPA = (AQUI / "dados" / "mapa.svg").read_text("utf-8")
 MAPA = re.sub(r"<text(?=[^>]*>(?:<tspan[^>]*>)?Patos de)", '<text class="lp"', MAPA)
+PINOS = json.loads((AQUI / "dados" / "mapa_pinos.json").read_text("utf-8"))
 REGIAO = json.loads((AQUI / "dados" / "regioes.json").read_text("utf-8"))
 REGIOES = ["Alto Paranaíba", "Triângulo Mineiro", "Noroeste de Minas"]
 AMBIGUO = {"Patrocínio", "Romaria", "Araguari", "Prata", "Fronteira", "Conquista", "Delta", "Sacramento", "Formoso", "Planura", "Tiros", "Buritis", "Perdizes", "Centralina", "Estrela do Sul", "Pirajuba", "Veríssimo"}
@@ -181,7 +182,7 @@ def pagina(destino, titulo, miolo, desc="", raiz="", img="", extra="", classe=""
     doc = f'''<!doctype html><html lang="pt-BR" data-raiz="{raiz}" data-api="{API}"{" data-sw" if W("app") and not OS_ID else ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{e(t)}</title><meta name="description" content="{e(desc or CFG['descricao'])}">{robo}<meta property="og:title" content="{e(titulo or t)}"><meta property="og:description" content="{e(desc)}">{ogimg}{"".join(f'<meta name="{k}" content="{e(CFG[c])}">' for k, c in (("google-site-verification", "google_verificacao"), ("msvalidate.01", "bing_verificacao")) if CFG.get(c) and not raiz)}<meta name="theme-color" content="#0b5233">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'{' https://cdn.onesignal.com https://api.onesignal.com' if OS_ID else ''}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' https://fxhweyshnyzozubbtglu.supabase.co https://www.zapcoro.com.br{(' ' + '/'.join(_audio.split('/')[:3])) if RADIO else ''}; frame-src https://www.youtube-nocookie.com; connect-src 'self' {API} https://api.open-meteo.com{' https://onesignal.com https://api.onesignal.com' if OS_ID else ''}; base-uri 'self'; form-action 'self'"><meta name="referrer" content="strict-origin-when-cross-origin">
-<link rel="icon" href="{raiz}icone.svg">{f'<link rel="manifest" href="{raiz}manifest.json">' if W("app") else ""}<link rel="alternate" type="application/rss+xml" title="{NOME} {SOBRE}" href="{raiz}rss.xml"><link rel="preload" as="font" type="font/woff2" href="{raiz}fontes/archivo.woff2" crossorigin>
+<link rel="icon" href="{raiz}icone.svg"><link rel="apple-touch-icon" href="{raiz}icone-180.png"><meta name="apple-mobile-web-app-title" content="{NOME} {SOBRE}">{f'<link rel="manifest" href="{raiz}manifest.json">' if W("app") else ""}<link rel="alternate" type="application/rss+xml" title="{NOME} {SOBRE}" href="{raiz}rss.xml"><link rel="preload" as="font" type="font/woff2" href="{raiz}fontes/archivo.woff2" crossorigin>
 <link rel="stylesheet" href="{raiz}estilo.css?v={VERSAO}">{extra}</head><body class="{classe}" data-v="{VISITA(destino)}" data-oi="{1 if W("grito_entrada") else 0}">
 <a class="pular" href="#miolo">Ir para o conteúdo</a>
 <header class="topo"><div class="linha caixa"><span id="data"></span>{f'<a class="clima" id="clima" data-c="{_tc}" data-la="{_la}" data-lo="{_lo}" href="{raiz}editoria/tempo/">{_tc}</a><span class="pat" data-patrocinio="clima"></span>' if W("tempo") else ""}
@@ -281,7 +282,7 @@ def home():
     m = f'''<h1 class="so-leitor">{NOME} {SOBRE}</h1>
 <section class="heroi{"" if W("mapa") else " semmapa"}"><div class="caixa"><article class="hm"><a href="noticia/{man["slug"]}/"><span class="meta">{chapeu(man)}<time datetime="{man["data"]}">{quando(man)}</time></span><h2>{e(man["titulo"])}</h2><p>{e(man["linha"])}</p></a>
 <ul>{"".join(f'<li><a href="noticia/{x["slug"]}/">{e(x["titulo"])}</a></li>' for x in irmas)}</ul></article>
-{"" if not W("mapa") else f"""<div class="hmapa">{MAPA}<p class="lg"><b><i class="r-alto-paranaiba"></i>Alto Paranaíba</b><b><i class="r-triangulo-mineiro"></i>Triângulo Mineiro</b><b><i class="r-noroeste-de-minas"></i>Noroeste de Minas</b><span>Toque na sua cidade. Limites: IBGE.</span></p></div>"""}</div></section>
+{"" if not W("mapa") else f"""<div class="hmapa">{mapa_vivo()}<p class="lg"><b><i class="r-alto-paranaiba"></i>Alto Paranaíba</b><b><i class="r-triangulo-mineiro"></i>Triângulo Mineiro</b><b><i class="r-noroeste-de-minas"></i>Noroeste de Minas</b><b class="lgp"><svg viewBox="-27 -70 54 74" aria-hidden="true">{AVE_PINO}</svg>Notícia nova</b><span>Toque na sua cidade. Limites: IBGE.</span></p></div>"""}</div></section>
 {f'<div class="alta"><div class="caixa"><b>Em alta</b>{alta}</div></div>' if W("alta") and alta else ""}
 <div class="caixa">{vaga("topo", "970 × 250", "Faixa de abertura")}</div>
 <section class="abre-dia"><div class="caixa"><div class="col1"><div class="dupla quad">{"".join(card(n, "") for n in segunda)}</div></div>
@@ -398,6 +399,23 @@ def FONTE(n):
     return f'<a href="{e(o)}" target="_blank" rel="noopener nofollow">{e(n["fonte"])}</a>' if n.get("robo") and re.match(r"https?://[^\s\"<>]+$", o) else e(n["fonte"])
 
 
+AVE_PINO = f'<g class="pz"><circle class="pulso" cx="0" cy="-33" r="20"/><ellipse cx="0" cy="0" rx="9" ry="3"/><path class="gota" d="M0 0C-5-13-25-22-25-42a25 25 0 1 1 50 0C25-22 5-13 0 0z"/><g class="avep" transform="translate(-17.500 -62) scale(.56)">{marcas.CAB.replace("M9 64C17 48 15 40", "M17 58C18 48 15 40").replace("-11 14-9.500 32.500z", "-9 12-9.500 26.500z")}{marcas.BICO}{marcas.OLHO}</g></g>'
+
+
+def mapa_vivo():
+    """Mapa da capa com a sariema em pino em cada cidade que teve notícia nas últimas 24 horas."""
+    limite = (datetime.now() - timedelta(hours=24)).strftime("%Y-%m-%dT%H:%M")
+    novas = {}
+    for n in N:
+        if n["data"] >= limite:
+            for c in n["cidades"][:2]:
+                if c in PINOS:
+                    novas.setdefault(c, []).append(n)
+    ps = "".join(f'<a class="pnovo" data-c="{PINOS[c][2]}" href="noticia/{L[0]["slug"]}/" transform="translate({PINOS[c][0]} {PINOS[c][1]})" aria-label="Notícia nova em {e(c)}: {e(L[0]["titulo"])}"><title>{e(c)}: {e(L[0]["titulo"])}</title>{AVE_PINO}</a>' for c, L in sorted(list(novas.items())[:16], key=lambda x: PINOS[x[0]][1]))
+    sv = MAPA[:MAPA.rindex("</svg>")] + f'<g class="pnovos">{ps}</g></svg>'
+    return f'<div class="mz" tabindex="-1">{sv}</div><div class="mzb"><button type="button" data-z="1" aria-label="Aproximar o mapa">+</button><button type="button" data-z="-1" aria-label="Afastar o mapa" disabled>−</button></div><template id="pinot"><svg>{AVE_PINO}</svg></template>'
+
+
 def redes():
     """Artes de feed e story das matérias mais novas, com a nossa identidade. O Auto Share usa estas imagens."""
     try:
@@ -451,8 +469,8 @@ def alcance():
         (PUB / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {URL}/sitemap.xml\nSitemap: {URL}/sitemap-news.xml\n", "utf-8")
     duro = re.compile(r"mort|morre|morto|óbito|vítima|ferid|tragédia|estupr|assassin|abus|criança|menin[oa]", re.I)
     (PUB / "dados").mkdir(exist_ok=True)
-    (PUB / "dados" / "novas.json").write_text(json.dumps([dict(s=n["slug"], t=n["titulo"], q=bool(duro.search(n["titulo"] + " " + n["linha"]) or n.get("patrocinado"))) for n in N[:12]], ensure_ascii=False), "utf-8")
-    (PUB / "manifest.json").write_text(json.dumps(dict(name=f"{NOME} {SOBRE}", short_name=NOME, id="./", scope="./", lang="pt-BR", start_url="./?app=1", display="standalone", orientation="portrait", categories=["news"], shortcuts=[dict(name="Estradas", url="./editoria/estradas/"), dict(name="Serviço", url="./editoria/servico/"), dict(name="Coromandel", url="./cidade/coromandel/")], background_color="#06231a", theme_color="#0b5233", icons=[dict(src="icone-512.png", sizes="512x512", type="image/png"), dict(src="icone-192.png", sizes="192x192", type="image/png"), dict(src="icone-512.png", sizes="512x512", type="image/png", purpose="maskable")]), ensure_ascii=False), "utf-8")
+    (PUB / "dados" / "novas.json").write_text(json.dumps([dict(s=n["slug"], t=n["titulo"], c=[PINOS[c][2] for c in n["cidades"][:2] if c in PINOS], q=bool(duro.search(n["titulo"] + " " + n["linha"]) or n.get("patrocinado"))) for n in N[:12]], ensure_ascii=False), "utf-8")
+    (PUB / "manifest.json").write_text(json.dumps(dict(name=f"{NOME} {SOBRE}", short_name=f"{NOME} {SOBRE}", id="./", scope="./", lang="pt-BR", start_url="./?app=1", display="standalone", orientation="portrait", categories=["news"], shortcuts=[dict(name="Estradas", url="./editoria/estradas/"), dict(name="Serviço", url="./editoria/servico/"), dict(name="Coromandel", url="./cidade/coromandel/")], background_color="#06231a", theme_color="#0b5233", icons=[dict(src="icone-512.png", sizes="512x512", type="image/png"), dict(src="icone-192.png", sizes="192x192", type="image/png"), dict(src="icone-masc.png", sizes="512x512", type="image/png", purpose="maskable")]), ensure_ascii=False), "utf-8")
     if W("alexa"):
         (PUB / "alexa.json").write_text(json.dumps([dict(uid=n["slug"], updateDate=n["data"] + ":00.0Z", titleText=n["titulo"], mainText=f"{n['titulo']}. {n['linha']}"[:4400], redirectionUrl=f"{base}/noticia/{n['slug']}/") for n in N[:5] if not n.get("patrocinado")], ensure_ascii=False), "utf-8")
     if OS_ID:
@@ -671,6 +689,11 @@ def main():
     (PUB / "som").mkdir(exist_ok=True)
     for f in (AQUI / "fonte" / "som").glob("*.mp3"):
         shutil.copy(f, PUB / "som" / f.name)
+    for f in (AQUI / "fonte" / "icones").glob("*.png"):  # ícone do celular
+        shutil.copy(f, PUB / f.name)
+    (PUB / "img" / "destaques").mkdir(parents=True, exist_ok=True)
+    for f in (AQUI / "fonte" / "destaques").glob("*.jpg"):
+        shutil.copy(f, PUB / "img" / "destaques" / f.name)
     (PUB / "icone.svg").write_text(AVE.replace('class="ave"', 'xmlns="http://www.w3.org/2000/svg" color="#0b5233"').replace('class="bico"', 'fill="#e2432a"').replace('class="olhoazul"', 'fill="#2f9bd0"').replace("currentColor", "#0b5233").replace("var(--fundo-logo,#fff)", "#fff"), "utf-8")
     home()
     for n in N:
