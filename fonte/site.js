@@ -1,6 +1,6 @@
 (() => {
   const $ = (s, p = document) => p.querySelector(s), $$ = (s, p = document) => [...p.querySelectorAll(s)];
-  const raiz = document.documentElement.dataset.raiz || "", ZAP = "5534920002818";
+  const raiz = document.documentElement.dataset.raiz || "", ZAP = "5534920043717";
   const el = (t, o = {}, ...f) => { const x = Object.assign(document.createElement(t), o); x.append(...f); return x; };
   const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   const ligacao = v => { v = (v || "").trim(); if (!v) return ""; if (/^https?:\/\//i.test(v)) return v; const n = v.replace(/\D/g, ""); if (/^[\d\s()+.-]+$/.test(v) && n.length >= 10) return "https://wa.me/" + (n.length <= 11 ? "55" + n : n); return /^[\w.-]+\.[a-z]{2,}/i.test(v) ? "https://" + v : ""; };
