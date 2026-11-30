@@ -1,58 +1,42 @@
-<!doctype html>
-<html lang="pt-BR">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow">
-<title>Painel | Sariema Notícias</title>
-<link rel="stylesheet" href="./painel.css">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-</head>
-<body>
-<header><strong>SARIEMA NOTÍCIAS</strong><div class="muted" style="color:#d9eee0">Painel administrativo</div></header>
-<main>
-<section id="config" class="card">
-<h1>Configuração inicial</h1>
-<p class="muted">Informe os dados públicos do Supabase e o endereço da API Cloudflare. Eles ficam salvos somente neste navegador.</p>
-<label>URL do Supabase</label><input id="surl" placeholder="https://seuprojeto.supabase.co">
-<label>Chave pública anon</label><input id="skey" placeholder="Chave anon/public">
-<label>Endereço da API</label><input id="api" placeholder="https://sariema-noticias-api.seuusuario.workers.dev">
-<button id="savecfg">Salvar configuração</button>
-</section>
-<section id="login" class="card hidden">
-<h1>Acesso da redação</h1><label>E-mail</label><input id="email" type="email" autocomplete="username">
-<label>Senha</label><input id="password" type="password" autocomplete="current-password">
-<button id="enter">Entrar</button><p class="muted">A conta deve ser criada previamente no Supabase Auth e autorizada no Worker.</p>
-</section>
-<section id="app" class="hidden">
-<div class="card"><div class="cols"><div><h1>Visão geral</h1><p class="muted">Gestão administrativa em nuvem.</p></div><div class="right"><button class="sec" id="reload">Atualizar</button><button class="sec" id="logout">Sair</button></div></div><nav><a href="#materias">Matérias</a><a href="#anuncios">Anúncios</a><a href="#configuracoes">Configurações</a></nav></div>
-<section id="materias" class="card"><h2>Matérias</h2><div id="list"></div>
-<h3 id="materia-form-title">Nova matéria / rascunho</h3>
-<label>Título</label><input id="title" maxlength="180">
-<label>Slug (endereço curto)</label><input id="slug" maxlength="180">
-<label>Status</label><select id="status"><option value="rascunho">Rascunho</option><option value="agendada">Agendada</option></select>
-<label>Conteúdo em texto</label><textarea id="body" placeholder="Texto da matéria..."></textarea>
-<button id="create">Salvar rascunho</button><button class="sec" id="cancel-edit">Limpar</button></section>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Painel Sariema</title><link rel="icon" href="icone.svg"><link rel="stylesheet" href="painel.css"></head><body>
+<section id="porta" hidden><form id="fs" novalidate><h1>Painel da redação</h1><p id="ps"></p>
+<div data-tela="entrar"><label>E-mail<input id="email" type="email" autocomplete="username"></label><label>Senha<input id="senha" type="password" autocomplete="current-password"></label></div>
+<div data-tela="recuperar" hidden><label>E-mail<input id="remail" type="email" autocomplete="username"></label></div>
+<div data-tela="nova" hidden><label>Senha nova (12 letras ou mais)<input id="nova1" type="password" autocomplete="new-password"></label><label>Repita a senha<input id="nova2" type="password" autocomplete="new-password"></label></div>
+<button class="bt">Entrar</button><button type="button" class="lk" id="troca">Esqueci a senha</button><p class="erro" role="alert"></p></form></section>
+<div id="app" hidden>
+<nav id="lado" aria-label="Painel"><b id="marca"></b><button type="button" class="bt" id="nova">Nova matéria</button><div id="menu"></div><footer><span id="eu"></span><button type="button" id="sair">Sair</button></footer></nav>
+<main><header><button type="button" id="hamb" aria-label="Menu" aria-expanded="false">Menu</button><input id="q" type="search" placeholder="Procurar matéria" aria-label="Procurar matéria"><div class="mn"><button type="button" aria-expanded="false">Uploads</button><div hidden><button type="button" data-ir="imagens"><b>Banco de imagens</b>Fotos JPG, PNG e WebP, até 8 MB</button></div></div>
+<div class="mn dono"><button type="button" aria-expanded="false">Customizar</button><div hidden><button type="button" data-ir="cores"><b>Cores do site</b>Menus, botões e capa</button><button type="button" data-ir="logo"><b>Logo do site</b>Escolher o desenho da marca</button><button type="button" data-ir="widgets"><b>Widgets</b>Ligar e desligar recursos</button></div></div>
+<div class="mn"><button type="button" aria-expanded="false">Config</button><div hidden><button type="button" data-ir="perfil"><b>Perfil</b>Trocar a minha senha</button><button type="button" data-ir="config" class="dono"><b>Informações</b>Dados, redes, direitos e LGPD</button><a id="lsite" target="_blank" rel="noopener"><b>Ver o site</b>Abre em outra aba</a><a id="ltv" target="_blank" rel="noopener"><b>TV do comércio</b>Abre em outra aba</a><button type="button" id="sair2"><b>Sair</b>Encerrar a sessão</button></div></div></header>
+<section id="inicio" class="aba"><h1>Hoje na redação</h1><div class="nums" id="nums"></div><div class="duas"><div><h2>Matérias por dia</h2><div id="graf" class="graf"></div><h2>Por editoria</h2><div id="eds"></div></div><aside><h2>Precisa de você</h2><ul id="alertas" class="lis"></ul><h2>Agendadas</h2><ul id="agenda" class="lis"></ul></aside></div></section>
+<section id="lista" class="aba"><div class="topo"><h1>Matérias</h1></div><div class="filtros"><select id="fst" aria-label="Situação"><option value="">No site e rascunhos</option><option value="publicado">No site</option><option value="rascunho">Rascunhos</option><option value="agendada">Agendadas</option><option value="lixeira">Lixeira</option></select><select id="fed" aria-label="Editoria"><option value="">Todas as editorias</option></select><span class="topo" id="lote" hidden><b id="lqt"></b><button type="button" class="oco" data-lote="rascunho">Virar rascunho</button><button type="button" class="oco" data-lote="lixeira">Lixeira</button></span></div><div id="itens"></div></section>
+<section id="editor" class="aba"><div class="topo"><h1 id="et">Nova matéria</h1><span id="sit"></span></div><div class="duas"><form id="fn">
+<label>Título<input name="titulo" maxlength="180" required></label><label>Linha fina (resumo)<textarea name="linha" rows="2" maxlength="400"></textarea></label>
+<div class="barra"><button type="button" data-fx="## ">Subtítulo</button><button type="button" data-fx="- ">Lista</button><button type="button" data-fx="&quot;">Aspas</button><span id="cont"></span></div>
+<label class="so">Texto<textarea name="texto" rows="18" required></textarea></label><small>Linha em branco separa parágrafos. Link do YouTube sozinho na linha vira vídeo.</small>
+<div class="par"><label>Editoria<select name="editoria" required></select></label><label>Fonte da informação<input name="fonte" maxlength="300"></label></div>
+<fieldset><legend>Cidades</legend><div id="cids"></div></fieldset><label>Assuntos (separe com vírgula)<input name="tags"></label>
+<fieldset><legend>Capa</legend><div class="capa"><img id="prev" alt="" hidden><div><label>Enviar foto<input name="foto" type="file" accept="image/jpeg,image/png,image/webp"></label><div class="topo"><button type="button" class="oco" id="arte">Usar a arte Sariema</button><button type="button" class="oco" id="banco">Banco de imagens</button></div></div></div><label>Crédito da foto<input name="credito" maxlength="120"></label></fieldset>
+<div class="par"><label>Conteúdo pago por (se for anúncio)<input name="patrocinado" maxlength="60"></label><label>Agendar para<input name="agendar" type="datetime-local"></label></div>
+<div class="marcas"><label><input type="checkbox" name="ia"> Imagem feita por IA</label><label><input type="checkbox" name="destaque"> Manchete da capa</label><label><input type="checkbox" name="urgente"> Faixa de urgente</label></div>
+<p class="erro" role="alert"></p><div class="topo fixo"><button class="bt">Salvar</button><button type="button" class="oco" id="preve">Ver como fica</button><a class="oco" id="ver" target="_blank" rel="noopener" hidden>Ver no portal</a><button type="button" class="oco" id="apagar" hidden></button></div></form>
+<aside><h2>Revisão</h2><ul id="rev" class="lis"></ul><div id="sai" hidden><h2>Publicar</h2><p class="leg">Publicar deixa a matéria pronta na nuvem. Ela vai para o portal na próxima exportação, que hoje é manual.</p><div class="topo"><button type="button" class="bt" id="publicar">Publicar</button><button type="button" class="oco" id="agendarb">Agendar</button><button type="button" class="oco" id="despub" hidden>Voltar a rascunho</button></div><h2>Instagram e Facebook</h2><textarea id="l-instagram" rows="6" aria-label="Legenda"></textarea><button type="button" class="oco" data-copia="l-instagram">Copiar legenda</button><h2>WhatsApp</h2><textarea id="l-whatsapp" rows="5" aria-label="Texto do WhatsApp"></textarea><div class="topo"><button type="button" class="bt zap" id="zap">Abrir no WhatsApp</button><button type="button" class="oco" data-copia="l-whatsapp">Copiar</button></div>
+<h2>TikTok</h2><textarea id="l-tiktok" rows="2" aria-label="Legenda do TikTok"></textarea><div class="topo"><button type="button" class="oco" data-copia="l-tiktok">Copiar legenda</button><a class="oco" href="https://www.tiktok.com/upload" target="_blank" rel="noopener">Abrir o TikTok</a></div>
+</div></aside></div></section>
 
-<section id="anuncios" class="card"><h2>Anúncios</h2><p class="muted">Cadastro de espaços publicitários, com período, arte e controle de pagamento.</p>
-<div id="ads-list"></div><h3>Novo anúncio</h3>
-<label>Empresa</label><input id="ad-company" maxlength="60">
-<label>Espaço</label><select id="ad-slot"><option value="tv">TV</option><option value="topo">Topo</option><option value="canto">Canto</option><option value="faixa">Faixa</option><option value="estradas">Estradas</option><option value="lateral">Lateral</option><option value="materia">Matéria</option><option value="rodape">Rodapé</option><option value="clima">Clima</option><option value="guia">Guia</option></select>
-<div class="cols"><div><label>Início</label><input id="ad-from" type="date"></div><div><label>Fim</label><input id="ad-until" type="date"></div></div>
-<label>Link ou WhatsApp</label><input id="ad-link" placeholder="https://... ou telefone com DDD">
-<label>Valor (R$)</label><input id="ad-value" type="number" min="0" step="1" value="0">
-<label>Pagamento</label><select id="ad-paid"><option value="nao">Pendente</option><option value="sim">Pago</option></select>
-<label>Arte do anúncio (JPG, PNG ou WebP; até 8 MB)</label><input id="ad-image" type="file" accept="image/jpeg,image/png,image/webp"><img id="ad-preview" class="preview hidden" alt="Prévia da arte">
-<button id="ad-save">Salvar anúncio</button></section>
+<section id="modulo" class="aba"><div class="topo"><h1 id="mt"></h1><button type="button" class="bt" id="mnovo">Novo</button></div><div class="duas inv"><form id="fm" hidden></form><div id="ml"></div></div></section>
+<section id="anuncios" class="aba"><h1>Anúncios</h1><div class="nums" id="placar"></div><div class="duas inv"><form id="fa"><h2>Novo anúncio</h2><label>Empresa<input name="empresa" required maxlength="60"></label><label>Espaço<select name="vaga"></select></label><label>Arte<input name="foto" type="file" accept="image/jpeg,image/png,image/webp"></label><label>Link ou WhatsApp<input name="link" maxlength="200"></label><div class="par"><label>Começa<input name="de" type="date" required></label><label>Termina<input name="ate" type="date" required></label></div><div class="par"><label>Valor por mês (R$)<input name="valor" type="number" min="0"></label><label>Pagamento<select name="pago"><option value="nao">A receber</option><option value="sim">Pago</option></select></label></div><p class="erro" role="alert"></p><button class="bt">Colocar no site</button></form><div><h2>Ocupação dos espaços</h2><div id="ocup"></div><h2>Anúncios</h2><div id="la"></div></div></div></section>
+<section id="imagens" class="aba"><div class="topo"><h1>Banco de imagens</h1><label class="bt">Enviar fotos<input id="iup" type="file" multiple accept="image/jpeg,image/png,image/webp" hidden></label><input id="iq" type="search" placeholder="Procurar" aria-label="Procurar imagem"></div><div id="gal"></div></section>
 
-<section id="configuracoes" class="card"><h2>Configurações do portal</h2><p class="muted">Atualiza os dados de identidade e contato na base em nuvem. Ainda não altera o portal público.</p>
-<div class="cols"><div><label>Nome</label><input id="cfg-nome"><label>Sobrenome</label><input id="cfg-sobrenome"><label>Slogan</label><input id="cfg-lema"></div><div><label>Descrição</label><textarea id="cfg-descricao"></textarea><label>WhatsApp com DDD</label><input id="cfg-whatsapp_mostra"><label>Instagram (usuário)</label><input id="cfg-instagram"></div></div>
-<label>Site / domínio público</label><input id="cfg-endereco" placeholder="https://...">
-<label>Radar</label><input id="cfg-radar" placeholder="https://...">
-<label>Responsável legal / titular</label><input id="cfg-titular">
-<label>Documento do responsável</label><input id="cfg-documento">
-<label>Contato LGPD</label><input id="cfg-contato_lgpd">
-<button id="cfg-save">Salvar configurações</button></section>
-</section>
-<p id="message" class="msg" role="status">Painel em preparação. Não conectado à produção.</p>
-</main><script src="./painel.js"></script>
-</body></html>
+
+
+<section id="widgets" class="aba"><h1>Widgets</h1><p class="leg">Ligue e desligue recursos do site.</p><div id="lwid"></div></section>
+<section id="cores" class="aba"><h1>Cores do site</h1><div class="duas"><form id="fcor"></form><div id="vcor"></div></div></section>
+<section id="logo" class="aba"><h1>Logo do site</h1><div id="llog"></div></section>
+<section id="perfil" class="aba"><h1>Perfil</h1><form id="fper" class="est"><p>Você está como <b id="pnome"></b>.</p><label>Senha nova (12 letras ou mais)<input name="nova" type="password" required autocomplete="new-password"></label><label>Repita a senha nova<input name="de_novo" type="password" required autocomplete="new-password"></label><p class="erro" role="alert"></p><div><button class="bt">Trocar a senha</button></div></form></section>
+
+<section id="config" class="aba"><h1>Configurações</h1><form id="fg"></form></section>
+<section id="usuarios" class="aba"><h1>Usuários</h1><div class="duas inv"><form id="fu"><h2>Liberar acesso</h2><label>E-mail<input name="email" type="email" required maxlength="200" autocomplete="off"></label><label>Acesso<select name="papel"><option value="redator">Redator: matérias e módulos</option><option value="dono">Dono: tudo</option></select></label><p class="leg">A pessoa também precisa existir no Supabase, em Authentication, Users, Invite.</p><p class="erro" role="alert"></p><button class="bt">Liberar acesso</button></form><div id="lus"></div></div></section>
+<section id="historico" class="aba"><h1>Histórico</h1><div id="lhi"></div></section>
+</main></div><dialog id="dlg"><div class="topo"><h2>Banco de imagens</h2><input id="dq" type="search" placeholder="Procurar" aria-label="Procurar"><button type="button" class="oco" id="dx">Fechar</button></div><div id="dg"></div></dialog><div id="avisa" role="status" hidden></div><dialog id="dpv"><div class="topo"><h2>Como fica</h2><button type="button" class="oco" id="dpx">Fechar</button></div><article id="pv"></article></dialog><script src="config.js"></script><script src="definicoes.js"></script><script src="painel.js"></script></body></html>

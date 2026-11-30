@@ -9,7 +9,8 @@ No Windows PowerShell:
   python cloud/migrar_materias.py
 
 A chave service_role é segredo: não a envie pelo chat nem a salve no Git.
-O script faz upsert pela coluna slug e mantém o registro original inteiro em conteudo.
+O script acrescenta pela coluna slug e mantém o registro original inteiro em conteudo.
+Matéria que já está na nuvem não é mexida, a não ser com --atualizar.
 """
 import json
 import os
@@ -19,6 +20,8 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# Por segurança, só acrescenta o que ainda não existe na nuvem. Para sobrescrever: --atualizar
+MODO = "merge" if "--atualizar" in sys.argv else "ignore"
 SOURCE = ROOT / "dados" / "noticias.json"
 
 
@@ -53,7 +56,7 @@ def main():
                 "apikey": key,
                 "authorization": "Bearer " + key,
                 "content-type": "application/json",
-                "prefer": "resolution=merge-duplicates,return=minimal"
+                "prefer": f"resolution={MODO}-duplicates,return=minimal"
             }
         )
         try:
@@ -63,8 +66,7 @@ def main():
             enviados += 1
             print(f"OK: {slug}")
         except urllib.error.HTTPError as exc:
-            detalhe = exc.read().decode("utf-8", "replace")[:500]
-            raise SystemExit(f"Falha ao importar {slug}: HTTP {exc.code}: {detalhe}")
+            raise SystemExit(f"Falha ao importar {slug}: HTTP {exc.code}")
         except Exception as exc:
             raise SystemExit(f"Falha ao importar {slug}: {exc}")
     print(f"Concluído: {enviados} matéria(s) enviadas/atualizadas.")

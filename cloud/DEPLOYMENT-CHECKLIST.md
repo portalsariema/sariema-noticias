@@ -1,37 +1,38 @@
-# Checklist de validação antes de liberar o painel
+# Painel online: o que falta para ligar
 
-## Infraestrutura
-- [ ] Supabase no plano Free, sem faturamento automático.
-- [ ] Executar `schema.sql` sem erros.
-- [ ] Criar usuário administrador e confirmar e-mail.
-- [ ] Criar Worker e configurar os segredos: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, ALLOWED_ORIGIN e ADMIN_EMAIL.
-- [ ] Criar Pages para a pasta `cloud/painel`, branch de teste.
-- [ ] Confirmar que a chave service_role não aparece no navegador nem no Git.
+O código está pronto e testado com um Supabase de mentira. **Nada foi testado com as contas de verdade.**
+Nenhum passo abaixo publica no portal, mexe na `main` ou custa dinheiro (planos gratuitos, sem cartão).
 
-## Testes funcionais
-- [ ] Abrir /health e confirmar `ok: true`.
-- [ ] Sem login, API deve retornar 401.
-- [ ] Usuário diferente do ADMIN_EMAIL deve receber 403.
-- [ ] Entrar como administrador e listar matérias.
-- [ ] Criar, editar e mover matéria para lixeira.
-- [ ] Cadastrar anúncio sem arte nos espaços que permitem; cadastrar com arte nos demais.
-- [ ] Conferir datas, link, valor e pagamento dos anúncios.
-- [ ] Fazer upload de JPG, PNG e WebP e confirmar acesso à imagem.
-- [ ] Salvar e recarregar configurações.
-- [ ] Testar em computador e celular.
+## 1. Supabase (projeto `fxhweyshnyzozubbgtlu`, São Paulo)
+- [ ] SQL Editor: colar e rodar `cloud/schema.sql` inteiro. Pode rodar de novo: só acrescenta.
+- [ ] Authentication > Sign In / Providers > Email: **desligar "Allow new users to sign up"** e manter "Confirm email" ligado.
+- [ ] Authentication > Users > Add user: criar o dono com o mesmo e-mail de `ADMIN_EMAIL`, senha de 12 letras ou mais, confirmado.
+- [ ] Authentication > URL Configuration: pôr o endereço do painel em Site URL e em Redirect URLs (recuperação de senha).
+- [ ] Project Settings > Auth: tamanho mínimo de senha 12.
 
-## Migração de dados
-- [ ] Fazer backup dos arquivos locais.
-- [ ] Importar matérias e conferir total e campos.
-- [ ] Importar anúncios e configurações.
-- [ ] Migrar artes antigas para Storage e conferir todos os caminhos.
-- [ ] Migrar histórico, usuários, pautas e módulos restantes.
-- [ ] Testar restauração de backup.
+## 2. Cloudflare Worker `sariema-noticias-api`
+- [ ] Editar código: colar `cloud/worker.js` e publicar o Worker.
+- [ ] Já existem: `ADMIN_EMAIL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY` e o segredo `SUPABASE_SERVICE_ROLE_KEY`.
+- [ ] **Falta `ALLOWED_ORIGIN`** (variável): o endereço exato do painel, sem barra no fim, por exemplo `https://sariema-painel.pages.dev`. Sem ela a API recusa tudo (é o 403 de hoje).
+- [ ] Opcional e recomendado: `ADMIN_USER_ID` com o id do usuário dono no Supabase.
 
-## Publicação
-- [ ] Adaptar exportação Supabase para o formato de dados do gerador atual.
-- [ ] Baixar as imagens do Storage e criar os arquivos locais esperados pelo site.
-- [ ] Gerar artefato de preview sem publicar em Pages.
-- [ ] Conferir páginas, URLs, anúncios, imagens, busca e RSS.
-- [ ] Só depois preparar publicação real, com segredo GitHub e aprovação expressa.
-- [ ] Manter o site atual intacto até a aprovação final.
+## 3. Cloudflare Pages (painel)
+- [ ] Criar o projeto `sariema-painel` ligado a este repositório: branch `painel-online-zero-custo`, sem comando de build, pasta `cloud/painel`.
+- [ ] Conferir que `cloud/painel/config.js` e o `Content-Security-Policy` de `cloud/painel/_headers` têm o endereço certo da API.
+
+## 4. Conferência
+- [ ] Abrir o painel, entrar, criar um rascunho, editar, mandar para a lixeira.
+- [ ] Enviar uma foto e usá-la numa matéria.
+- [ ] Entrar com outro e-mail: tem que recusar.
+- [ ] Testar "Esqueci a senha".
+
+## 5. Dados (só acrescenta; não apaga nem sobrescreve)
+- [ ] `python cloud/migrar_materias.py` e `python cloud/migrar_portal.py`, com as chaves no ambiente. Conferir **50 matérias**.
+
+## 6. Prévia, sem publicar
+- [ ] Segredos `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` no GitHub Actions; rodar "Prévia com dados do Supabase". Gera só um arquivo para conferir.
+
+## Fora desta fase, por decisão
+- Publicação no portal (a exportação é manual e não publica).
+- Arquivos que não são imagem (o banco aceita só JPG, PNG e WebP, até 8 MB). PDF entra por link.
+- Robô, agendamento automático (a hora vale na próxima exportação), enquetes, comentários e notificações.

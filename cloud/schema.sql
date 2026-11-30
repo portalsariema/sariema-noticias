@@ -53,3 +53,58 @@ on conflict (id) do update set
   public = excluded.public,
   file_size_limit = excluded.file_size_limit,
   allowed_mime_types = excluded.allowed_mime_types;
+
+-- ---------------------------------------------------------------------------
+-- Segunda parte: módulos, imagens, usuários e histórico.
+-- Só acrescenta; pode rodar de novo sem perder dados.
+-- ---------------------------------------------------------------------------
+alter table public.sariema_anuncios add column if not exists ativo boolean not null default true;
+
+create table if not exists public.sariema_itens (
+  id uuid primary key default gen_random_uuid(),
+  modulo text not null,
+  dados jsonb not null default '{}'::jsonb,
+  ativo boolean not null default true,
+  criado_em timestamptz not null default now(),
+  atualizado_em timestamptz not null default now()
+);
+create index if not exists sariema_itens_modulo_idx on public.sariema_itens(modulo, ativo);
+
+create table if not exists public.sariema_arquivos (
+  id uuid primary key,
+  caminho text not null unique,
+  nome text not null default '',
+  tipo text not null check (tipo in ('image/jpeg','image/png','image/webp')),
+  tamanho integer not null check (tamanho between 1 and 8388608),
+  quem text not null default '',
+  ativo boolean not null default true,
+  criado_em timestamptz not null default now()
+);
+
+create table if not exists public.sariema_usuarios (
+  email text primary key check (email = lower(email)),
+  papel text not null default 'redator' check (papel in ('dono','redator')),
+  ativo boolean not null default true,
+  criado_em timestamptz not null default now()
+);
+
+create table if not exists public.sariema_historico (
+  id bigint generated always as identity primary key,
+  quando timestamptz not null default now(),
+  quem text not null,
+  acao text not null,
+  alvo text not null default ''
+);
+create index if not exists sariema_historico_quando_idx on public.sariema_historico(quando desc);
+
+alter table public.sariema_itens enable row level security;
+alter table public.sariema_arquivos enable row level security;
+alter table public.sariema_usuarios enable row level security;
+alter table public.sariema_historico enable row level security;
+revoke all on public.sariema_itens, public.sariema_arquivos, public.sariema_usuarios, public.sariema_historico from anon, authenticated;
+grant select, insert, update on public.sariema_itens, public.sariema_arquivos, public.sariema_usuarios to service_role;
+-- o histórico só recebe linhas: nem a API apaga ou muda o que ficou registrado
+revoke update, delete, truncate on public.sariema_historico from service_role;
+grant select, insert on public.sariema_historico to service_role;
+
+notify pgrst, 'reload schema';

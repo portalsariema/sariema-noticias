@@ -5,11 +5,14 @@ Não envie a chave pelo chat e não a salve no repositório.
 """
 import json
 import os
+import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# Por segurança, só acrescenta o que ainda não existe na nuvem. Para sobrescrever: --atualizar
+MODO = "merge" if "--atualizar" in sys.argv else "ignore"
 
 
 def send(base, key, table, rows, conflict=""):
@@ -25,7 +28,7 @@ def send(base, key, table, rows, conflict=""):
             "apikey": key,
             "authorization": "Bearer " + key,
             "content-type": "application/json",
-            "prefer": "resolution=merge-duplicates,return=minimal"
+            "prefer": f"resolution={MODO}-duplicates,return=minimal"
         }
     )
     try:
@@ -60,9 +63,15 @@ def main():
         })
     send(base, key, "sariema_anuncios", normalized, "id")
     if cfg:
+        ler = urllib.request.Request(base + "/rest/v1/sariema_config?id=eq.1&select=dados", headers={"apikey": key, "authorization": "Bearer " + key})
+        with urllib.request.urlopen(ler, timeout=30) as r:
+            ja = json.loads(r.read())
+        if ja and ja[0].get("dados") and MODO == "ignore":
+            print("Configurações: já existem na nuvem, não mexi.")
+            return
         req = urllib.request.Request(
             base + "/rest/v1/sariema_config?on_conflict=id",
-            data=json.dumps({"id": 1, "dados": cfg}, ensure_ascii=False).encode("utf-8"),
+            data=json.dumps({"id": 1, "dados": {k: v for k, v in cfg.items() if k not in ("em_teste", "dominio")}}, ensure_ascii=False).encode("utf-8"),
             method="POST",
             headers={
                 "apikey": key, "authorization": "Bearer " + key,
