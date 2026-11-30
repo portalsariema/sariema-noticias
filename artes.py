@@ -64,6 +64,13 @@ def arte(noticia, rotulo, destino, story=False):
     if noticia.get("patrocinado"):
         d.text((24, 24), "Publicidade", font=letra(30, 700, 95), fill="#fff", anchor="la", stroke_width=3, stroke_fill="#000")
     base = H - (330 if story else 72)
+    ic = AQUI / "publico" / "icone-192.png"
+    if ic.exists():
+        av = Image.open(ic).convert("RGBA").resize((84, 84), Image.LANCZOS)
+        masc = Image.new("L", (84, 84), 0)
+        ImageDraw.Draw(masc).ellipse((0, 0, 83, 83), fill=255)
+        im.paste(av, (m, base - 42), masc)
+        m += 100
     d.text((m, base), cfg["nome"], font=letra(52, 850, 80), fill="#6fd6a0", anchor="lm")
     w = d.textlength(cfg["nome"], letra(52, 850, 80))
     sb = cfg.get("simbolo", "")
@@ -72,9 +79,9 @@ def arte(noticia, rotulo, destino, story=False):
         d.text((m + w + 3, base - 18), sb, font=fs, fill="#6fd6a0", anchor="lm")
         w += d.textlength(sb, fs)
     d.text((m + w + 14, base + 3), cfg["sobrenome"], font=letra(34, 600, 95), fill="#fff", anchor="lm")
-    d.text((W - m, base), "@" + cfg["instagram"], font=letra(34, 650, 95), fill="#fff", anchor="rm")
+    d.text((W - 70, base), "@" + cfg["instagram"], font=letra(34, 650, 95), fill="#fff", anchor="rm")
     if story:
-        d.text((m, base + 70), "Leia a matéria completa no portal", font=letra(38, 600, 95), fill="#cfe3d7", anchor="lm")
+        d.text((70, base + 70), "Leia a matéria completa no portal", font=letra(38, 600, 95), fill="#cfe3d7", anchor="lm")
     destino = Path(destino)
     destino.parent.mkdir(parents=True, exist_ok=True)
     im.save(destino, quality=90)
