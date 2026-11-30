@@ -1,5 +1,7 @@
 name: Publicar Sariema Notícias (teste)
 
+# A cada 15 minutos busca o que foi publicado no painel (Supabase) e, se algo mudou, atualiza o site.
+# Sem o segredo SUPABASE_SERVICE_ROLE_KEY, publica só o que está nos arquivos, como antes.
 on:
   push:
     branches: [main]
@@ -11,7 +13,11 @@ on:
       - 'gerar.py'
       - 'marcas.py'
       - 'modulos.py'
+      - 'capas.py'
+      - 'cloud/exportar_nuvem.py'
       - '.github/workflows/deploy-pages.yml'
+  schedule:
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -21,7 +27,11 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
+
+env:
+  TZ: America/Sao_Paulo
+  PYTHONIOENCODING: utf-8
 
 jobs:
   deploy:
@@ -29,15 +39,66 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Baixar código
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Ver se a nuvem está ligada
+        id: nuvem
+        env:
+          CHAVE: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: if [ -n "$CHAVE" ]; then echo "ligada=sim" >> "$GITHUB_OUTPUT"; else echo "ligada=nao" >> "$GITHUB_OUTPUT"; echo "::notice::Falta o segredo SUPABASE_SERVICE_ROLE_KEY. Publicando só os arquivos."; fi
+      - name: Preparar Python
+        if: steps.nuvem.outputs.ligada == 'sim'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Instalar o Pillow
+        if: steps.nuvem.outputs.ligada == 'sim'
+        run: pip install --disable-pip-version-check -q pillow
+      - name: Buscar o que foi publicado no painel
+        if: steps.nuvem.outputs.ligada == 'sim'
+        env:
+          SUPABASE_URL: https://fxhweyshnyzozubbtglu.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python cloud/exportar_nuvem.py
       - name: Gerar portal estático
+        if: steps.nuvem.outputs.ligada == 'sim' || github.event_name != 'schedule'
         run: python gerar.py
+      - name: Ver se algo mudou
+        id: mudou
+        env:
+          EVENTO: ${{ github.event_name }}
+          LIGADA: ${{ steps.nuvem.outputs.ligada }}
+        run: |
+          python - <<'PY'
+          import hashlib, os, urllib.request
+          from datetime import date
+          from pathlib import Path
+          sim = os.environ["EVENTO"] != "schedule"
+          if sim or os.environ["LIGADA"] == "sim":
+              h = hashlib.sha256((os.environ["GITHUB_SHA"] + str(date.today())).encode())
+              for f in sorted([*Path("dados").glob("*.json"), Path("config.json")]):
+                  h.update(f.name.encode() + f.read_bytes())
+              v = h.hexdigest()
+              Path("publico/dados/versao.txt").write_text(v)
+              if not sim:
+                  try:
+                      no_ar = urllib.request.urlopen("https://portalsariema.github.io/sariema-noticias/dados/versao.txt", timeout=20).read().decode().strip()
+                  except Exception:
+                      no_ar = ""
+                  sim = no_ar != v
+          print("mudou" if sim else "nada mudou")
+          open(os.environ["GITHUB_OUTPUT"], "a").write("sim=" + ("1" if sim else "0") + "\n")
+          PY
       - name: Preparar site estático
+        if: steps.mudou.outputs.sim == '1'
         uses: actions/upload-pages-artifact@v3
         with:
           path: publico
       - name: Publicar no GitHub Pages
+        if: steps.mudou.outputs.sim == '1'
         id: deployment
         uses: actions/deploy-pages@v4
