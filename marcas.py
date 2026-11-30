@@ -10,8 +10,44 @@ LOGOS = {
 }
 CORES = dict(mata=("Cor principal (menu e botões verdes)", "#0b5233"), bico=("Cor de destaque (botões e avisos)", "#d93a20"), folha=("Cor das editorias e detalhes", "#0f7346"), heroi=("Fundo da capa com o mapa", "#072a1d"), sol=("Cor de chamada (amarelo)", "#f6c915"))
 WIDGETS = [  # chave, nome, explicação, ligado de fábrica
+    ("eleicoes", "Apuração das eleições", "Faixa na capa com o link da apuração.", False), ("feed", "Imagens para feed", "Artes de feed e story feitas com a matéria.", True), ("postagem", "Postagem automática", "Busca notícias em fontes com licença e guarda como rascunho.", False),
+    ("ia", "IA editora", "Sugere título, resumo e revisão com a IA gratuita do Cloudflare.", False), ("autoshare", "Auto Share", "Posta no Facebook e no Instagram pela Meta.", False), ("marca_dagua", "Marca d'água", "Logo no canto das fotos enviadas.", False),
+    ("leitor", "Leitor de voz", "Botão Ouvir dentro das matérias.", True), ("adblock", "Aviso de bloqueador", "Avisa quem usa bloqueador de anúncios.", False), ("notificacoes", "Notificações", "Aviso no celular pela OneSignal.", False),
+    ("botao_zap", "Botão WhatsApp", "Botão flutuante para falar com a redação.", True), ("canais", "Canais de mensagem", "Chamada para WhatsApp, Telegram e Facebook.", True), ("app", "Web App", "Deixa instalar o site como aplicativo.", True),
+    ("radio", "Streaming", "Tocador de rádio ou vídeo ao vivo.", False), ("tradutor", "Tradutor de idiomas", "Atalho para ler o site em outra língua.", False), ("tempo", "Previsão do tempo", "Temperatura e chuva no topo do site.", True),
+    ("licitacoes", "Licitações", "Licitações abertas, direto do PNCP.", False), ("android", "Aplicativo Android", "Como instalar no celular.", True), ("alexa", "Alexa", "Boletim de notícias para a Alexa.", True),
+    ("leitor_painel", "Painel do Leitor", "Página Participe, comentários com aprovação e lista de assinantes.", False),
     ("mapa", "Mapa interativo", "Mapa das três regiões na capa.", True), ("alta", "Em alta", "Assuntos mais repetidos da semana.", True), ("canto", "O canto de hoje", "Boletim com as manchetes lidas em voz alta.", True),
-    ("leitor", "Leitor de voz", "Botão Ouvir dentro das matérias.", True), ("tempo", "Previsão do tempo", "Temperatura e chuva no topo do site.", True), ("grito_entrada", "Grito na entrada", "Um grito da sariema por visita.", True), ("grito_novo", "Aviso de notícia nova", "Aviso na tela e grito, com a página aberta.", True),
-    ("aves", "Cantos por seção", "Ave ao lado do título de cada seção.", True), ("botao_zap", "Botão do WhatsApp", "Botão flutuante para falar com a redação.", True), ("canais", "Canais de mensagem", "Convite para o canal e a comunidade, no fim da matéria.", True), ("radio", "Rádio ao vivo", "Tocador no rodapé, com o link da rádio das Configurações.", False),
-    ("utilidades", "Utilidades na capa", "Farmácia, agenda, vagas, cupons e outros.", True), ("licitacoes", "Licitações na capa", "Próximas licitações, no bloco de utilidades.", False), ("rodape_anuncio", "Anúncio no rodapé do celular", "Faixa fixa, com botão de fechar.", True),
-    ("marca_dagua", "Marca d'água nas fotos", "Logo no canto das fotos enviadas pelo painel.", False), ("postagem_auto", "Postagem automática", "Deixa as redes ligadas já marcadas ao publicar.", True), ("app", "Aplicativo na tela do celular", "Deixa instalar o site como aplicativo.", True)]
+    ("grito_entrada", "Grito na entrada", "Um grito da sariema por visita.", True), ("grito_novo", "Aviso de notícia nova", "Aviso na tela e grito, com a página aberta.", True), ("aves", "Cantos por seção", "Ave ao lado do título de cada seção.", True),
+    ("utilidades", "Utilidades na capa", "Farmácia, agenda, vagas, cupons e outros.", True), ("rodape_anuncio", "Anúncio no rodapé do celular", "Faixa fixa, com botão de fechar.", True), ("postagem_auto", "Redes já marcadas", "Deixa as redes ligadas já marcadas ao publicar.", True)]
+TEMPO = {"Coromandel": (-18.473, -47.200), "Patos de Minas": (-18.579, -46.518), "Patrocínio": (-18.944, -46.993), "Monte Carmelo": (-18.725, -47.499), "Uberlândia": (-18.919, -48.278), "Uberaba": (-19.748, -47.932), "Araguari": (-18.649, -48.187), "Araxá": (-19.593, -46.941), "Ituiutaba": (-18.969, -49.465), "Paracatu": (-17.222, -46.875), "Unaí": (-16.358, -46.906), "João Pinheiro": (-17.743, -46.173)}
+WCAMPOS = {  # opções de cada widget, no mesmo formato dos módulos
+    "eleicoes": [("titulo", "Texto da faixa", "texto"), ("link", "Link da apuração", "link")],
+    "feed": [("modelo", "Modelo", "escolha", "Foto em cima|Foto cheia|Faixa colorida"), ("fundo", "Cor do fundo", "cor"), ("destaque", "Cor da categoria", "cor"), ("logo", "Posição da logo", "escolha", "Rodapé|Topo"), ("alinha", "Alinhamento do texto", "escolha", "Esquerda|Centro"), ("endereco", "Mostrar o endereço do site", "sim"), ("semanuncio", "Não usar em matéria com estas palavras", "texto")],
+    "postagem": [("agencia_brasil", "Agência Brasil (conteúdo livre, com crédito)", "sim"), ("rss1", "Outra fonte RSS 1", "link"), ("rss2", "Outra fonte RSS 2", "link"), ("rss3", "Outra fonte RSS 3", "link"), ("so_regiao", "Só o que citar cidades da região", "sim"), ("limite", "Máximo por busca", "numero")],
+    "ia": [("modelo", "Modelo do Workers AI", "texto")],
+    "autoshare": [("automatico", "Postar sozinho quando eu publicar", "sim"), ("facebook", "Facebook", "sim"), ("instagram", "Instagram", "sim"), ("story", "Story do Instagram", "sim"), ("pagina_fb", "Número da página do Facebook", "numero"), ("id_ig", "Número da conta do Instagram", "numero"), ("grupos", "Grupos de WhatsApp (um por linha)", "longo")],
+    "marca_dagua": [("img", "Imagem (PNG sem fundo)", "foto"), ("opacidade", "Opacidade", "escolha", "50%|70%|100%"), ("posicao", "Posição", "escolha", "Canto inferior direito|Canto inferior esquerdo|Canto superior direito|Canto superior esquerdo|Centro")],
+    "adblock": [("mensagem", "Mensagem", "texto")],
+    "notificacoes": [("app_id", "App ID da OneSignal", "texto")],
+    "botao_zap": [("numero", "Número com DDD", "zap"), ("frase", "Mensagem inicial", "texto")],
+    "canais": [("whatsapp", "Canal do WhatsApp", "link"), ("comunidade", "Comunidade ou grupo do WhatsApp", "link"), ("telegram", "Telegram", "link"), ("facebook", "Facebook", "link")],
+    "radio": [("modo", "Onde aparece", "escolha", "Rodapé (áudio)|Capa (vídeo do YouTube)"), ("titulo", "Título", "texto"), ("audio", "Link do áudio", "link"), ("video", "Link do YouTube", "link")],
+    "tradutor": [("posicao", "Onde aparece", "escolha", "Topo|Rodapé")],
+    "tempo": [("cidade", "Cidade", "escolha", "|".join(TEMPO))],
+    "licitacoes": [("cidade", "Cidade", "cidade"), ("cidade2", "Segunda cidade", "cidade"), ("cidade3", "Terceira cidade", "cidade")],
+}
+AJUDA = {
+    "postagem": "Precisa do gatilho cron no Worker (por exemplo 0 */3 * * *). Tudo entra como rascunho: você lê, adapta e publica. Use só fontes que permitem republicar.",
+    "ia": "Precisa da associação AI no Worker, com o nome AI. O plano gratuito tem cota por dia. Confira sempre o que a IA sugerir.",
+    "autoshare": "Precisa do segredo META_TOKEN no Worker e da conta profissional do Instagram ligada a uma página. Com o gatilho cron, a fila anda sozinha. No WhatsApp, a mensagem sai pronta e você toca em enviar: a API oficial não posta em grupo comum, e robô não oficial pode derrubar o número.",
+    "notificacoes": "Crie a conta gratuita na OneSignal. A chave REST vai como segredo ONESIGNAL_KEY no Worker, nunca aqui. No site, só carrega quando a pessoa pede.",
+    "marca_dagua": "Vale para fotos enviadas depois de ligar.",
+    "app": "O leitor instala pelo menu do navegador: Instalar aplicativo ou Adicionar à tela inicial.",
+    "android": "No Android: abrir o site no Chrome, menu, Instalar aplicativo. Publicar na Google Play tem taxa deles, então fica fora do custo zero.",
+    "alexa": "Endereço do boletim para criar a skill Flash Briefing no painel gratuito da Amazon: alexa.json, na raiz do portal.",
+    "licitacoes": "A busca no PNCP acontece na exportação do portal.",
+    "adblock": "Não bloqueia a leitura: avisa e deixa fechar.",
+    "leitor_painel": "Nada do leitor aparece sem a sua aprovação. O portal guarda nome, contato e texto só com o aceite dele, e você pode apagar em Painel do Leitor.",
+    "feed": "As artes são feitas no seu navegador, em Uploads, Imagens para feed.",
+}
