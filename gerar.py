@@ -26,6 +26,7 @@ NOMES_CIDADE = ["Coromandel", "Patos de Minas", "Patrocínio", "Monte Carmelo", 
                 "São Gotardo", "João Pinheiro", "Guimarânia", "Abadia dos Dourados"]
 NOMES_MAPA = json.loads((AQUI / "dados" / "mapa.json").read_text("utf-8"))
 MAPA = (AQUI / "dados" / "mapa.svg").read_text("utf-8")
+MAPA = re.sub(r"<text(?=[^>]*>(?:<tspan[^>]*>)?Patos de)", '<text class="lp"', MAPA)
 REGIAO = json.loads((AQUI / "dados" / "regioes.json").read_text("utf-8"))
 REGIOES = ["Alto Paranaíba", "Triângulo Mineiro", "Noroeste de Minas"]
 AMBIGUO = {"Patrocínio", "Romaria", "Araguari", "Prata", "Fronteira", "Conquista", "Delta", "Sacramento", "Formoso", "Planura", "Tiros", "Buritis", "Perdizes", "Centralina", "Estrela do Sul", "Pirajuba", "Veríssimo"}
@@ -177,7 +178,7 @@ def pagina(destino, titulo, miolo, desc="", raiz="", img="", extra="", classe=""
         robo += f'<link rel="canonical" href="{URL}/{destino.replace("index.html", "")}">' 
     ogimg = f'<meta property="og:image" content="{URL + "/" if URL else raiz}{img}"><meta name="twitter:card" content="summary_large_image">' if img else ""
     t = f"{titulo} | {NOME} {SOBRE}" if titulo else f"{NOME} {SOBRE}: {CFG['lema']}"
-    doc = f'''<!doctype html><html lang="pt-BR" data-raiz="{raiz}" data-api="{API}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    doc = f'''<!doctype html><html lang="pt-BR" data-raiz="{raiz}" data-api="{API}"{" data-sw" if W("app") and not OS_ID else ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{e(t)}</title><meta name="description" content="{e(desc or CFG['descricao'])}">{robo}<meta property="og:title" content="{e(titulo or t)}"><meta property="og:description" content="{e(desc)}">{ogimg}{"".join(f'<meta name="{k}" content="{e(CFG[c])}">' for k, c in (("google-site-verification", "google_verificacao"), ("msvalidate.01", "bing_verificacao")) if CFG.get(c) and not raiz)}<meta name="theme-color" content="#0b5233">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'{' https://cdn.onesignal.com https://api.onesignal.com' if OS_ID else ''}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' https://fxhweyshnyzozubbtglu.supabase.co https://www.zapcoro.com.br{(' ' + '/'.join(_audio.split('/')[:3])) if RADIO else ''}; frame-src https://www.youtube-nocookie.com; connect-src 'self' {API} https://api.open-meteo.com{' https://onesignal.com https://api.onesignal.com' if OS_ID else ''}; base-uri 'self'; form-action 'self'"><meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="icon" href="{raiz}icone.svg">{f'<link rel="manifest" href="{raiz}manifest.json">' if W("app") else ""}<link rel="alternate" type="application/rss+xml" title="{NOME} {SOBRE}" href="{raiz}rss.xml"><link rel="preload" as="font" type="font/woff2" href="{raiz}fontes/archivo.woff2" crossorigin>
@@ -188,12 +189,12 @@ def pagina(destino, titulo, miolo, desc="", raiz="", img="", extra="", classe=""
 <div class="marca caixa"><a class="logo" href="{raiz}index.html" aria-label="{NOME} {SOBRE}, início">{AVE}<span><b>{NOME}{TM}</b><em>{SOBRE}</em></span></a><p class="lema">{CFG["lema"]}.</p>
 <form class="busca" role="search" action="{raiz}busca/"><label class="so-leitor" for="q">Buscar notícia</label><input id="q" name="q" type="search" placeholder="Buscar notícia"><button aria-label="Buscar">{IC['busca']}</button></form>
 <a class="bt anun" href="{raiz}anuncie/">Anuncie</a><button class="abre" aria-expanded="false" aria-controls="menu">Menu</button></div>
-<nav id="menu" class="menu" aria-label="Editorias"><div class="caixa">{menu}<a href="{raiz}guia/">Guia comercial</a><a href="{raiz}servicos/">Utilidades</a>{"".join(f'<a href="{e(u)}" target="_blank" rel="noopener">{e(t)}</a>' for t, u in EXTRA_MENU)}<a class="radar-l" href="{CFG['radar']}" target="_blank" rel="noopener">Radar BR-365</a></div></nav>
+<nav id="menu" class="menu" aria-label="Editorias"><div class="caixa">{menu}<a href="{raiz}guia/">Guia comercial</a><a href="{raiz}servicos/">Utilidades</a>{f'<a href="{raiz}app/">Baixe o app</a>' if W("app") else ""}{"".join(f'<a href="{e(u)}" target="_blank" rel="noopener">{e(t)}</a>' for t, u in EXTRA_MENU)}<a class="radar-l" href="{CFG['radar']}" target="_blank" rel="noopener">Radar BR-365</a></div></nav>
 <div class="cidades" aria-label="Cidades"><div class="caixa"><span>Sua região</span>{"".join(f'<a class="rg" href="{raiz}regiao/{slugar(r)}/">{r}</a>' for r in REGIOES)}<span>Sua cidade</span>{cid}</div></div></header>{URG(raiz)}{APURA}
 <main id="miolo">{miolo}</main>
 <footer class="pe"><div class="caixa"><div><span class="logo claro">{AVE}<span><b>{NOME}{TM}</b><em>{SOBRE}</em></span></span><p class="slogan">{CFG["lema"]}.</p><p>Jornalismo do Cerrado mineiro, feito em Coromandel.</p></div>
 <div><h2>Editorias</h2>{menu}</div><div><h2>Conecte-se</h2><a href="https://www.instagram.com/{CFG['instagram']}/">Instagram @{CFG['instagram']}</a><a href="{zap('Olá!')}">WhatsApp {CFG['whatsapp_mostra']}</a>{"".join(f'<a href="{e(u)}" target="_blank" rel="noopener">{r}</a>' for r, u in (("Facebook", CFG.get("facebook")), ("YouTube", CFG.get("youtube")), ("TikTok @" + CFG.get("tiktok", ""), "https://www.tiktok.com/@" + CFG["tiktok"] if CFG.get("tiktok") else "")) if u)}<a href="{CFG['radar']}">Radar BR-365</a><a href="{raiz}links/">Todos os canais</a><a href="{raiz}rss.xml">RSS</a><a href="{raiz}leve/">Leve para o seu site</a></div>
-<div><h2>Sua empresa</h2><a href="{raiz}anuncie/">Anuncie no portal</a><a href="{raiz}guia/">Guia comercial</a>{f'<a href="{raiz}participe/">Participe</a>' if W("leitor_painel") else ""}<a href="{raiz}sobre/">Quem somos</a><a href="{raiz}privacidade/">Privacidade e LGPD</a><a href="{raiz}termos/">Termos de uso</a>{'<button type="button" id="mudo">Tirar o grito da entrada</button>' if W("grito_entrada") else ""}</div></div>{SINO}{"" if TR_TOPO else TRAD}<p class="caixa cred">Canto da sariema: <a href="https://commons.wikimedia.org/wiki/File:Cariama_cristata_call.flac">gravação de Zyoute</a>, trechos editados, licença <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br">CC BY-SA 4.0</a>. Mapa: IBGE. Tempo: <a href="https://open-meteo.com/">Open-Meteo</a>.</p><p class="caixa dir">© {datetime.now().year} {TITULAR}{", " + CFG["documento"] if CFG.get("documento") else ""}. Todos os direitos reservados. {NOME} {SOBRE}{CFG.get("simbolo", "")} e a logo da sariema são marcas do portal. É proibido copiar matérias, fotos e artes sem autorização; para citar, use um trecho curto com o link. Fotos e textos de terceiros pertencem aos seus autores e são creditados.</p></footer>
+<div><h2>Sua empresa</h2><a href="{raiz}anuncie/">Anuncie no portal</a><a href="{raiz}guia/">Guia comercial</a>{f'<a href="{raiz}participe/">Participe</a>' if W("leitor_painel") else ""}{f'<a href="{raiz}app/">Baixe o app</a>' if W("app") else ""}<a href="{raiz}sobre/">Quem somos</a><a href="{raiz}privacidade/">Privacidade e LGPD</a><a href="{raiz}termos/">Termos de uso</a>{'<button type="button" id="mudo">Tirar o grito da entrada</button>' if W("grito_entrada") else ""}</div></div>{SINO}{"" if TR_TOPO else TRAD}<p class="caixa cred">Canto da sariema: <a href="https://commons.wikimedia.org/wiki/File:Cariama_cristata_call.flac">gravação de Zyoute</a>, trechos editados, licença <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br">CC BY-SA 4.0</a>. Mapa: IBGE. Tempo: <a href="https://open-meteo.com/">Open-Meteo</a>.</p><p class="caixa dir">© {datetime.now().year} {TITULAR}{", " + CFG["documento"] if CFG.get("documento") else ""}. Todos os direitos reservados. {NOME} {SOBRE}{CFG.get("simbolo", "")} e a logo da sariema são marcas do portal. É proibido copiar matérias, fotos e artes sem autorização; para citar, use um trecho curto com o link. Fotos e textos de terceiros pertencem aos seus autores e são creditados.</p></footer>
 {'<aside class="vaga vaga-rodape" data-vaga="rodape" aria-label="Publicidade" hidden></aside>' if W("rodape_anuncio") else ""}{BT_ZAP}{RADIO}{BLOQ}
 {'<aside id="nova" role="status" hidden></aside>' if W("grito_novo") else ""}<script src="{raiz}site.js?v={VERSAO}" defer></script><script src="{raiz}som.js?v={VERSAO}" defer></script></body></html>'''
     p = PUB / destino
@@ -279,7 +280,7 @@ def home():
     m = f'''<h1 class="so-leitor">{NOME} {SOBRE}</h1>
 <section class="heroi{"" if W("mapa") else " semmapa"}"><div class="caixa"><article class="hm"><a href="noticia/{man["slug"]}/"><span class="meta">{chapeu(man)}<time datetime="{man["data"]}">{quando(man)}</time></span><h2>{e(man["titulo"])}</h2><p>{e(man["linha"])}</p></a>
 <ul>{"".join(f'<li><a href="noticia/{x["slug"]}/">{e(x["titulo"])}</a></li>' for x in irmas)}</ul></article>
-{"" if not W("mapa") else f"""<div class="hmapa">{MAPA}<p class="lg"><i class="r-alto-paranaiba"></i>Alto Paranaíba<i class="r-triangulo-mineiro"></i>Triângulo Mineiro<i class="r-noroeste-de-minas"></i>Noroeste de Minas<span>Toque na sua cidade. Limites: IBGE.</span></p></div>"""}</div></section>
+{"" if not W("mapa") else f"""<div class="hmapa">{MAPA}<p class="lg"><b><i class="r-alto-paranaiba"></i>Alto Paranaíba</b><b><i class="r-triangulo-mineiro"></i>Triângulo Mineiro</b><b><i class="r-noroeste-de-minas"></i>Noroeste de Minas</b><span>Toque na sua cidade. Limites: IBGE.</span></p></div>"""}</div></section>
 {f'<div class="alta"><div class="caixa"><b>Em alta</b>{alta}</div></div>' if W("alta") and alta else ""}
 <div class="caixa">{vaga("topo", "970 × 250", "Faixa de abertura")}</div>
 <section class="abre-dia"><div class="caixa"><div class="col1"><div class="dupla quad">{"".join(card(n, "") for n in segunda)}</div></div>
@@ -370,6 +371,19 @@ def comentarios(n):
     return '<section class="coment"><h2>Comentários</h2>' + "".join(f'<div><b>{e(c["nome"])}</b> <time>{br(c["data"])}</time><p>{e(c["texto"])}</p></div>' for c in L) + f'<details><summary>Comentar</summary><p class="regra">A redação lê antes de publicar.</p>{formulario("comentario", "Enviar comentário", n["slug"])}</details></section>'
 
 
+def app():
+    """App pelo navegador: botão de instalar, passo a passo e leitura sem internet do que já foi aberto."""
+    shutil.rmtree(PUB / "app", ignore_errors=True)
+    if not W("app"):
+        (PUB / "sw.js").write_text("self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.map(c=>caches.delete(c)))).then(()=>self.registration.unregister())));", "utf-8")
+        return
+    shutil.copy(AQUI / "fonte" / "sw.js", PUB / "sw.js")
+    pagina("app/index.html", "Baixe o app", f'''<section class="sec"><div class="caixa appp"><div><h1>A Sariema no seu celular</h1><p class="abre-guia">Instala em segundos, ocupa pouco espaço e abre direto na notícia. De graça e sem loja.</p><p><button type="button" class="bt" id="instala" hidden>Instalar o app</button></p><p id="insta" role="status"></p>
+<h2>No Android</h2><ol><li>Abra esta página no Chrome.</li><li>Toque em <b>Instalar o app</b>. Se o botão não aparecer, toque nos três pontinhos e em <b>Instalar aplicativo</b>.</li><li>O ícone da sariema aparece na tela inicial.</li></ol>
+<h2>No iPhone</h2><ol><li>Abra esta página no Safari.</li><li>Toque no botão de compartilhar, o quadrado com a seta.</li><li>Escolha <b>Adicionar à Tela de Início</b>.</li></ol>
+<h2>No computador</h2><p>No Chrome ou no Edge, clique no ícone de instalar, na barra de endereço.</p><p class="regra">O app é o próprio portal: não pede acesso a contatos, fotos nem localização. O que você já abriu continua disponível sem internet neste aparelho. Para tirar, desinstale como qualquer aplicativo.</p></div><div class="fone" aria-hidden="true"><div>{AVE}<b>{NOME}</b></div></div></div></section>''', "Instale o app da Sariema Notícias no celular", "../")
+
+
 def participe():
     shutil.rmtree(PUB / "participe", ignore_errors=True)
     if not W("leitor_painel"):
@@ -415,7 +429,7 @@ def alcance():
     duro = re.compile(r"mort|morre|morto|óbito|vítima|ferid|tragédia|estupr|assassin|abus|criança|menin[oa]", re.I)
     (PUB / "dados").mkdir(exist_ok=True)
     (PUB / "dados" / "novas.json").write_text(json.dumps([dict(s=n["slug"], t=n["titulo"], q=bool(duro.search(n["titulo"] + " " + n["linha"]) or n.get("patrocinado"))) for n in N[:12]], ensure_ascii=False), "utf-8")
-    (PUB / "manifest.json").write_text(json.dumps(dict(name=f"{NOME} {SOBRE}", short_name=NOME, lang="pt-BR", start_url="./", display="standalone", background_color="#06231a", theme_color="#0b5233", icons=[dict(src="icone-512.png", sizes="512x512", type="image/png"), dict(src="icone-192.png", sizes="192x192", type="image/png")]), ensure_ascii=False), "utf-8")
+    (PUB / "manifest.json").write_text(json.dumps(dict(name=f"{NOME} {SOBRE}", short_name=NOME, id="./", scope="./", lang="pt-BR", start_url="./?app=1", display="standalone", orientation="portrait", categories=["news"], shortcuts=[dict(name="Estradas", url="./editoria/estradas/"), dict(name="Serviço", url="./editoria/servico/"), dict(name="Coromandel", url="./cidade/coromandel/")], background_color="#06231a", theme_color="#0b5233", icons=[dict(src="icone-512.png", sizes="512x512", type="image/png"), dict(src="icone-192.png", sizes="192x192", type="image/png"), dict(src="icone-512.png", sizes="512x512", type="image/png", purpose="maskable")]), ensure_ascii=False), "utf-8")
     if W("alexa"):
         (PUB / "alexa.json").write_text(json.dumps([dict(uid=n["slug"], updateDate=n["data"] + ":00.0Z", titleText=n["titulo"], mainText=f"{n['titulo']}. {n['linha']}"[:4400], redirectionUrl=f"{base}/noticia/{n['slug']}/") for n in N[:5] if not n.get("patrocinado")], ensure_ascii=False), "utf-8")
     if OS_ID:
@@ -652,7 +666,7 @@ def main():
         lista(f"regiao/{slugar(r)}/index.html", r, [n for n in N if any(REGIAO.get(c) == r for c in n["cidades"])], "")
         pr = PUB / "regiao" / slugar(r) / "index.html"
         pr.write_text(pr.read_text("utf-8").replace("</main>", f'<section class="sec clara"><div class="caixa"><div class="cab"><h2>Municípios</h2></div><div class="muns">{li}</div></div></section></main>', 1), "utf-8")
-    anuncie(); participe(); paginas_modulos(); tv(); links(); busca(); fixas(); alcance()
+    anuncie(); app(); participe(); paginas_modulos(); tv(); links(); busca(); fixas(); alcance()
     shutil.rmtree(PUB / "gestor", ignore_errors=True)
     if CFG.get("dominio"):
         (PUB / "CNAME").write_text(CFG["dominio"], "utf-8")
