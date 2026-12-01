@@ -72,6 +72,10 @@ jobs:
       - name: Gerar portal estático
         if: steps.nuvem.outputs.ligada == 'sim' || (github.event_name != 'schedule' && inputs.origem != 'relogio')
         run: python gerar.py
+      - name: Incluir página da Rádio Sariema
+        run: |
+          mkdir -p publico/radio
+          cp fonte/radio/index.html publico/radio/index.html
       - name: Ver se algo mudou
         id: mudou
         env:
