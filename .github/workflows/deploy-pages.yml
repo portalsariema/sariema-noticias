@@ -129,7 +129,7 @@ jobs:
         timeout-minutes: 6
         run: |
           command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
-          pip install --disable-pip-version-check -q edge-tts numpy
+          pip install --disable-pip-version-check -q edge-tts numpy pypdf
           python radio.py boletim || { echo "::warning::Jornal não montado; mantendo o que está no ar."; python -c "import json,urllib.request as u;b='https://sariema.com.br/radio/';j=json.loads(u.urlopen(b+'boletim.json',timeout=30).read());open('publico/radio/boletim.json','w').write(json.dumps(j));[open('publico/radio/'+v['f'],'wb').write(u.urlopen(b+v['f'],timeout=60).read()) for k,v in j.items() if isinstance(v,dict) and 'f' in v]"; }
       - name: Preparar site estático
         if: steps.mudou.outputs.sim == '1'

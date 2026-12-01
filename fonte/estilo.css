@@ -167,4 +167,21 @@ body:has(.vaga-rodape:not([hidden])) .radiof{bottom:96px}
 @keyframes neve{to{background-position:30px 80px}}
 .natal header.topo::after{content:"";display:block;height:5px;background:repeating-linear-gradient(45deg,#d1232a 0 10px,#fff 10px 20px)}
 .natal .natalmsg{margin-top:12px;padding:10px 14px;border-radius:12px;background:rgba(209,35,42,.18);color:#fff;font-weight:700}
-@media (prefers-reduced-motion:reduce){.natal .rtopo::after{animation:none}}
+@media (prefers-reduced-motion:reduce){.natal .rtopo::after{animation:none}}/* volume da rádio */
+.rvol{display:inline-flex;align-items:center;gap:6px;font-size:.9rem}.rvol input{width:110px;accent-color:#f2c94c;cursor:pointer}
+.radiop .rvol{display:flex;margin-top:8px}.radiop .rvol input{width:180px}
+@media (max-width:760px){.rtopo .rvol{display:none}}
+/* menus: no computador quebram linha (nada cortado); no celular rolam de lado com um esmaecido mostrando que tem mais */
+@media (min-width:900px){.menu .caixa,.cidades .caixa{flex-wrap:wrap;overflow:visible}.cidades .caixa{row-gap:0}.menu .radar-l{margin-left:0}}
+@media (max-width:899px){.menu .caixa,.cidades .caixa{-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:24px}}.radiop .rouvir{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin:6px 0 18px}.radiop .rouvir button{border:1px solid var(--fio);background:#fff;border-radius:12px;padding:12px 14px;text-align:left;font:700 .92rem var(--t);cursor:pointer}.radiop .rouvir button:hover{border-color:var(--folha);background:#f3faf5}
+@media (min-width:900px) and (max-width:1250px){.menu a{padding:13px 10px;font-size:14.5px}}/* botões de compartilhar menores (pedido de 01/12) */
+.compart>b{font-size:14px;margin-bottom:6px}.compart>div{gap:6px}
+.compart a,.compart button{min-height:34px;padding:0 10px;gap:6px;border-radius:7px;font-size:13px}
+.compart svg{width:16px;height:16px}
+@media(max-width:700px){.compart>div{display:flex;flex-wrap:wrap}.compart .r-wa{grid-column:auto;min-height:36px;font-size:13.5px}.compart a,.compart button{min-height:36px;padding:0 10px}}/* ouvir depois: listas por dia */
+.radiop .rarq details{border:1px solid var(--fio);border-radius:12px;padding:10px 14px;margin:0 0 8px;background:#fff}
+.radiop .rarq summary{cursor:pointer;font:800 .95rem var(--t)}
+.radiop .rarq h3{font:700 .8rem var(--t);color:var(--mudo);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.04em}
+.radiop .rarq button{display:block;width:100%;text-align:left;border:0;background:none;padding:7px 4px;font:.9rem var(--t);cursor:pointer;border-bottom:1px solid #eef2ef}.radiop .rarq button:hover{background:#f3faf5}
+/* menu numa linha só no computador */
+@media (min-width:900px){.menu .caixa{flex-wrap:nowrap;justify-content:space-between;overflow:visible}.menu a{padding:13px 0;font-size:clamp(12.5px,1.05vw,15px)}.menu a:first-child{padding-left:0}}

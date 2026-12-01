@@ -4,7 +4,7 @@
 - radar(): Radar BR-365, com os dados do painel do movimento (www.movimentobr365.com.br);
 - humor(): Hora do Riso da Sariema, com causos e anedotas gravados uma vez (python radio.py preparar --so-humor).
 Se uma fonte falhar, o programete fica de fora e a rádio segue."""
-import json, re, tempfile, urllib.request
+import json, re, shutil, tempfile, urllib.request
 from datetime import datetime, timedelta, timezone
 
 import numpy as np
@@ -141,94 +141,184 @@ CIDADES = {"Uberlandia": "Uberlândia", "Indianopolis": "Indianópolis", "Patroc
            "Irai de Minas": "Iraí de Minas", "Romaria": "Romaria"}
 
 
+def tarifa_epr():
+    """Valor da tarifa (carro de passeio) e a data de vigência, lidos do PDF mais novo publicado pela EPR. Sem dado, devolve None."""
+    import io
+    h = pegar("https://eprtriangulo.com.br/historico-de-tarifas/", True)
+    pdfs = re.findall(r'href="([^"]+?\.pdf)"', h)
+    if not pdfs:
+        return None
+    import pypdf
+    b = urllib.request.urlopen(urllib.request.Request(pdfs[0], headers=UA), timeout=40).read()
+    t = " ".join(p.extract_text() or "" for p in pypdf.PdfReader(io.BytesIO(b)).pages)
+    v = re.search(r"Valor da Tarifa\s+(\d{1,3},\d{2})", t)
+    d = re.search(r"Vigente desde (\d{2})/(\d{2})/(\d{4})", t)
+    if not v:
+        return None
+    return v.group(1), (d.groups() if d else None)
+
+
+MESES = "janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro".split()
+TIPO_EPR = {"Conservação": "serviço de conservação", "Operações Especiais": "operação especial", "Obras": "obra", "Acidente": "acidente", "Pane": "veículo com pane",
+            "Interdição": "interdição", "Animal na pista": "animal na pista", "Incêndio": "incêndio às margens"}
+
+
 def radar(tmp, agora):
-    t = pegar("https://www.movimentobr365.com.br/dados.js", True)
-    d = json.loads(t[t.index("{"): t.rindex("}") + 1])
-    A = d["acidentes"]
-    hoje = agora.date()
-    dia = lambda a: datetime.strptime(a["data"], "%Y-%m-%d").date()
-    sem = sorted([a for a in A if 0 <= (hoje - dia(a)).days <= 7], key=lambda a: (a["data"], a.get("hora") or ""), reverse=True)
-    desde = d["config"].get("data_manifestacao", "2026-02-02")
-    ano = [a for a in A if a["data"] >= desde]
-    mortos = sum(int(a.get("mortos") or 0) for a in ano)
+    """Radar BR-365: o trecho com pedágio (Patrocínio a Uberlândia, concessão da EPR Triângulo): pista agora, acidentes recentes, tarifa e cuidado."""
     V, W = R.VOZ, R.VOZ2
-    P = [("voz", R.voz("Radar BR três meia cinco! O balanço da rodovia, de Uberlândia até a BR zero quatro zero.", tmp, V, R.MANCHETE))]
-    if sem:
-        P.append(("voz", R.voz(f"Nos últimos sete dias, o Radar registrou {len(sem)} {'acidente' if len(sem) == 1 else 'acidentes'} na BR três meia cinco.", tmp, W)))
-        for i, a in enumerate([a for a in sem if (hoje - dia(a)).days <= 2][:3]):  # só o que é de hoje, ontem e anteontem
-            dd = (hoje - dia(a)).days
-            q = "Hoje" if dd == 0 else "Ontem" if dd == 1 else f"No dia {dia(a).day}"
-            cid = CIDADES.get(a.get("municipio", ""), a.get("municipio", ""))
-            tipo = (a.get("tipo") or "acidente").lower()
-            tipo = "um acidente" if tipo == "acidente" else tipo
-            vit = "com vítimas ainda a confirmar" if a.get("vitimas_pendente") else (
-                f"com {a['mortos']} {'morte' if a['mortos'] == 1 else 'mortes'}" if a.get("mortos") else
-                f"com {a['feridos']} {'ferido' if a['feridos'] == 1 else 'feridos'}" if a.get("feridos") else "sem feridos informados")
-            P += [("sting", None), ("voz", R.voz(f"{q}, no quilômetro {int(float(a['km']))}, em {cid}: {tipo}, {vit}.", tmp, (V, W)[i % 2]))]
-    else:
-        P.append(("voz", R.voz("Nos últimos sete dias, o Radar não registrou acidente na BR três meia cinco. Que continue assim!", tmp, W)))
-    m = datetime.strptime(desde, "%Y-%m-%d")
-    P += [("sting", None), ("voz", R.voz(f"Desde o protesto de {m.day} de fevereiro, foram {len(ano)} acidentes e {mortos} mortes na rodovia. Pedágio sem obra, não!", tmp, V, R.MANCHETE)),
-          ("voz", R.voz("Acompanhe o mapa dos acidentes e cadastre-se para receber os alertas: movimento BR três meia cinco ponto com ponto bê érre. E na estrada, todo cuidado é pouco!", tmp, W))]
+    P = [("voz", R.voz("Radar BR três meia cinco! O boletim da rodovia no trecho com pedágio, entre Patrocínio e Uberlândia.", tmp, V, R.MANCHETE))]
+    # condições da pista, informadas pela concessionária
+    try:
+        c = json.loads(pegar("https://eprtriangulo.com.br/wp-json/trbx-tor/v1/condicoes", True))
+        itens = [i for i in c.get("itens", []) if i.get("nome_rodovia") == "BR-365"]
+        if itens:
+            frases = []
+            for i in sorted(itens, key=lambda i: float(i.get("km") or 0))[:4]:
+                tp = TIPO_EPR.get(i.get("tipo") or "", (i.get("tipo") or "ocorrência").lower())
+                frases.append(f"{tp} no quilômetro {int(float(i['km']))}" + (", com interdição" if i.get("interdicao") else ""))
+            P += [("sting", None), ("voz", R.voz(f"Como está a pista agora, segundo a concessionária EPR Triângulo: {len(itens)} {'ponto com atendimento' if len(itens) == 1 else 'pontos com atendimento'} na BR três meia cinco. "
+                                                  + "; ".join(frases) + ". Atenção redobrada nesses trechos!", tmp, W))]
+        else:
+            P += [("sting", None), ("voz", R.voz("Segundo a concessionária EPR Triângulo, neste momento não há ocorrência informada na pista da BR três meia cinco.", tmp, W))]
+    except Exception as e:
+        print("radar: condições da EPR falharam", e)
+    # acidentes recentes no trecho com pedágio, pelos dados do Movimento BR-365
+    try:
+        t = pegar("https://www.movimentobr365.com.br/dados.js", True)
+        d = json.loads(t[t.index("{"): t.rindex("}") + 1])
+        hoje = agora.date()
+        dia = lambda a: datetime.strptime(a["data"], "%Y-%m-%d").date()
+        conc = [a for a in d["acidentes"] if 474.6 <= float(a.get("km") or 0) <= 615]
+        sem = sorted([a for a in conc if 0 <= (hoje - dia(a)).days <= 7], key=lambda a: (a["data"], a.get("hora") or ""), reverse=True)
+        if sem:
+            P += [("sting", None), ("voz", R.voz(f"Nos últimos sete dias, foram {len(sem)} {'acidente' if len(sem) == 1 else 'acidentes'} no trecho com pedágio.", tmp, V))]
+            for i, a in enumerate([a for a in sem if (hoje - dia(a)).days <= 2][:3]):
+                dd = (hoje - dia(a)).days
+                q = "Hoje" if dd == 0 else "Ontem" if dd == 1 else f"No dia {dia(a).day}"
+                cid = CIDADES.get(a.get("municipio", ""), a.get("municipio", ""))
+                tipo = (a.get("tipo") or "acidente").lower()
+                tipo = "um acidente" if tipo == "acidente" else tipo
+                vit = "com vítimas ainda a confirmar" if a.get("vitimas_pendente") else (
+                    f"com {a['mortos']} {'morte' if a['mortos'] == 1 else 'mortes'}" if a.get("mortos") else
+                    f"com {a['feridos']} {'ferido' if a['feridos'] == 1 else 'feridos'}" if a.get("feridos") else "sem feridos informados")
+                P.append(("voz", R.voz(f"{q}, no quilômetro {int(float(a['km']))}, em {cid}: {tipo}, {vit}.", tmp, (W, V)[i % 2])))
+        else:
+            P += [("sting", None), ("voz", R.voz("Nos últimos sete dias, nenhum acidente registrado no trecho com pedágio. Que continue assim!", tmp, V))]
+    except Exception as e:
+        print("radar: dados do movimento falharam", e)
+    # tarifa em vigor (só fala se leu do documento da EPR)
+    try:
+        tf = tarifa_epr()
+        if tf:
+            v, vg = tf
+            reais, cent = v.split(",")
+            quando = f", em vigor desde {int(vg[0])} de {MESES[int(vg[1]) - 1]}" if vg else ""
+            P += [("sting", None), ("voz", R.voz(f"O pedágio para carro de passeio está em {reais} reais e {int(cent)} centavos{quando}, nas praças de Monte Carmelo e de Indianópolis.", tmp, W))]
+    except Exception as e:
+        print("radar: tarifa falhou", e)
+    P += [("sting", None), ("voz", R.voz("Motorista: reduza a velocidade nos trechos com obra, respeite a sinalização, não ultrapasse na faixa contínua e use sempre o cinto. Na estrada, todo cuidado é pouco!", tmp, V, R.MANCHETE)),
+          ("voz", R.voz("Acompanhe o mapa dos acidentes no site do Movimento BR três meia cinco. Pedágio sem obra, não!", tmp, W))]
     return P
 
 
-# ---------- Hora do Riso (gravada uma vez) ----------
-# N = apresentadora; A e B = personagens (o mesmo locutor com tons diferentes). Causos e anedotas populares, contados do nosso jeito.
+# ---------- Hora do Riso (gravada uma vez; python radio.py preparar --so-humor) ----------
+# Piadas populares, contadas com personagens, suspense antes do final, "ba-dum-tss", risada de plateia e efeitos de cena.
+# Quem fala: N = contador (Antonio), A = homem agudo, B = homem grave, F = mulher (Thalita), K = criança (Joãozinho).
+# ("fx", nome) = efeito; ("...",) = suspense antes da piada final.
+VOZES = {"N": ("pt-BR-AntonioNeural", dict(rate="+12%", pitch="+3Hz", volume="+12%")),
+         "A": ("pt-BR-AntonioNeural", dict(rate="+16%", pitch="+12Hz", volume="+12%")),
+         "B": ("pt-BR-AntonioNeural", dict(rate="+4%", pitch="-10Hz", volume="+12%")),
+         "F": ("pt-BR-FranciscaNeural", dict(rate="+10%", pitch="+2Hz", volume="+10%")),
+         "K": ("pt-BR-FranciscaNeural", dict(rate="+16%", pitch="+28Hz", volume="+10%"))}
 CAUSOS = [
-    [("N", "O Seu Lindolfo foi ao médico pela primeira vez na vida."), ("A", "Seu Lindolfo, o senhor vai ter que parar de comer torresmo, parar com a pinga e dormir cedo."), ("B", "Ô doutor, e com isso eu vou viver mais?"), ("A", "Mais, eu não sei. Mas que vai parecer muito mais tempo, ah, isso vai!")],
-    [("N", "O fazendeiro estava vendendo um cavalo."), ("A", "Só aviso uma coisa: esse cavalo não é de muita vista."), ("B", "Não tem problema, eu não quero ele pra enfeite!"), ("N", "Dois dias depois, o comprador volta bravo:"), ("B", "O senhor me enganou! O cavalo é cego!"), ("A", "Uai, eu avisei que ele não era de muita vista!")],
-    [("N", "A professora perguntou pro Juquinha:"), ("A", "Juquinha, se eu tenho cinco laranjas numa mão e seis laranjas na outra, o que é que eu tenho?"), ("B", "Uma mão enorme, professora!")],
-    [("N", "Dois compadres pescando no rio, desde cedinho."), ("A", "Ô compadre, quantos peixes você já pegou?"), ("B", "Se eu pegar esse que tá beliscando agora, e mais dois... vou ter três!")],
-    [("N", "O mineiro chegou no hotel da capital e perguntou na recepção:"), ("B", "Moço, o café da manhã é incluído?"), ("A", "É sim, senhor. Das seis às dez."), ("B", "Uai, e eu vou ter que comer quatro horas seguidas?")],
-    [("N", "O Juquinha chegou em casa todo animado:"), ("B", "Pai! Pai! Tirei dez na escola!"), ("A", "Que beleza, filho! Em qual matéria?"), ("B", "Em todas. Dois em português, três em matemática, e cinco em ciências!")],
-    [("N", "Por que o tomate foi ao banco?"), ("A", "Pra tirar extrato!")],
-    [("N", "O Seu Lindolfo ligou pra companhia de luz:"), ("B", "Moça, a luz aqui de casa acabou."), ("A", "O senhor já olhou o disjuntor?"), ("B", "Olhei não, moça. Tá escuro demais pra olhar qualquer coisa!")],
-    [("N", "O caipira entrou na loja de eletrodomésticos:"), ("B", "Moço, quanto custa essa televisão?"), ("A", "Pro senhor eu não vendo."), ("B", "Ué, e por quê?"), ("A", "Porque isso aí é um micro-ondas!")],
-    [("N", "A mulher do compadre Tião reclamou:"), ("A", "Tião, você nunca me leva em lugar nenhum!"), ("B", "Ué, mas na semana passada eu te levei no médico!"), ("A", "E isso é passeio, homem?"), ("B", "Do jeito que você demorou lá, eu achei que era!")],
-    [("N", "O que é que o pato falou pra pata?"), ("A", "Vem quá!")],
-    [("N", "O Juquinha perguntou pro avô:"), ("B", "Vô, o senhor viu o dinossauro quando era pequeno?"), ("A", "Vi não, menino! Eu sou velho, mas não sou fóssil!")],
-    [("N", "O compadre Tião foi tirar a carteira de motorista."), ("A", "Seu Tião, o que significa essa placa redonda com um E cortado?"), ("B", "Ah, essa eu sei: proibido Estacionar!"), ("A", "Muito bem! E essa outra, com um caminhãozinho?"), ("B", "Ah, essa aí é fácil: é a que avisa que vem a minha sogra!")],
-    [("N", "No ponto de ônibus, o mineiro pergunta:"), ("B", "Moço, esse ônibus vai pra Patos?"), ("A", "Vai sim."), ("B", "E volta?"), ("A", "Volta também."), ("B", "Então eu vou ficar aqui mesmo, que eu economizo a passagem e chego no mesmo lugar!")],
-    [("N", "Qual é o animal mais antigo do mundo?"), ("A", "A zebra, porque ainda é em preto e branco!")],
-    [("N", "O Seu Lindolfo comprou um celular novo, e o neto foi explicar:"), ("A", "Vô, agora o senhor tem tudo na nuvem."), ("B", "Ah, então é por isso que quando chove não funciona nada!")],
-    [("N", "A dona Cotinha foi na feira:"), ("A", "Moço, esse queijo é fresco?"), ("B", "Fresquíssimo, dona! Ele chegou hoje e ainda nem se acostumou com a banca!")],
-    [("N", "O professor perguntou:"), ("A", "Juquinha, quanto é dois mais dois?"), ("B", "Quatro, professor."), ("A", "Muito bem!"), ("B", "Muito bem? Eu acerto e o senhor ainda fica surpreso?")],
-    [("N", "Por que a vaca foi pro espaço?"), ("A", "Pra se encontrar com a Via Láctea!")],
-    [("N", "O compadre Tião chegou na venda:"), ("B", "Seu Zé, tem ovo de pata?"), ("A", "Tem não, compadre. Só de galinha."), ("B", "Ué! E galinha não tem pata?")],
-    [("N", "O Juquinha voltou da escola:"), ("B", "Mãe, a professora falou que eu sou muito distraído."), ("A", "Ah, é? E o que você respondeu?"), ("B", "Respondi o quê? Eu tava olhando o passarinho na janela!")],
-    [("N", "O que o zero disse para o oito?"), ("A", "Que cinto bonito, hein!")],
-    [("N", "O Seu Lindolfo estava no velório do vizinho, e o padre perguntou:"), ("A", "Alguém quer dizer umas palavras sobre o falecido?"), ("N", "Silêncio total. Até que o Seu Lindolfo levantou:"), ("B", "Já que ninguém vai falar nada... eu queria dizer umas palavras sobre o meu milho, que esse ano deu muito bom!")],
-    [("N", "O mineiro estava na fila do banco há duas horas, e reclamou:"), ("B", "Ô moça, essa fila anda ou é pra gente morar?"), ("A", "Calma, senhor, já já é a sua vez."), ("B", "Calma eu tenho. O que eu não tenho mais é joelho!")],
-    [("N", "Qual é o cúmulo da paciência?"), ("A", "Esperar o ônibus em Coromandel e ainda dar bom dia pro motorista quando ele chega!")],
-    [("N", "A dona Cotinha ligou pra rádio:"), ("A", "Alô! Eu queria oferecer uma música pro meu marido."), ("B", "Pois não, minha senhora! E qual é a música?"), ("A", "Qualquer uma, moço. Contanto que ele escute e lembre que o lixo tá esperando lá fora desde ontem!")],
-    [("N", "O compadre Tião perguntou pro vizinho:"), ("B", "Compadre, o seu galo canta que horas?"), ("A", "Às cinco em ponto!"), ("B", "Nossa, que galo pontual!"), ("A", "Pontual nada, compadre. É que às cinco eu ligo a Rádio Sariema, e ele acorda pra ouvir a hora certa!")],
-    [("N", "Por que o livro de matemática ficou triste?"), ("A", "Porque ele tinha problemas demais!")],
+    [("N", "A professora pergunta pro Joãozinho:"), ("F", "Joãozinho, me diga cinco animais da África."), ("K", "Fácil, professora!"), ("...",), ("K", "Quatro leões e uma girafa!")],
+    [("fx", "porta"), ("N", "O sujeito chega no restaurante, prova a sopa e chama:"), ("A", "Garçom! Garçom! Tem uma mosca na minha sopa!"), ("...",), ("B", "Fala baixo, moço, senão todo mundo vai querer!")],
+    [("N", "O paciente entra no consultório:"), ("A", "Doutor, todo mundo me ignora!"), ("...",), ("B", "Próximo!")],
+    [("fx", "relogio"), ("N", "Quatro da manhã. O marido chega em casa, e a mulher tá esperando na porta:"), ("F", "Isso é hora de chegar?!"), ("...",), ("B", "Claro que não, querida... mas é que todo lugar já fechou!")],
+    [("N", "No médico:"), ("A", "Doutor, eu acho que eu sou um cachorro."), ("B", "Hum... e desde quando o senhor sente isso?"), ("...",), ("A", "Desde filhote, doutor!")],
+    [("N", "A mãe do Joãozinho pergunta:"), ("F", "Filho, como foi na escola hoje?"), ("K", "Mãe, eu fui o único da sala que respondeu a pergunta da professora!"), ("F", "Que orgulho, meu filho! E qual era a pergunta?"), ("...",), ("K", "Quem quebrou a janela?")],
+    [("fx", "porta"), ("N", "O sujeito entra na farmácia, todo nervoso:"), ("A", "Moço, o senhor tem remédio pra soluço?"), ("N", "O farmacêutico pula do balcão e grita:"), ("B", "BUUU!"), ("fx", "susto"), ("B", "Pronto! Passou o soluço?"), ("...",), ("A", "Não é pra mim não, moço! É pra minha mulher, que tá lá no carro!")],
+    [("N", "O pescador chega todo orgulhoso:"), ("A", "Compadre, o peixe que eu peguei era deste tamanho!"), ("B", "E cadê a foto?"), ("...",), ("A", "A foto? Só a foto pesava dois quilos!")],
+    [("fx", "telefone"), ("N", "A sogra liga pro genro:"), ("F", "Genro querido, eu vou passar quinze dias aí na sua casa!"), ("...",), ("B", "Que maravilha, sogrinha! E vai ficar hospedada onde?")],
+    [("fx", "vento"), ("N", "Dois amigos atravessando o deserto. Um deles vai carregando a porta de um carro nas costas."), ("A", "Compadre, pra que essa porta de carro?"), ("...",), ("B", "Uai, se esquentar demais, é só eu abrir a janela!")],
+    [("fx", "telefone"), ("N", "A mulher liga pro marido:"), ("F", "Amor, o carro tá com água no carburador."), ("B", "Água no carburador? Como é que você sabe?"), ("...",), ("F", "Porque ele tá dentro do lago!"), ("fx", "agua")],
+    [("N", "O caipira vai no médico:"), ("B", "Doutor, dói quando eu aperto aqui... dói quando eu aperto aqui... e dói quando eu aperto aqui!"), ("...",), ("A", "O senhor quebrou o dedo!")],
+    [("N", "O pai pergunta pro filho:"), ("B", "Filho, o que você quer ser quando crescer?"), ("K", "Lixeiro, pai!"), ("B", "Lixeiro? E por quê?"), ("...",), ("K", "Porque só trabalha uma vez por semana!")],
+    [("N", "No restaurante, o cliente reclama:"), ("A", "Garçom! Esse frango tá cru!"), ("B", "Cru? Como é que o senhor sabe?"), ("...",), ("A", "Ele comeu metade do meu arroz!")],
+    [("N", "O paciente desabafa:"), ("A", "Doutor, eu tô com um problema sério de memória."), ("B", "Desde quando?"), ("...",), ("A", "Desde quando o quê, doutor?")],
+    [("N", "A professora explica o verbo:"), ("F", "Joãozinho, conjugue o verbo andar no presente."), ("K", "Eu ando, tu andas, ele anda..."), ("F", "Mais depressa, Joãozinho!"), ("...",), ("K", "Eu corro, tu corres, ele corre!"), ("fx", "correr")],
+    [("N", "O que é que o pato falou pra pata?"), ("...",), ("A", "Vem quá!")],
+    [("N", "Por que a vaca foi pro espaço?"), ("...",), ("A", "Pra se encontrar com a Via Láctea!")],
+    [("N", "O Joãozinho chega atrasado na escola:"), ("F", "Joãozinho, por que você chegou atrasado?"), ("K", "Culpa da placa, professora!"), ("F", "Que placa?"), ("...",), ("K", "Tava escrito: Escola, devagar!")],
+    [("N", "O bêbado tá procurando a chave embaixo do poste."), ("A", "O senhor perdeu a chave aqui?"), ("B", "Não... perdi lá do outro lado da rua."), ("A", "E por que tá procurando aqui?"), ("...",), ("B", "Porque aqui tá clarinho, uai!")],
+    [("N", "O sujeito liga pro corpo de bombeiros:"), ("fx", "telefone"), ("A", "Alô, bombeiro? Pegou fogo na minha casa!"), ("B", "Calma! Como é que a gente chega aí?"), ("...",), ("A", "Uai, de caminhão vermelho, não é não?")],
+    [("N", "Na sala de aula:"), ("F", "Joãozinho, se você tem dez reais e pede mais dez pro seu pai, com quanto você fica?"), ("K", "Com dez reais, professora."), ("F", "Você não sabe matemática, Joãozinho!"), ("...",), ("K", "A senhora é que não conhece o meu pai!")],
+    [("N", "O sujeito chega no hotel:"), ("A", "Moço, quanto é a diária?"), ("B", "Cem reais no primeiro andar, oitenta no segundo e cinquenta no terceiro."), ("...",), ("A", "Ah, não... o seu hotel é que não é alto o suficiente pra mim!")],
+    [("N", "O cachorro do vizinho late a noite inteira."), ("fx", "latido"), ("A", "Compadre, esse seu cachorro não deixa ninguém dormir!"), ("...",), ("B", "Pois é, compadre... nem ele!")],
 ]
-APRESENTA = ["É hora do riso! A Hora do Riso da Sariema!", "Vamos rir um pouquinho? Tá começando a Hora do Riso da Sariema!", "Hora do Riso da Sariema! Esse causo é dos bons!"]
-FECHA = ["Hahaha! Essa foi boa! Hora do Riso, na Rádio Sariema.", "Essa é das boas! Manda a sua piada pro WhatsApp da Sariema!", "Rir faz bem! Você está ouvindo a Rádio Sariema."]
-PERSONAGEM = {"A": dict(rate="+14%", pitch="+10Hz", volume="+12%"), "B": dict(rate="+6%", pitch="-9Hz", volume="+12%")}
+APRESENTA = ["É hora da Hora do Riso da Sariema!", "Atenção, que tá começando a Hora do Riso da Sariema!", "Hora do Riso da Sariema! Prepara que essa é boa!"]
+FECHA = ["Essa foi da Hora do Riso da Sariema! Manda a sua piada pro nosso WhatsApp!", "Hahaha! Hora do Riso, aqui na Rádio Sariema!", "Rir faz bem! Você tá ouvindo a Rádio Sariema!"]
+
+
+def _sintese():
+    """Efeitos feitos aqui mesmo (sem licença de terceiros): ba-dum-tss, boing, apito de suspense, telefone, água, vento."""
+    sr, rng = R.SR, np.random.default_rng(7)
+    t = lambda s: np.arange(int(sr * s)) / sr
+    def st(x):
+        x = np.asarray(x, np.float32)
+        return np.stack([x, x], 1)
+    def tambor(f0, dur=0.22):
+        tt = t(dur); return np.sin(2 * np.pi * f0 * tt * (1 - 0.35 * tt / dur)) * np.exp(-tt * 18) + 0.25 * rng.standard_normal(len(tt)) * np.exp(-tt * 40)
+    prato = (rng.standard_normal(int(sr * 1.1)) * np.exp(-t(1.1) * 3.2))
+    prato = np.convolve(prato, [1, -1], "same") * 0.35
+    bdt = np.zeros(int(sr * 1.5))
+    for ini, x in ((0.0, tambor(190)), (0.17, tambor(150)), (0.36, prato)):
+        i = int(sr * ini); bdt[i: i + len(x)] += x[: len(bdt) - i]
+    tt = t(0.6); boing = np.sin(2 * np.pi * (300 - 160 * tt) * tt + 4 * np.sin(2 * np.pi * 9 * tt)) * np.exp(-tt * 4)
+    tt = t(0.9); apito = np.sin(2 * np.pi * np.cumsum(500 + 700 * tt / 0.9) / sr) * np.minimum(1, (0.9 - tt) * 8) * 0.5
+    tt = t(1.6); toque = (np.sin(2 * np.pi * 440 * tt) + np.sin(2 * np.pi * 480 * tt)) * ((tt % 0.8) < 0.5) * 0.25
+    agua = np.convolve(rng.standard_normal(int(sr * 0.9)), np.ones(40) / 40, "same") * np.exp(-t(0.9) * 4) * 2.5
+    vento = np.convolve(rng.standard_normal(int(sr * 2.2)), np.ones(300) / 300, "same") * np.sin(np.pi * t(2.2) / 2.2) * 6
+    corre = np.concatenate([np.concatenate([tambor(90, 0.09) * 0.5, np.zeros(int(sr * 0.06))]) for _ in range(8)])
+    return {k: R.nivel(st(v), n) for k, v, n in (("badumtss", bdt, -17), ("boing", boing, -20), ("suspense", apito, -24), ("telefone", toque, -22), ("agua", agua, -22), ("vento", vento, -26), ("correr", corre, -22))}
 
 
 def humor():
     """Grava os causos em fonte/radio/humor/ (uma vez, no PC). Devolve a lista para o radio.json."""
     pasta = R.FONTE / "humor"
+    shutil.rmtree(pasta, ignore_errors=True)
     pasta.mkdir(parents=True, exist_ok=True)
-    cama, ass = R.ler(R.FONTE / "cama.mp3"), R.ler(R.FONTE / "vinhetas" / "assinatura-2.mp3")
-    pop = R.nivel(R.ler(R.AQUI.parent / "motor" / "trilhas" / "sfx" / "pop.mp3"), -24)
+    sfx = R.AQUI.parent / "motor" / "trilhas" / "sfx"
+    ef = R.ORIG / "efeitos"
+    FX = _sintese()
+    FX.update(porta=R.nivel(R.ler(sfx / "porta-ar.mp3"), -24), susto=R.nivel(R.ler(sfx / "impacto.mp3"), -18), relogio=R.nivel(R.ler(sfx / "tique-relogio.mp3"), -24),
+              latido=FX["boing"])
+    risadas = [R.rampa(R.nivel(R.aparar(R.ler(ef / n)), -19), 0.05, 1.2) for n in ("risada-curta.wav", "risada.wav", "risada-palmas.wav")]
+    risadas = [r[: int(R.SR * 5.5)] if len(r) > R.SR * 5.5 else r for r in risadas]
+    risadas = [R.rampa(r, 0.05, 1.0) for r in risadas]
+    musica = R.ler(R.ORIG / "originais" / "Happy Bee.mp3", 8, 9)  # vinheta: Kevin MacLeod, CC BY
+    vin = R.rampa(R.nivel(musica, -17), 0.2, 1.5)
+    eco = lambda x: x + 0.32 * np.pad(x, ((int(R.SR * 0.13), 0), (0, 0)))[: len(x)] + 0.16 * np.pad(x, ((int(R.SR * 0.26), 0), (0, 0)))[: len(x)]
     L = []
     with tempfile.TemporaryDirectory() as tmp:
         for i, causo in enumerate(CAUSOS):
-            fala = [R.voz(APRESENTA[i % 3], tmp, R.VOZ2, R.MANCHETE), R.silencio(0.35)]
-            for quem, txt in causo:
-                fala += [R.voz(txt, tmp, R.VOZ2 if quem == "N" else R.VOZ, R.TOM if quem == "N" else PERSONAGEM[quem]), R.silencio(0.28)]
-            fala += [R.silencio(0.25), pop, R.silencio(0.15), R.voz(FECHA[i % 3], tmp, R.VOZ2, R.MANCHETE), R.silencio(0.3)]
-            fala = np.concatenate(fala)
-            fundo = cama[int(R.SR * 17 * i) % max(1, len(cama) - len(fala) - 1):][: len(fala)] * 0.16
-            if len(fundo) < len(fala):
-                fundo = np.pad(fundo, ((0, len(fala) - len(fundo)), (0, 0)))
-            x = np.concatenate([R.sariema(1.0), fala + R.rampa(fundo, 0.3, 0.8), ass])
-            d = R.gravar(x, pasta / f"{i + 1:02d}.mp3", 80)
-            L.append(dict(f=f"humor/{i + 1:02d}.mp3", d=d, t="Hora do Riso da Sariema", a=causo[0][1][:60]))
+            # abertura: música + voz com eco por cima
+            chamada = eco(R.voz(APRESENTA[i % 3], tmp, R.VOZ, dict(rate="+14%", pitch="+5Hz", volume="+20%")))
+            ab = vin.copy()
+            ab[int(R.SR * 0.6): int(R.SR * 0.6) + len(chamada)] = ab[int(R.SR * 0.6): int(R.SR * 0.6) + len(chamada)] * 0.45 + chamada[: len(ab) - int(R.SR * 0.6)]
+            partes = [R.sariema(0.9), ab[: int(R.SR * 0.6) + len(chamada) + int(R.SR * 1.4)], R.silencio(0.2)]
+            for item in causo:
+                if item[0] == "fx":
+                    partes += [FX[item[1]], R.silencio(0.1)]
+                elif item[0] == "...":
+                    partes += [R.silencio(0.35), FX["suspense"][: int(R.SR * 0.5)] * 0.6, R.silencio(0.25)]
+                else:
+                    v, tom = VOZES[item[0]]
+                    partes += [R.voz(item[1], tmp, v, tom), R.silencio(0.22)]
+            # final: ba-dum-tss + plateia rindo + recado
+            partes += [R.silencio(0.15), FX["badumtss"], risadas[i % 3] * 0.9, R.voz(FECHA[i % 3], tmp, R.VOZ2, R.MANCHETE), R.silencio(0.2)]
+            x = np.concatenate([np.asarray(p, np.float32) for p in partes])
+            d = R.gravar(R.rampa(x, 0, 0.4), pasta / f"{i + 1:02d}.mp3", 96)
+            L.append(dict(f=f"humor/{i + 1:02d}.mp3", d=d, t="Hora do Riso da Sariema", a=causo[0][1][:60] if causo[0][0] != "fx" else causo[1][1][:60]))
             print("causo", i + 1, d)
     return L

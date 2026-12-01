@@ -1,4 +1,4 @@
-// Rádio Sariema. A grade segue o relógio, então todo mundo ouve a mesma coisa ao mesmo tempo:
+﻿// Rádio Sariema. A grade segue o relógio, então todo mundo ouve a mesma coisa ao mesmo tempo:
 // blocos de 25 min desde a meia-noite = sinal + hora certa + Jornal da Sariema (uns 5 min) + uns 20 min de música.
 // Entre as músicas: hora certa do minuto e assinatura da rádio (ou uma chamada da casa).
 // As músicas seguem uma ordem embaralhada do dia: nenhuma repete antes de todas tocarem.
@@ -10,11 +10,12 @@
     const R = window.top.SariemaRadio;
     H.classList.add("na-moldura");
     D.addEventListener("click", e => {
-      const p = e.target.closest("[data-radio-play]"), j = e.target.closest("[data-radio-jornal]"), a = e.target.closest("a[href]");
+      const p = e.target.closest("[data-radio-play]"), j = e.target.closest("[data-radio-jornal],[data-radio-ouvir],[data-radio-arq]"), a = e.target.closest("a[href]");
       if (p) { e.preventDefault(); R.alternar(); }
-      else if (j) { e.preventDefault(); R.ligar(true); }
+      else if (j) { e.preventDefault(); R.ligar(j.dataset.radioArq ? JSON.parse(j.dataset.radioArq) : j.dataset.radioOuvir || true); }
       else if (a && a.origin !== location.origin && !a.target) a.target = "_blank"; // site de fora abre em outra aba
     });
+    D.addEventListener("input", e => { if (e.target.matches("[data-radio-vol]")) R.volume(e.target.value / 100); });
     const sync = () => R.pagina(window);
     D.readyState === "loading" ? D.addEventListener("DOMContentLoaded", sync) : sync();
     return;
@@ -26,7 +27,13 @@
   let META = null, JORNAL = null, ligado = false, sobDemanda = null, atual = null, timer = 0, moldura = null;
   const el = [new Audio(), new Audio()];
   el.forEach(a => { a.preload = "auto"; });
-  let ativo = 0;
+  let ativo = 0, mestre = 1;
+  try { mestre = Math.max(0, Math.min(1, Number(localStorage.getItem("radio-vol") ?? 1))); } catch (e) {}
+  function volume(v) { // controle de volume do player (fica guardado no aparelho)
+    mestre = Math.max(0, Math.min(1, v)); try { localStorage.setItem("radio-vol", mestre); } catch (e) {}
+    el.forEach(a => { a.volume = (a._rel ?? 0) * mestre; });
+    todos("[data-radio-vol]").forEach(x => { if (Number(x.value) !== Math.round(mestre * 100)) x.value = Math.round(mestre * 100); });
+  }
 
   const sorte = n => () => ((n = (n * 1664525 + 1013904223) >>> 0) / 4294967296);
   const meiaNoite = d => { const m = new Date(d); m.setHours(0, 0, 0, 0); return m; };
@@ -132,22 +139,26 @@
 
   function fade(a, de, para, ms, depois) {
     const t0 = performance.now();
-    const passo = () => { const p = Math.min(1, (performance.now() - t0) / ms); a.volume = Math.max(0, Math.min(1, de + (para - de) * p)); p < 1 ? requestAnimationFrame(passo) : depois && depois(); };
-    passo();
+    // volume relativo (0 a 1) vezes o volume escolhido pela pessoa; com timer, e não requestAnimationFrame, para funcionar com o app minimizado
+    clearInterval(a._fade);
+    const poe = v => { a._rel = Math.max(0, Math.min(1, v)); a.volume = a._rel * mestre; };
+    if (document.hidden || ms <= 0) { poe(para); depois && depois(); return; }
+    a._fade = setInterval(() => { const p = Math.min(1, (performance.now() - t0) / ms); poe(de + (para - de) * p); if (p >= 1) { clearInterval(a._fade); depois && depois(); } }, 40);
   }
 
   function tocar(item) {
+    if (item.k === "hora" && !item.fixo) { const h = hora(new Date()); if (h) item = { ...item, f: h.f, seek: h.seek, pos: 0, fixo: 1 }; } // hora certa = a hora de agora, nunca atrasada
     const velho = el[ativo], novo = el[ativo = 1 - ativo];
     atual = item;
     const src = new URL(BASE + item.f, location.href).href;
     if (novo.src !== src) novo.src = src;
-    novo.volume = 0;
+    novo.volume = 0; novo._rel = 0;
     const comeca = () => {
       try { novo.currentTime = (item.seek || 0) + Math.max(0, item.pos || 0); } catch (e) {}
       novo.play().then(() => fade(novo, 0, 1, item.k === "musica" ? 500 : 120)).catch(pedeToque);
     };
     novo.readyState >= 1 ? comeca() : novo.addEventListener("loadedmetadata", comeca, { once: true });
-    if (!velho.paused) fade(velho, velho.volume, 0, item.k === "musica" ? 900 : 250, () => velho.pause());
+    if (!velho.paused) fade(velho, velho._rel ?? 1, 0, item.k === "musica" ? 900 : 250, () => velho.pause());
     mostrar();
     if ("mediaSession" in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: item.t, artist: item.a || "Rádio Sariema", album: "Rádio Sariema · ao vivo", artwork: [{ src: (H.dataset.raiz || "") + "icone-512.png", sizes: "512x512", type: "image/png" }] });
   }
@@ -163,13 +174,13 @@
     if (!atual || q.id !== atual.id) {
       if (atual && !sobDemanda && atual.s !== undefined) {
         const resta = (atual.seek || 0) + atual.d - a.currentTime;
-        if (!a.paused && !a.ended && resta > 0.35 && q.pos < 90) return; // a faixa ainda está tocando (internet lenta): espera ela terminar, nunca corta
-        if (q.pos > 0 && q.pos < 90) { atraso += q.pos; q = { ...q, pos: 0 }; } // e a próxima começa do começo
+        if (!a.paused && !a.ended && resta > 0.35 && q.pos < 30) return; // a faixa ainda está tocando (internet lenta): espera ela terminar, nunca corta
+        if (q.pos > 0 && q.pos < 30) { atraso += q.pos; q = { ...q, pos: 0 }; } // e a próxima começa do começo
       }
-      if (q.pos >= 90 && atraso) { atraso = 0; q = agora(); if (!q) return; } // ficou atrás demais (ficou sem internet): volta para o ao vivo
+      if ((q.pos >= 30 || atraso > 60) && atraso) { atraso = 0; q = agora(); if (!q) return; } // ficou atrás demais (ficou sem internet): volta para o ao vivo
       return tocar(q);
     }
-    if (q.k === "hora" && a.currentTime > (q.seek || 0) + q.d - 0.25 && a.volume > 0) a.volume = 0; // não deixa vazar a próxima fala do relógio
+    if (q.k === "hora" && atual.k === "hora" && a.currentTime > (atual.seek || 0) + atual.d - 0.25 && a._rel > 0) { clearInterval(a._fade); a._rel = 0; a.volume = 0; } // não deixa vazar a próxima fala do relógio
     preCarregar();
   }
 
@@ -206,7 +217,12 @@
     // celular (iPhone): destrava os dois players no toque, senão a troca de faixa com a tela bloqueada fica muda
     [el[ativo]].forEach(a => { if (a.paused) { if (!a.src) a.src = new URL(BASE + META.bipes.f, location.href).href; a.muted = true; a.play().then(() => { a.pause(); a.muted = false; }).catch(() => { a.muted = false; }); } });
     try { sessionStorage.setItem("radio", "1"); } catch (e) {}
-    if (jornal && JORNAL) { const j = JORNAL.a; sobDemanda = { k: "jornal", f: j.f + "?v=" + encodeURIComponent(JORNAL.gerado), d: j.d, t: "Jornal da Sariema", a: "Últimas notícias", pos: 0, fim: j.d, id: "jornal-" + Date.now() }; }
+    if (jornal && typeof jornal === "object") sobDemanda = { k: "jornal", a: "Rádio Sariema", pos: 0, fim: jornal.d, ...jornal, id: "sob-" + Date.now() }; // um áudio escolhido na lista
+    else if (jornal) { // ouvir quando quiser: jornal completo (a), giro (b), esporte (e), radar (r) ou um causo da Hora do Riso (h)
+      const k = jornal === true ? "a" : jornal, NOME = { a: ["Jornal da Sariema", "Últimas notícias"], b: ["Giro de notícias", "Jornal da Sariema"], e: ["Sariema Esportes", "Resultados e próximos jogos"], r: ["Radar BR-365", "O balanço da rodovia"], h: ["Hora do Riso da Sariema", "Causos e piadas"] }[k];
+      const H = META.humor || [], j = k === "h" ? H[Math.floor(Math.random() * H.length)] : JORNAL && JORNAL[k];
+      if (j && NOME) sobDemanda = { k: k === "h" ? "humor" : "jornal", f: j.f + (k === "h" ? "" : "?v=" + encodeURIComponent(JORNAL.gerado)), d: j.d, t: NOME[0], a: NOME[1], pos: 0, fim: j.d, id: "sob-" + k + "-" + Date.now() };
+    }
     atual = null;
     vigiar();
     clearInterval(timer); timer = setInterval(vigiar, 250);
@@ -228,7 +244,7 @@
     ligado = false; sobDemanda = null; atual = null;
     try { sessionStorage.removeItem("radio"); } catch (e) {}
     clearInterval(timer);
-    el.forEach(a => fade(a, a.volume, 0, 300, () => a.pause()));
+    el.forEach(a => fade(a, a._rel ?? 1, 0, 300, () => a.pause()));
     mostrar();
   }
 
@@ -254,7 +270,9 @@
       todos("[data-radio-proximo]").forEach(x => x.textContent = pj ? "Próximo jornal em " + (falta < 60 ? "menos de 1 min" : Math.round(falta / 60) + " min") : "");
     }
     listaJornal();
+    listaArquivo();
     listaGrade();
+    todos("[data-radio-vol]").forEach(x => { if (document.activeElement !== x) x.value = Math.round(mestre * 100); });
   }
 
   let preId = null;
@@ -266,6 +284,27 @@
     const prox = linha(900).find(x => x.quando > new Date() && x.id !== atual.id);
     const outro = el[1 - ativo];
     if (prox && outro.paused) { const src = new URL(BASE + prox.f, location.href).href; if (outro.src !== src) { outro.src = src; outro.load(); } }
+  }
+
+  function listaArquivo() { // ouvir depois: todas as piadas e os programetes das últimas 48 horas, por dia
+    for (const box of todos("[data-radio-arquivo]")) {
+      if (!META || box.dataset.ok === (JORNAL && JORNAL.gerado || "x")) continue;
+      box.dataset.ok = JORNAL && JORNAL.gerado || "x"; box.textContent = "";
+      const doc = box.ownerDocument, mk = (t, o = {}, ...f) => { const x = Object.assign(doc.createElement(t), o); x.append(...f); return x; };
+      const bt = (rot, item) => { const b = mk("button", { type: "button", textContent: "▶ " + rot }); b.dataset.radioArq = JSON.stringify(item); return b; };
+      const dia = g => { const d = new Date(g), h = new Date(); const dd = Math.round((new Date(h.toDateString()) - new Date(d.toDateString())) / 864e5); return dd === 0 ? "Hoje" : dd === 1 ? "Ontem" : d.toLocaleDateString("pt-BR"); };
+      const hh = g => new Date(g).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+      const NOME = { e: ["⚽ Sariema Esportes", "Sariema Esportes"], r: ["🛣️ Radar BR-365", "Radar BR-365"], a: ["📰 Jornal da Sariema", "Jornal da Sariema"] };
+      for (const k of ["e", "r", "a"]) {
+        const L = ((JORNAL && JORNAL.hist) || []).filter(h => h.k === k); if (!L.length) continue;
+        const sec = mk("details", {}, mk("summary", { textContent: NOME[k][0] + " · últimos 2 dias" }));
+        let ult = "";
+        for (const h of L) { const d = dia(h.g); if (d !== ult) { sec.append(mk("h3", { textContent: d })); ult = d; } sec.append(bt(hh(h.g), { f: h.f, d: h.d, t: NOME[k][1], a: d + ", " + hh(h.g) })); }
+        box.append(sec);
+      }
+      const H = META.humor || [];
+      if (H.length) { const sec = mk("details", {}, mk("summary", { textContent: "😂 Hora do Riso · todas as " + H.length + " piadas" })); H.forEach((x, i) => sec.append(bt((i + 1) + ". " + (x.a || "Piada"), { f: x.f, d: x.d, t: "Hora do Riso da Sariema", a: x.a }))); box.append(sec); }
+    }
   }
 
   function listaJornal() {
@@ -280,17 +319,18 @@
   }
 
   window.SariemaRadio = {
-    ligar, desligar, alternar: () => (ligado ? desligar() : ligar(false)),
+    ligar, desligar, volume, alternar: () => (ligado ? desligar() : ligar(false)),
     pagina(w) { // a página de dentro mudou: atualiza o endereço e o título de fora
       try { history.replaceState(null, "", w.location.href); D.title = w.document.title; } catch (e) {}
       mostrar();
     },
   };
   D.addEventListener("click", e => {
-    const p = e.target.closest("[data-radio-play]"), j = e.target.closest("[data-radio-jornal]");
+    const p = e.target.closest("[data-radio-play]"), j = e.target.closest("[data-radio-jornal],[data-radio-ouvir],[data-radio-arq]");
     if (p) { e.preventDefault(); ligado ? desligar() : ligar(false); }
-    if (j) { e.preventDefault(); ligar(true); }
+    if (j) { e.preventDefault(); ligar(j.dataset.radioArq ? JSON.parse(j.dataset.radioArq) : j.dataset.radioOuvir || true); }
   });
+  D.addEventListener("input", e => { if (e.target.matches("[data-radio-vol]")) volume(e.target.value / 100); });
   el.forEach(a => a.addEventListener("ended", () => vigiar())); // na hora, sem esperar o relógio (tela bloqueada)
   if ("mediaSession" in navigator) {
     navigator.mediaSession.setActionHandler("play", () => ligar(false));
