@@ -316,6 +316,59 @@ def comerciais():
     return C
 
 
+# ---------- informação local para cada ouvinte (no GitHub, de hora em hora) ----------
+def centros():
+    """Centro aproximado (lat, lon) de cada cidade do mapa, pela malha do IBGE."""
+    nomes = set(json.loads((AQUI / "dados" / "mapa.json").read_text("utf-8")))
+    ids = {str(m["id"]): m["nome"] for m in json.loads((AQUI / "dados" / "mun31.json").read_text("utf-8")) if m["nome"] in nomes}
+    C = {}
+    for f in json.loads((AQUI / "dados" / "malha31.json").read_text("utf-8"))["features"]:
+        nome = ids.get(f["properties"].get("codarea"))
+        if not nome:
+            continue
+        g = f["geometry"]
+        anel = g["coordinates"][0] if g["type"] == "Polygon" else max((p[0] for p in g["coordinates"]), key=len)
+        C[nome] = (round(sum(y for _, y in anel) / len(anel), 3), round(sum(x for x, _ in anel) / len(anel), 3))
+    return C
+
+
+def locais(saida):
+    """Para cada cidade do mapa: "Você tá no Sariema Notícias! Agora faz 27 graus em Patos de Minas."
+    O player escolhe a cidade de quem está ouvindo e toca logo depois da hora certa."""
+    C = centros()
+    nomes = sorted(C)
+    T = {}
+    for i in range(0, len(nomes), 40):
+        parte = nomes[i:i + 40]
+        la = ",".join(str(C[n][0]) for n in parte); lo = ",".join(str(C[n][1]) for n in parte)
+        r = baixar_json(f"https://api.open-meteo.com/v1/forecast?latitude={la}&longitude={lo}&current=temperature_2m,precipitation&daily=precipitation_probability_max&timezone=America%2FSao_Paulo&forecast_days=1", 40)
+        for n, x in zip(parte, r if isinstance(r, list) else [r]):
+            T[n] = (round(x["current"]["temperature_2m"]), x["current"].get("precipitation") or 0, x["daily"]["precipitation_probability_max"][0] or 0)
+    saida = Path(saida) / "local"
+    saida.mkdir(parents=True, exist_ok=True)
+    itens, frases_ = [], {}
+    for k, n in enumerate(nomes):
+        if n not in T:
+            continue
+        t, agora_chove, chance = T[n]
+        extra = " E tá chovendo por aí, viu? Cuidado!" if agora_chove > 0.2 else " Com chance de chuva hoje." if chance >= 60 else ""
+        txt = f"Você tá no Sariema Notícias! Agora faz {t} graus em {n}.{extra}"
+        frases_[n] = txt
+        itens.append((txt, saida / (slug(n) + ".mp3")))
+    if not itens:
+        raise SystemExit("ERRO: sem temperatura")
+    for voz_, grupo in ((VOZ, itens[0::2]), (VOZ2, itens[1::2])):
+        asyncio.run(_lote(grupo, voz_, MANCHETE))
+    out = {}
+    for txt, arq in itens:
+        x = nivel(aparar(ler(arq)), -16)
+        d = gravar(np.concatenate([silencio(0.1), x, silencio(0.15)]), arq, 64, mono=True)
+        n = next(c for c in nomes if slug(c) + ".mp3" == arq.name)
+        out[slug(n)] = dict(c=n, la=C[n][0], lo=C[n][1], f="local/" + arq.name, d=d)
+    (saida / "local.json").write_text(json.dumps(dict(gerado=datetime.now(BR).isoformat(timespec="minutes"), cidades=out), ensure_ascii=False), "utf-8")
+    print("informação local:", len(out), "cidades")
+
+
 # ---------- músicas novas (no GitHub) ----------
 NOVAS = AQUI / "radio-novas"
 MINIMO_PARA_TIRAR_INSTRUMENTAIS = 12
@@ -631,6 +684,8 @@ if __name__ == "__main__":
         meta["chamadas"] = chamadas()
         meta["comerciais"] = comerciais()
         (FONTE / "radio.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), "utf-8")
+    elif a[:1] == ["locais"]:
+        locais(a[a.index("--saida") + 1] if "--saida" in a else AQUI / "publico" / "radio")
     elif a[:1] == ["musicas"]:
         importar_musicas()
     elif a[:1] == ["boletim"]:

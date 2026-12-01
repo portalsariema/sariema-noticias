@@ -23,7 +23,7 @@
   const BASE = (H.dataset.raiz || "") + "radio/";
   const $$ = s => [...D.querySelectorAll(s)];
   const CICLO = 1500;
-  let META = null, JORNAL = null, ligado = false, sobDemanda = null, fila = [], atual = null, timer = 0, moldura = null;
+  let META = null, JORNAL = null, LOCAL = null, ligado = false, sobDemanda = null, fila = [], atual = null, timer = 0, moldura = null;
   const el = [new Audio(), new Audio()];
   el.forEach(a => { a.preload = "auto"; });
   let ativo = 0;
@@ -38,6 +38,29 @@
     return M;
   }
 
+  // ---- informação local: temperatura da cidade de quem está ouvindo (escolhida pela localização, ou Coromandel) ----
+  const CID = "sariema-cidade";
+  function minhaCidade() {
+    const L = LOCAL && LOCAL.cidades;
+    if (!L) return null;
+    let s; try { s = localStorage.getItem(CID); } catch (e) {}
+    return L[s] || L.coromandel || null;
+  }
+  function local() {
+    const c = minhaCidade();
+    return c && { k: "local", f: c.f + "?v=" + encodeURIComponent(LOCAL.gerado), d: c.d, t: "Tempo agora", a: c.c };
+  }
+  function descobrirCidade() { // pergunta a localização uma vez; a cidade mais próxima do mapa (até uns 60 km)
+    let ja; try { ja = localStorage.getItem(CID); } catch (e) {}
+    if (ja || !LOCAL || !navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(p => {
+      const { latitude: a, longitude: o } = p.coords;
+      let melhor = null, dist = 1e9;
+      for (const [k, c] of Object.entries(LOCAL.cidades)) { const d = Math.hypot(c.la - a, (c.lo - o) * Math.cos(a * Math.PI / 180)); if (d < dist) { dist = d; melhor = k; } }
+      try { localStorage.setItem(CID, dist < 0.55 ? melhor : "coromandel"); } catch (e) {}
+    }, () => { try { localStorage.setItem(CID, "coromandel"); } catch (e) {} }, { timeout: 15000, maximumAge: 864e5 });
+  }
+
   function hora(quando) { // trecho da hora certa daquele minuto
     const h = dois(quando.getHours()), m = quando.getMinutes(), s = (META.relogio[h] || [])[m];
     return s && { k: "hora", f: "relogio/" + h + ".mp3", seek: s[0], d: s[1] + 0.25, t: "Hora certa", a: "Rádio Sariema" };
@@ -48,7 +71,7 @@
     let t = 0;
     const por = x => { if (x) { L.push({ ...x, ini: t }); t += x.d; } };
     por({ k: "sinal", f: META.bipes.f, d: META.bipes.d, t: "Rádio Sariema", a: "Hora certa" });
-    por(hora(new Date(ini.getTime() + t * 1000)));
+    por(hora(new Date(ini.getTime() + t * 1000))); por(local());
     const kj = JORNAL && (c % 2 && JORNAL.b ? "b" : "a"), j = JORNAL && JORNAL[kj];
     if (j) por({ k: "jornal", jid: JORNAL.gerado + ":" + kj, f: j.f + "?v=" + encodeURIComponent(JORNAL.gerado), d: j.d, t: "Jornal da Sariema", a: "Notícias de Coromandel e região" });
     if (ini.getMonth() === 11 && c % 6 === 0 && META.vinhetas.natal) por({ k: "vinheta", ...META.vinhetas.natal, t: "Sariema Notícias", a: "Vinheta de Natal" });
@@ -57,7 +80,7 @@
       const m = ordem[cursor % ordem.length]; cursor++;
       por({ k: "musica", f: m.f, d: m.d, t: m.t, a: m.a });
       if (t > CICLO - 30) break;
-      por(hora(new Date(ini.getTime() + t * 1000)));
+      por(hora(new Date(ini.getTime() + t * 1000))); por(local());
       const ch = META.chamadas || [], v = META.vinhetas;
       const co = META.comerciais || [], coro = co.find(x => x.a === "Coromandel"), outros = co.filter(x => x !== coro);
       if (n % 4 === 3 && co.length) { // comercial "Anuncie na Sariema": Coromandel um sim, um não; nos outros, as cidades da região
@@ -143,7 +166,9 @@
     try {
       const [m, j] = await Promise.all([fetch(BASE + "radio.json").then(r => r.json()), fetch(BASE + "boletim.json?" + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null)]);
       if (j && !j.a && j.d) j.a = { f: "boletim.mp3", d: j.d, manchetes: j.manchetes };
-      META = m; JORNAL = j; return true;
+      META = m; JORNAL = j;
+      LOCAL = await fetch(BASE + "local/local.json?" + Math.floor(Date.now() / 6e5)).then(r => r.ok ? r.json() : null).catch(() => null);
+      return true;
     } catch (e) { return false; }
   }
 
@@ -160,9 +185,10 @@
   async function ligar(jornal) {
     if (!(await carregar())) return;
     ligado = true;
+    descobrirCidade();
     try { sessionStorage.setItem("radio", "1"); } catch (e) {}
     const id = "abre-" + Date.now(), v = META.vinhetas || {};
-    fila = [{ k: "sinal", f: META.bipes.f, d: META.bipes.d, t: "Rádio Sariema", a: "Hora certa" }, hora(new Date(Date.now() + META.bipes.d * 1000)),
+    fila = [{ k: "sinal", f: META.bipes.f, d: META.bipes.d, t: "Rádio Sariema", a: "Hora certa" }, hora(new Date(Date.now() + META.bipes.d * 1000)), local(),
       v.abertura && { k: "vinheta", f: v.abertura.f, d: v.abertura.d, t: "Rádio Sariema", a: "Cantou na Sariema, virou notícia" }].filter(Boolean)
       .map((x, i) => ({ ...x, pos: 0, fim: x.d, id: id + ":" + i }));
     if (jornal && JORNAL) { // "Últimas notícias": o jornal que este ouvinte ainda não ouviu

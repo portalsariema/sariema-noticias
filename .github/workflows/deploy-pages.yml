@@ -108,6 +108,11 @@ jobs:
           command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
           pip install --disable-pip-version-check -q edge-tts numpy
           python radio.py boletim || { echo "::warning::Jornal não montado; mantendo o que está no ar."; curl -fsS -o publico/radio/boletim.mp3 https://sariema.com.br/radio/boletim.mp3 && curl -fsS -o publico/radio/boletim.json https://sariema.com.br/radio/boletim.json; curl -fsS -o publico/radio/boletim2.mp3 https://sariema.com.br/radio/boletim2.mp3 || true; curl -fsS -o publico/radio/historico.json https://sariema.com.br/radio/historico.json || true; }
+      - name: Hora certa local (temperatura de cada cidade)
+        if: steps.mudou.outputs.sim == '1' && hashFiles('radio.py') != ''
+        continue-on-error: true
+        timeout-minutes: 8
+        run: python radio.py locais || echo "::warning::Informação local não gerada nesta hora."
       - name: Preparar site estático
         if: steps.mudou.outputs.sim == '1'
         uses: actions/upload-pages-artifact@v3
