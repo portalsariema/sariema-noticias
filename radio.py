@@ -390,28 +390,42 @@ def masterizar(arq):
     return np.frombuffer(b, np.float32).reshape(-1, 2).copy()
 
 
-def importar_musicas():
-    """Coloca na programação os arquivos de áudio subidos em radio-novas/.
-    Nome do arquivo: "Artista - Título.mp3". As instrumentais antigas saem quando houver pelo menos 12 músicas novas."""
-    meta = json.loads((FONTE / "radio.json").read_text("utf-8"))
-    musicas = meta.get("musicas", [])
-    feitos = 0
-    for arq in sorted(NOVAS.glob("*")):
-        if arq.suffix.lower() not in (".mp3", ".m4a", ".ogg", ".wav", ".flac", ".aac", ".opus"):
+AUDIO = (".mp3", ".m4a", ".ogg", ".wav", ".flac", ".aac", ".opus")
+
+
+def _importar(pasta, destino, kbps=160):
+    """Masteriza os arquivos de uma pasta de entrada e devolve [(nome do arquivo sem extensão, caminho relativo, duração)]."""
+    out = []
+    for arq in sorted(pasta.glob("*")):
+        if arq.suffix.lower() not in AUDIO:
             continue
         nome = arq.stem.replace("_", " ").strip()
-        artista, titulo = (x.strip() for x in nome.split(" - ", 1)) if " - " in nome else ("", nome)
         try:
-            x = rampa(aparar(masterizar(arq)), 0.05, 1.5)
+            x = rampa(aparar(masterizar(arq)), 0.03, 0.8)
         except Exception as e:
             print("não consegui ler", arq.name, e)
             continue
-        f = "musicas/" + slug(f"{artista} {titulo}") + ".mp3"
-        d = gravar(x, FONTE / f, 160)
-        musicas = [m for m in musicas if m["f"] != f] + [dict(f=f, t=titulo, a=artista or "Rádio Sariema", d=d, nova=True)]
+        f = f"{destino}/{slug(nome)}.mp3"
+        d = gravar(x, FONTE / f, kbps)
         arq.unlink()
-        feitos += 1
-        print("música nova:", artista, "-", titulo, d, "s")
+        out.append((nome, f, d))
+        print(destino, nome, d, "s")
+    return out
+
+
+def importar_musicas():
+    """Coloca na programação o que foi subido em radio-novas/ (pelo Painel da Rádio ou pelo GitHub):
+    radio-novas/*.mp3 = músicas ("Artista - Título.mp3"); radio-novas/propagandas/ = anúncios ("Anunciante.mp3");
+    radio-novas/vinhetas/ = vinhetas próprias. As instrumentais antigas saem quando houver 12 músicas novas."""
+    meta = json.loads((FONTE / "radio.json").read_text("utf-8"))
+    musicas = meta.get("musicas", [])
+    for nome, f, d in _importar(NOVAS, "musicas"):
+        artista, titulo = (x.strip() for x in nome.split(" - ", 1)) if " - " in nome else ("", nome)
+        musicas = [m for m in musicas if m["f"] != f] + [dict(f=f, t=titulo, a=artista or "Rádio Sariema", d=d, nova=True)]
+    for nome, f, d in _importar(NOVAS / "propagandas", "propagandas", 128):
+        meta["propagandas"] = [x for x in meta.get("propagandas", []) if x["f"] != f] + [dict(f=f, t="Publicidade", a=nome, d=d)]
+    for nome, f, d in _importar(NOVAS / "vinhetas", "extras", 128):
+        meta["extras"] = [x for x in meta.get("extras", []) if x["f"] != f] + [dict(f=f, t="Rádio Sariema", a=nome, d=d)]
     novas = [m for m in musicas if m.get("a") != "Kevin MacLeod"]
     if len(novas) >= MINIMO_PARA_TIRAR_INSTRUMENTAIS and len(novas) < len(musicas):
         for m in musicas:
@@ -422,7 +436,7 @@ def importar_musicas():
         print("instrumentais retiradas")
     meta["musicas"] = musicas
     (FONTE / "radio.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), "utf-8")
-    print(feitos, "música(s) importada(s);", len(musicas), "na programação")
+    print(len(musicas), "músicas,", len(meta.get("propagandas", [])), "propagandas,", len(meta.get("extras", [])), "vinhetas próprias")
 
 
 # ---------- boletim (no GitHub) ----------

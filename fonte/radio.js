@@ -89,11 +89,18 @@
       por(hora(new Date(ini.getTime() + t * 1000))); por(local());
       const ch = META.chamadas || [], v = META.vinhetas;
       const co = META.comerciais || [], coro = co.find(x => x.a === "Coromandel"), outros = co.filter(x => x !== coro);
-      if (n % 4 === 3 && co.length) { // comercial "Anuncie na Sariema": Coromandel um sim, um não; nos outros, as cidades da região
+      const pg = META.propagandas || [];
+      if (n % 4 === 3 && pg.length && ((c + n) % 4 !== 1 || !co.length)) { // propaganda dos anunciantes (3 de cada 4 intervalos comerciais)
+        const x = pg[(c * 5 + n) % pg.length];
+        por({ k: "chamada", f: x.f, d: x.d, t: "Publicidade", a: x.a });
+      } else if (n % 4 === 3 && co.length) { // comercial "Anuncie na Sariema": Coromandel um sim, um não; nos outros, as cidades da região
         const x = (c + n) % 2 === 0 && coro ? coro : outros.length ? outros[(c * 2 + n) % outros.length] : coro;
         por({ k: "chamada", f: x.f, d: x.d, t: "Anuncie na Sariema", a: x.a });
       } else if (n % 2 && ch.length) { const x = ch[(c * 3 + n) % ch.length]; por({ k: "chamada", f: x.f, d: x.d, t: "Sariema Notícias", a: x.a }); }
-      else por({ k: "vinheta", f: (n % 4 ? v["assinatura-2"] || v.assinatura : v.assinatura).f, d: (n % 4 ? v["assinatura-2"] || v.assinatura : v.assinatura).d, t: "Rádio Sariema", a: "Cantou na Sariema, virou notícia" });
+      else { // vinheta: as da casa e as vinhetas próprias subidas no Painel da Rádio
+        const V = [v.assinatura, v["assinatura-2"] || v.assinatura, ...(META.extras || [])].filter(Boolean), x = V[(c + n) % V.length];
+        por({ k: "vinheta", f: x.f, d: x.d, t: "Rádio Sariema", a: x.a || "Cantou na Sariema, virou notícia" });
+      }
       n++;
     }
     return { L, cursor, ini };
@@ -251,7 +258,19 @@
     }
   }
 
+  async function proximos(qtd = 8) { // para o Painel da Rádio: o que toca agora e a seguir (na ordem deste aparelho)
+    if (!(await carregar())) return [];
+    const L = [], d = new Date(), dia = meiaNoite(d), ordem = ordemDoDia(dia), c0 = Math.floor(((d - dia) / 1000) / CICLO);
+    let cursor = 0, b;
+    for (let i = 0; i <= c0 + 1 && L.length < qtd + 40; i++) {
+      b = bloco(i, dia, ordem, cursor); cursor = b.cursor;
+      if (i >= c0) for (const x of b.L) if (x.ini < CICLO) L.push({ ...x, quando: new Date(b.ini.getTime() + x.ini * 1000) });
+    }
+    return L.filter(x => x.quando.getTime() + x.d * 1000 > Date.now()).slice(0, qtd);
+  }
+
   window.SariemaRadio = {
+    proximos,
     ligar, desligar, alternar: () => (ligado ? desligar() : ligar(false)),
     pagina(w) { // a página de dentro mudou: atualiza o endereço e o título de fora
       try { history.replaceState(null, "", w.location.href); D.title = w.document.title; } catch (e) {}
