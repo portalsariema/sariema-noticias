@@ -4,10 +4,12 @@ python radio.py preparar          (uma vez, neste PC) músicas, vinhetas, cama d
 python radio.py boletim [--rss URL] [--saida pasta]
                                   (no GitHub, a cada atualização do site) monta o jornal com as matérias
                                   de dados/noticias.json e grava publico/radio/boletim.mp3 e boletim.json
+                                  (só notícia que ainda não foi ao ar: o histórico fica em publico/radio/historico.json)
+python radio.py roteiro           ensaio: mostra o texto do próximo jornal, sem gerar áudio
 
 Músicas: Kevin MacLeod (incompetech.com), licença CC BY 4.0, crédito no player.
 Vinhetas: música "Cantou na Sariema", da própria Sariema Notícias.
-Voz: Microsoft Edge (edge-tts)."""
+Voz: Microsoft Edge (edge-tts), dupla de locutores (Antonio e Francisca)."""
 import asyncio, json, re, shutil, subprocess, sys, tempfile, unicodedata
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -93,7 +95,8 @@ TROCAS = [
     (r"\bCoromandel\b", "Koromandéu"), (r"\bDER-MG\b", "dê é érre, eme gê"), (r"\bDER\b", "dê é érre"),
     (r"\bDNIT\b", "Dênit"), (r"\bPRF\b", "pê érre éfe"), (r"\bPM\b", "pê eme"), (r"\bMPMG\b", "Ministério Público de Minas"),
     (r"\bEPR\b", "é pê érre"), (r"\bAneel\b", "Aneéu"), (r"\bCemig\b", "Cemíg"), (r"\bCopasa\b", "Copása"), (r"\bBR-?\s?(\d+)", lambda m: "BR " + DIG(m[1])), (r"\bLMG-?\s?(\d+)", lambda m: "éle eme gê " + DIG(m[1])), (r"\bMG-?\s?(\d+)", lambda m: "eme gê " + DIG(m[1])),
-    (r"\bkm\b", "quilômetro"), (r"\bn[º°]\s*", "número "), (r"\bR\$\s*([\d.,]+)\s*mi\b", r"\1 milhões de reais"),
+    (r"\bkm\b", "quilômetro"), (r"\bR\$\s*([\d.,]+)\s*mil\b", r"\1 mil reais"), (r"\bR\$\s*([\d.,]+)\s*(milhões|milhão|bilhões|bilhão)\b", r"\1 \2 de reais"), (r"\bR\$\s*([\d.,]+)\s*mi\b", r"\1 milhões de reais"),
+    (r"\bR\$\s*([\d.]+),00\b", r"\1 reais"), (r"\bR\$\s*([\d.,]+)", r"\1 reais"), (r"\b(\d{1,2})h(\d{2})\b", r"\1 e \2"), (r"\b(\d{1,2})h\b", r"\1 horas"), (r"\bn[º°]\s*", "número "), (r"\bR\$\s*([\d.,]+)\s*mi\b", r"\1 milhões de reais"),
     (r"\bSariema\b", "Sariêma"), (r"\bZapCor[oó]\b", "Zapikoró"), (r"\(|\)", ", "), (r"\s*[–—]\s*", ", "), (r"\s+", " "),
 ]
 
@@ -195,10 +198,26 @@ def horas():
 
 
 # ---------- boletim (no GitHub) ----------
-def curta_fonte(f):
-    f = re.split(r"[;(–—]| - |, e | e apuração", str(f or ""))[0].strip(" .,")
-    f = re.sub(r"\s*(publicação oficial|nota oficial).*", "", f, flags=re.I)
-    return f if 3 <= len(f) <= 70 else ""
+# Dupla de locutores, no estilo radiojornal: frases curtas, um completa o outro.
+ELE = ("pt-BR-AntonioNeural", TOM)
+ELA = ("pt-BR-FranciscaNeural", dict(rate="+10%", pitch="-4Hz", volume="+10%"))  # voz feminina um pouco mais grave
+MANCHETE_ELA = dict(rate="+16%", pitch="-1Hz", volume="+15%")
+HIST_URL = SITE + "/radio/historico.json"
+COROMANDEL = (-18.47, -47.20)
+
+ABERTURAS = [
+    ("Essas são as últimas notícias do Sariema Notícias!", "Aqui você confere tudo o que tá rolando, pra você ficar bem antenado."),
+    ("Tá no ar o Sariema Notícias!", "As informações mais quentes da nossa região, agora."),
+    ("Sariema Notícias! A informação que não para.", "Fica com a gente, que tem novidade."),
+]
+LIGACOES = ["E atenção...", "Mudando de assunto...", "Agora, olha só...", "E tem mais...", "Seguindo aqui...", "Outra informação importante..."]
+PASSAGENS = [("Você tá ligado no Sariema Notícias...", "...levando música e informação pra você!"),
+             ("Sariema Notícias...", "...informação de verdade, a qualquer hora!")]
+FECHOS = [("E essas foram as notícias desta hora no Sariema Notícias.", "A matéria completa tá no site: sariema ponto com ponto bê érre. Valeu, e até já!"),
+          ("Mais detalhes de cada notícia no site: sariema ponto com ponto bê érre.", "Viu alguma coisa acontecendo na sua cidade? Manda pra gente no WhatsApp: trinta e quatro... nove... vinte, zero quatro... trinta e sete, dezessete."),
+          ("Sariema Notícias. Você bem informado, o tempo todo.", "Tudo em detalhes no site, sariema ponto com ponto bê érre. A gente volta já já!")]
+SIGLAS = [(r"\bDER(?:-MG)?\b", "Departamento de Estradas de Rodagem", "DER"),
+          (r"\bDNIT\b", "Departamento Nacional de Infraestrutura de Transportes", "DNIT")]
 
 
 def frases(t, maximo=2):
@@ -206,16 +225,131 @@ def frases(t, maximo=2):
     return " ".join(p[:maximo])
 
 
-def escolher(noticias, agora):
-    def quando(n):
-        try:
-            return datetime.fromisoformat(n.get("data", "")[:16]).replace(tzinfo=BR)
-        except ValueError:
-            return datetime(2000, 1, 1, tzinfo=BR)
+def quando(n):
+    try:
+        return datetime.fromisoformat(str(n.get("data", ""))[:16]).replace(tzinfo=BR)
+    except ValueError:
+        return datetime(2000, 1, 1, tzinfo=BR)
+
+
+def chave(n):
+    return n.get("slug") or n.get("link") or slug(n.get("titulo", ""))
+
+
+def escolher(noticias, agora, hist, maximo=6):
+    """Só o que ainda não foi ao ar. O primeiro jornal (sem histórico) traz a sequência completa do que há de recente."""
     L = [n for n in noticias if n.get("titulo") and n.get("status", "publicado") == "publicado" and n.get("editoria") != "publicidade"]
     L.sort(key=quando, reverse=True)
-    recentes = [n for n in L if agora - quando(n) < timedelta(hours=36)]
-    return (recentes if len(recentes) >= 3 else L)[:5]
+    ja = set(hist.get("noticias", {}))
+    recentes = [n for n in L if agora - quando(n) < timedelta(hours=48) and quando(n) <= agora + timedelta(minutes=5)]
+    novas = [n for n in recentes if chave(n) not in ja]
+    return novas[: (8 if not ja else maximo)]
+
+
+def siglas_extenso(t, ditas):
+    """Na primeira vez no jornal, a sigla vai com o nome completo ("do Departamento ..., o DER,"); depois, só a sigla."""
+    for padrao, nome, sigla in SIGLAS:
+        if sigla not in ditas and re.search(padrao, t):
+            t = re.sub(padrao, f"{nome}, o {sigla},", t, count=1)
+            t = re.sub(r",\s*([.,;:!?])", r"\1", t)
+            ditas.add(sigla)
+    return t
+
+
+def baixar_json(u, timeout=20):
+    import urllib.request
+    req = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0 (Sariema Noticias radio)", "Accept": "application/json"})
+    return json.loads(urllib.request.urlopen(req, timeout=timeout).read().decode("utf-8"))
+
+
+def reais(v):
+    v = float(v or 0)
+    if v >= 1e6:
+        m = round(v / 1e6, 1)
+        return (f"{m:.1f}".replace(".", ",").replace(",0", "") + (" milhão" if m < 2 else " milhões") + " de reais")
+    return f"{int(round(v)):,}".replace(",", ".") + " reais"
+
+
+def mega_sena(hist, agora):
+    """Resultado da Mega-Sena: vai ao ar no máximo três vezes por concurso, nas horas seguintes ao sorteio."""
+    try:
+        r = baixar_json("https://servicebus2.caixa.gov.br/portaldeloterias/api/megasena/")
+        num, dez = r.get("numero"), [str(int(d)) for d in r.get("listaDezenas") or []]
+        data = datetime.strptime(r.get("dataApuracao", ""), "%d/%m/%Y").replace(tzinfo=BR)
+    except Exception as e:
+        print("mega-sena indisponível:", e)
+        return []
+    vezes = hist.setdefault("mega", {}).get(str(num), 0)
+    if not dez or vezes >= 3 or agora - data > timedelta(days=2):
+        return []
+    hist["mega"] = {str(num): vezes + 1}
+    if r.get("acumulado"):
+        fim = f"Ninguém acertou as seis dezenas, e o prêmio acumulou: a estimativa para o próximo sorteio é de {reais(r.get('valorEstimadoProximoConcurso'))}."
+    else:
+        fim = "Teve ganhador nas seis dezenas! Confira o seu bilhete."
+    return [("vinheta-loteria", None),
+            (ELA, f"Deu na sorte! Os números da Mega-Sena, concurso {num}."),
+            (ELE, "Anota aí: " + ", ".join(dez[:-1]) + " e " + dez[-1] + "."),
+            (ELA, fim)]
+
+
+def tempo(hist, agora, forcar=False):
+    """Previsão do tempo em Coromandel, no máximo a cada três horas (ou quando não há notícia nova)."""
+    ult = hist.get("tempo")
+    if not forcar and ult and agora - datetime.fromisoformat(ult) < timedelta(hours=3):
+        return []
+    try:
+        la, lo = COROMANDEL
+        r = baixar_json(f"https://api.open-meteo.com/v1/forecast?latitude={la}&longitude={lo}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=America%2FSao_Paulo&forecast_days=2")
+        d = r["daily"]
+        i = 1 if agora.hour >= 18 else 0
+        quando_ = "Amanhã" if i else "Hoje"
+        mx, mn, ch = round(d["temperature_2m_max"][i]), round(d["temperature_2m_min"][i]), d["precipitation_probability_max"][i]
+    except Exception as e:
+        print("tempo indisponível:", e)
+        return []
+    hist["tempo"] = agora.isoformat(timespec="minutes")
+    chuva = "com boa chance de chuva, então leva o guarda-chuva" if (ch or 0) >= 60 else "com possibilidade de pancadas de chuva" if (ch or 0) >= 30 else "sem previsão de chuva forte"
+    return [("sting", None),
+            (ELE, f"E a previsão do tempo em Coromandel..."),
+            (ELA, f"{quando_}, a mínima fica em {mn} graus e a máxima chega a {mx}, {chuva}.")]
+
+
+def roteiro(noticias, agora, hist):
+    """Monta o texto do jornal: lista de (falante, texto), ("sting", None) e ("vinheta-loteria", None)."""
+    sel = escolher(noticias, agora, hist)
+    r, manchetes, ditas = [], [], set()
+    rot = agora.hour + agora.day
+    a, b = ABERTURAS[rot % len(ABERTURAS)]
+    r += [(ELE, a), (ELA, b)]
+    for i, n in enumerate(sel):
+        quem, outro = (ELE, ELA) if i % 2 == 0 else (ELA, ELE)
+        cid = cidade_de(n)
+        t = siglas_extenso(n["titulo"].rstrip("."), ditas)
+        manchete = f"{cid}: {t}." if cid and cid.lower() not in t.lower() else f"{t}."
+        corpo = siglas_extenso(frases(n.get("linha"), 2), ditas)
+        r.append(("sting", None))
+        if i:
+            manchete = LIGACOES[(rot + i) % len(LIGACOES)] + " " + manchete
+        r.append((quem, manchete, "manchete"))
+        if corpo:
+            r.append((outro, corpo))
+        if i == 2 and len(sel) > 4:
+            p, q = PASSAGENS[rot % len(PASSAGENS)]
+            r += [("sting", None), (ELE, p), (ELA, q)]
+        link = n.get("link") or f"{SITE}/noticia/{n.get('slug', '')}/"
+        manchetes.append(dict(t=n["titulo"], u=link, c=cid))
+        hist.setdefault("noticias", {})[chave(n)] = agora.isoformat(timespec="minutes")
+    r += mega_sena(hist, agora)
+    r += tempo(hist, agora, forcar=not sel)
+    if not sel:
+        r.insert(2, (ELA, "Nesta hora, sem novidade nas manchetes. Mas fica ligado, que a qualquer momento tem notícia nova no site."))
+    f1, f2 = FECHOS[rot % len(FECHOS)]
+    r += [("sting", None), (ELE, f1), (ELA, f2)]
+    # histórico só dos últimos 3 dias
+    lim = (agora - timedelta(days=3)).isoformat()
+    hist["noticias"] = {k: v for k, v in hist.get("noticias", {}).items() if v >= lim}
+    return r, manchetes
 
 
 def cidade_de(n):
@@ -225,51 +359,55 @@ def cidade_de(n):
     return (c or [""])[0]
 
 
+def ler_historico(saida):
+    try:
+        return baixar_json(HIST_URL)
+    except Exception:
+        f = Path(saida) / "historico.json"
+        return json.loads(f.read_text("utf-8")) if f.exists() else {}
+
+
+def carregar_noticias(rss=None):
+    if not rss:
+        return json.loads((AQUI / "dados" / "noticias.json").read_text("utf-8"))
+    import urllib.request
+    x = urllib.request.urlopen(rss, timeout=30).read().decode("utf-8")
+    itens = re.findall(r"<item>(.*?)</item>", x, re.S)
+    tira = lambda t, s: html_texto((re.search(f"<{t}>(.*?)</{t}>", s, re.S) or [None, ""])[1])
+    return [dict(titulo=tira("title", i), linha=tira("description", i), link=tira("link", i),
+                 data=datetime.strptime(tira("pubDate", i)[5:25], "%d %b %Y %H:%M:%S").replace(tzinfo=timezone.utc).astimezone(BR).isoformat()[:16]) for i in itens]
+
+
+def mostrar_roteiro(rss=None):
+    """Ensaio: imprime o texto do próximo jornal, sem gerar áudio nem gravar o histórico."""
+    agora = datetime.now(BR)
+    r, _ = roteiro(carregar_noticias(rss), agora, ler_historico(AQUI / "publico" / "radio"))
+    for quem, txt, *_ in r or []:
+        print("   ~~~" if quem == "sting" else "   [vinheta da loteria]" if quem == "vinheta-loteria" else f"{'ELE' if quem == ELE else 'ELA'}: {falar_texto(txt)}")
+
+
 def boletim(saida, rss=None):
     agora = datetime.now(BR)
-    if rss:
-        import urllib.request
-        x = urllib.request.urlopen(rss, timeout=30).read().decode("utf-8")
-        itens = re.findall(r"<item>(.*?)</item>", x, re.S)
-        tira = lambda t, s: html_texto((re.search(f"<{t}>(.*?)</{t}>", s, re.S) or [None, ""])[1])
-        noticias = [dict(titulo=tira("title", i), linha=tira("description", i), link=tira("link", i),
-                         data=datetime.strptime(tira("pubDate", i)[5:25], "%d %b %Y %H:%M:%S").replace(tzinfo=timezone.utc).astimezone(BR).isoformat()[:16]) for i in itens]
-    else:
-        noticias = json.loads((AQUI / "dados" / "noticias.json").read_text("utf-8"))
-    sel = escolher(noticias, agora)
-    if not sel:
-        sys.exit("ERRO: nenhuma matéria para o jornal")
+    hist = ler_historico(saida)
+    r, manchetes = roteiro(carregar_noticias(rss), agora, hist)
+    if not r:
+        sys.exit("ERRO: nada para o jornal")
     with tempfile.TemporaryDirectory() as tmp:
-        partes, manchetes = [], []
-        partes.append(("voz", voz("Estas são as principais notícias de Coromandel, do Alto Paranaíba, do Triângulo e do Noroeste de Minas.", tmp)))
-        for i, n in enumerate(sel):
-            cid = cidade_de(n)
-            t = n["titulo"].rstrip(".")
-            texto = f"{cid}. {t}." if cid and cid.lower() not in t.lower() else f"{t}."
-            corpo = frases(n.get("linha"), 2)
-            fonte = curta_fonte(n.get("fonte"))
-            partes.append(("sting", None))
-            partes.append(("voz", voz(texto, tmp, tom=MANCHETE)))
-            if corpo:
-                partes.append(("pausa", 0.25))
-                partes.append(("voz", voz(corpo, tmp)))
-            if fonte and fonte.lower() not in ("sariema notícias", "redação sariema notícias"):
-                partes.append(("pausa", 0.2))
-                partes.append(("voz", voz(f"Fonte: {fonte}.", tmp)))
-            link = n.get("link") or f"{SITE}/noticia/{n.get('slug', '')}/"
-            manchetes.append(dict(t=n["titulo"], u=link, c=cid))
-        partes.append(("sting", None))
-        partes.append(("voz", voz("A matéria completa de cada notícia está em sariema ponto com ponto bê érre. Viu alguma coisa acontecendo na sua cidade? Mande para a Sariema pelo WhatsApp: trinta e quatro... nove... vinte, zero quatro... trinta e sete, dezessete.", tmp)))
-        partes.append(("pausa", 0.3))
-        partes.append(("voz", voz("Você ouviu o Jornal da Sariema. Daqui a uma hora, tem mais.", tmp)))
+        partes = []
+        for quem, txt, *tipo in r:
+            if quem in ("sting", "vinheta-loteria"):
+                partes.append(("sting", None))
+            else:
+                tom = (MANCHETE if quem == ELE else MANCHETE_ELA) if tipo else quem[1]
+                partes.append(("voz", voz(txt, tmp, quem[0], tom)))
     # mixagem: vinheta de abertura, voz sobre a cama baixa, sting entre as notícias, assinatura no fim
     sting = rampa(nivel(aparar(ler(AQUI / "fonte" / "radio" / "sting.mp3")), -20), 0, 0.15) if (AQUI / "fonte" / "radio" / "sting.mp3").exists() else silencio(0.4)
     abertura = ler(FONTE / "vinhetas" / "abertura.mp3")
     fala = []
     for tipo, v in partes:
-        fala.append(v if tipo == "voz" else sting if tipo == "sting" else silencio(v))
+        fala.append(v if tipo == "voz" else sting)
         if tipo == "voz":
-            fala.append(silencio(0.18))
+            fala.append(silencio(0.15))  # respiro curto: conversa, não leitura
     fala = np.concatenate(fala)
     cama = ler(FONTE / "cama.mp3")
     reps = int(np.ceil((len(fala) + SR * 3) / len(cama)))
@@ -279,7 +417,6 @@ def boletim(saida, rss=None):
     miolo = cama.copy()
     miolo[: len(fala)] += fala
     assinatura = ler(FONTE / "vinhetas" / "assinatura.mp3")
-    # a abertura cruza com o começo da cama
     total = np.concatenate([abertura[: -int(SR * 0.3)], np.zeros((int(SR * 0.3), 2), np.float32)])
     total[-int(SR * 0.3):] += abertura[-int(SR * 0.3):]
     x = np.concatenate([total, miolo[: -int(SR * 1.5)]])
@@ -289,7 +426,8 @@ def boletim(saida, rss=None):
     saida = Path(saida)
     d = gravar(x, saida / "boletim.mp3", 96)
     (saida / "boletim.json").write_text(json.dumps(dict(d=d, gerado=agora.isoformat(timespec="minutes"), manchetes=manchetes), ensure_ascii=False), "utf-8")
-    print("jornal:", d, "s,", len(manchetes), "notícias")
+    (saida / "historico.json").write_text(json.dumps(hist, ensure_ascii=False), "utf-8")
+    print("jornal:", d, "s,", len(manchetes), "notícias novas")
 
 
 def html_texto(t):
@@ -302,6 +440,8 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if a[:1] == ["preparar"]:
         preparar("--so-horas" in a)
+    elif a[:1] == ["roteiro"]:
+        mostrar_roteiro(a[a.index("--rss") + 1] if "--rss" in a else None)
     elif a[:1] == ["boletim"]:
         boletim(a[a.index("--saida") + 1] if "--saida" in a else AQUI / "publico" / "radio", a[a.index("--rss") + 1] if "--rss" in a else None)
     else:

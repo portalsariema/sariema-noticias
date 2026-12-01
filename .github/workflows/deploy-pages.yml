@@ -81,11 +81,12 @@ jobs:
         run: |
           python - <<'PY'
           import hashlib, os, urllib.request
-          from datetime import date
+          from datetime import datetime
           from pathlib import Path
           sim = os.environ["EVENTO"] != "schedule"
           if sim or os.environ["LIGADA"] == "sim":
-              h = hashlib.sha256((os.environ["GITHUB_SHA"] + str(date.today())).encode())
+              # a hora entra na conta: assim o jornal da rádio é refeito toda hora, só com notícia que ainda não foi ao ar
+              h = hashlib.sha256((os.environ["GITHUB_SHA"] + datetime.now().strftime("%Y-%m-%d %H")).encode())
               for f in sorted([*Path("dados").glob("*.json"), Path("config.json")]):
                   h.update(f.name.encode() + f.read_bytes())
               v = h.hexdigest()
@@ -106,7 +107,7 @@ jobs:
         run: |
           command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
           pip install --disable-pip-version-check -q edge-tts numpy
-          python radio.py boletim || { echo "::warning::Jornal não montado; mantendo o que está no ar."; curl -fsS -o publico/radio/boletim.mp3 https://sariema.com.br/radio/boletim.mp3 && curl -fsS -o publico/radio/boletim.json https://sariema.com.br/radio/boletim.json; }
+          python radio.py boletim || { echo "::warning::Jornal não montado; mantendo o que está no ar."; curl -fsS -o publico/radio/boletim.mp3 https://sariema.com.br/radio/boletim.mp3 && curl -fsS -o publico/radio/boletim.json https://sariema.com.br/radio/boletim.json; curl -fsS -o publico/radio/historico.json https://sariema.com.br/radio/historico.json || true; }
       - name: Preparar site estático
         if: steps.mudou.outputs.sim == '1'
         uses: actions/upload-pages-artifact@v3
