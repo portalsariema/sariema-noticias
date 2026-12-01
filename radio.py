@@ -288,6 +288,34 @@ def chamadas():
         return C
 
 
+# Comerciais "Anuncie na Sariema": um para cada cidade-polo. Coromandel entra com mais frequência (ver radio.js).
+CIDADES_COMERCIAL = ["Coromandel", "Patos de Minas", "Patrocínio", "Monte Carmelo", "Abadia dos Dourados", "Guarda-Mor",
+                     "Lagoa Formosa", "Carmo do Paranaíba", "Presidente Olegário", "Uberlândia", "Uberaba", "Araxá", "Paracatu", "Unaí"]
+FONE = "trinta e quatro, nove vinte zero quatro, trinta e sete dezessete"
+
+
+def comerciais():
+    """Vinheta comercial por cidade: sariema + dupla de locutores sobre a cama + assinatura."""
+    cama, ass = ler(FONTE / "cama.mp3"), ler(FONTE / "vinhetas" / "assinatura.mp3")
+    C = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for i, cid in enumerate(CIDADES_COMERCIAL):
+            A, B = (VOZ, VOZ2) if i % 2 == 0 else (VOZ2, VOZ)
+            casa = cid == "Coromandel"
+            f1 = (f"Você que tem comércio em {cid}: coloque a sua marca na Sariema Notícias!" if not casa else
+                  "Coromandel, a Sariema é daqui! Coloque a sua marca no portal que mais fala da nossa cidade!")
+            f2 = f"Anúncio no portal www.sariema.com.br, na rádio e nas redes sociais, falando com {cid} e com toda a região."
+            f3 = f"Chama no WhatsApp comercial: {FONE}. Sariema Notícias: anuncie aqui!"
+            fala = np.concatenate([silencio(0.4), voz(f1, tmp, A, MANCHETE), silencio(0.08), voz(f2, tmp, B), silencio(0.08), voz(f3, tmp, A, MANCHETE), silencio(0.3)])
+            fundo = rampa(np.resize(cama[int(SR * 20 * i) % len(cama):], (len(fala), 2)) * 0.22, 0.3, 0.6)
+            x = np.concatenate([sariema(1.0), fala + fundo, ass])
+            nome = slug(cid)
+            d = gravar(x, FONTE / "comerciais" / f"{nome}.mp3", 96)
+            C.append(dict(f=f"comerciais/{nome}.mp3", d=d, t="Anuncie na Sariema", a=cid))
+            print("comercial", cid, d)
+    return C
+
+
 # ---------- boletim (no GitHub) ----------
 def curta_fonte(f):
     f = re.split(r"[;(–—]| - |, e | e apuração", str(f or ""))[0].strip(" .,")
@@ -558,9 +586,10 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if a[:1] == ["preparar"]:
         preparar("--so-horas" in a)
-    elif a[:1] == ["chamadas"]:  # regrava só as chamadas da casa (roda no GitHub)
+    elif a[:1] == ["chamadas"]:  # regrava as chamadas da casa e os comerciais (roda no GitHub)
         meta = json.loads((FONTE / "radio.json").read_text("utf-8"))
         meta["chamadas"] = chamadas()
+        meta["comerciais"] = comerciais()
         (FONTE / "radio.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), "utf-8")
     elif a[:1] == ["boletim"]:
         boletim(a[a.index("--saida") + 1] if "--saida" in a else AQUI / "publico" / "radio", a[a.index("--rss") + 1] if "--rss" in a else None)

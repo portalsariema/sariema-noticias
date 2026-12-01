@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/regravar-radio.yml']
+    paths: ['.github/workflows/regravar-radio.yml', 'radio.py']
 
 permissions:
   contents: write
@@ -14,7 +14,7 @@ permissions:
 jobs:
   regravar:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - name: Preparar

@@ -59,7 +59,11 @@
       if (t > CICLO - 30) break;
       por(hora(new Date(ini.getTime() + t * 1000)));
       const ch = META.chamadas || [], v = META.vinhetas;
-      if (n % 2 && ch.length) { const x = ch[(c * 3 + n) % ch.length]; por({ k: "chamada", f: x.f, d: x.d, t: "Sariema Notícias", a: x.a }); }
+      const co = META.comerciais || [], coro = co.find(x => x.a === "Coromandel"), outros = co.filter(x => x !== coro);
+      if (n % 4 === 3 && co.length) { // comercial "Anuncie na Sariema": Coromandel um sim, um não; nos outros, as cidades da região
+        const x = (c + n) % 2 === 0 && coro ? coro : outros.length ? outros[(c * 2 + n) % outros.length] : coro;
+        por({ k: "chamada", f: x.f, d: x.d, t: "Anuncie na Sariema", a: x.a });
+      } else if (n % 2 && ch.length) { const x = ch[(c * 3 + n) % ch.length]; por({ k: "chamada", f: x.f, d: x.d, t: "Sariema Notícias", a: x.a }); }
       else por({ k: "vinheta", f: (n % 4 ? v["assinatura-2"] || v.assinatura : v.assinatura).f, d: (n % 4 ? v["assinatura-2"] || v.assinatura : v.assinatura).d, t: "Rádio Sariema", a: "Cantou na Sariema, virou notícia" });
       n++;
     }
