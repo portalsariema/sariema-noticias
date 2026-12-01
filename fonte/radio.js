@@ -163,17 +163,20 @@
 
   function tocar(item) {
     if (item.k === "hora" && !item.fixo) { const h = hora(new Date()); if (h) item = { ...item, f: h.f, seek: h.seek, pos: 0, fixo: 1 }; } // hora certa = a hora de agora, nunca atrasada
-    const velho = el[ativo], novo = el[ativo = 1 - ativo];
-    atual = item;
+    // celular com tela bloqueada ou app em segundo plano: o navegador só deixa continuar no MESMO player que a pessoa ligou.
+    // Então, escondido (ou no iPhone), troca a faixa no mesmo player, sem transição; com a tela aberta, faz a transição suave com os dois.
+    const unico = document.hidden || /iPhone|iPad|iPod/.test(navigator.userAgent);
+    const velho = el[ativo], novo = unico ? velho : el[ativo = 1 - ativo];
+    atual = item; tentativas = 0;
     const src = /^https?:/.test(item.f) ? item.f : new URL(BASE + item.f, location.href).href;
     if (novo.src !== src) novo.src = src;
     novo.volume = 0; novo._rel = 0;
     const comeca = () => {
       try { novo.currentTime = (item.seek || 0) + Math.max(0, item.pos || 0); } catch (e) {}
-      novo.play().then(() => fade(novo, 0, 1, item.k === "musica" ? 500 : 120)).catch(pedeToque);
+      novo.play().then(() => fade(novo, 0, 1, unico ? 0 : item.k === "musica" ? 500 : 120)).catch(falhou);
     };
     novo.readyState >= 1 ? comeca() : novo.addEventListener("loadedmetadata", comeca, { once: true });
-    if (!velho.paused) fade(velho, velho._rel ?? 1, 0, item.k === "musica" ? 900 : 250, () => velho.pause());
+    if (!unico && !velho.paused) fade(velho, velho._rel ?? 1, 0, item.k === "musica" ? 900 : 250, () => velho.pause());
     mostrar();
     if ("mediaSession" in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: item.t, artist: item.a || "Rádio Sariema", album: "Rádio Sariema · ao vivo", artwork: [{ src: (H.dataset.raiz || "") + "icone-512.png", sizes: "512x512", type: "image/png" }] });
   }
@@ -264,6 +267,14 @@
     mostrar();
   }
 
+  // se o celular recusar ou a internet falhar, tenta de novo sozinho antes de pedir toque
+  let tentativas = 0, ultimoTempo = Date.now();
+  function falhou(e) {
+    if (!ligado) return;
+    if (e && e.name === "NotAllowedError" && tentativas >= 2) return pedeToque();
+    if (tentativas++ < 6) setTimeout(() => { if (ligado) { atual = null; vigiar(); } }, 1500 * tentativas);
+    else pedeToque();
+  }
   function pedeToque() {
     ligado = false; clearInterval(timer);
     todos("[data-radio-estado]").forEach(x => x.textContent = "Toque para continuar ouvindo");
@@ -348,6 +359,9 @@
   });
   D.addEventListener("input", e => { if (e.target.matches("[data-radio-vol]")) volume(e.target.value / 100); });
   el.forEach(a => a.addEventListener("ended", () => vigiar())); // na hora, sem esperar o relógio (tela bloqueada)
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && ligado && el[ativo].paused) { atual = null; vigiar(); } }); // voltou para a tela: garante que está tocando
+  el.forEach(a => { a.addEventListener("error", () => falhou()); a.addEventListener("timeupdate", () => { ultimoTempo = Date.now(); }); });
+  setInterval(() => { const a = el[ativo]; if (ligado && !a.paused && Date.now() - ultimoTempo > 15000) { ultimoTempo = Date.now(); atual = null; vigiar(); } }, 5000); // travou (internet fraca): retoma sozinho
   if ("mediaSession" in navigator) {
     navigator.mediaSession.setActionHandler("play", () => ligar(false));
     navigator.mediaSession.setActionHandler("pause", desligar);
