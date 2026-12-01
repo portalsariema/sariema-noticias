@@ -38,5 +38,5 @@ jobs:
           git add -A fonte/radio radio-novas
           if git diff --cached --quiet; then echo "nada novo"; exit 0; fi
           git commit -m "Rádio: músicas novas na programação"
-          git pull --rebase -q && git push
+          git pull --rebase -q -X theirs && git push
           gh workflow run deploy-pages.yml --ref main

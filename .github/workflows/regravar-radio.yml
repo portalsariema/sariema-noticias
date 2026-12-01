@@ -16,6 +16,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: regravar-radio
+  cancel-in-progress: false
+
 jobs:
   regravar:
     runs-on: ubuntu-latest
@@ -40,4 +44,4 @@ jobs:
           git config user.name "Sariema Notícias (robô)"
           git config user.email "robo@sariema.com.br"
           git add fonte/radio
-          git diff --cached --quiet && echo "nada mudou" || (git commit -m "Rádio: chamadas regravadas" && git pull --rebase -q && git push)
+          git diff --cached --quiet && echo "nada mudou" || (git commit -m "Rádio: chamadas regravadas" && git pull --rebase -q -X theirs && git push)
