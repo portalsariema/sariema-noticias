@@ -167,7 +167,7 @@ def preparar_musicas():
 
 CREDITO = ('Músicas: Kevin MacLeod (incompetech.com) e artistas do ccMixter (ccmixter.org), licenças Creative Commons de atribuição (CC BY); '
            'a lista completa com cada artista está na página da rádio. Canto da sariema: gravação de Zyoute (Wikimedia Commons), CC BY-SA 4.0. '
-           'Vinhetas: "Cantou na Sariema". Locução automática.')
+           'Vinhetas e slogan: Rádio Sariema. Locução automática.')
 
 
 def preparar(so_horas=False, so_musicas=False):
@@ -296,13 +296,13 @@ CHAMADAS = [
     "Sua loja merece ser ouvida! Anuncie na Rádio Sariema: a rádio que toca o dia todo em Coromandel e região. Chama no WhatsApp da Sariema: trinta e quatro... nove... vinte, zero quatro... trinta e sete, dezessete!",
     "Atenção, comerciante! Enquanto você lê isso, tem gente ouvindo a Rádio Sariema. Que tal o nome da sua empresa aqui, entre uma música e outra? Rádio Sariema: anúncio que vira cliente.",
     "Promoção, inauguração, liquidação? Conte pra cidade inteira! Comercial na Rádio Sariema e no portal Sariema Notícias, num pacote só. Fale com a gente: sariema ponto com ponto bê érre, página Anuncie.",
-    "Cantou na Sariema, vendeu! Anuncie na Rádio Sariema e coloque a sua marca na boca do povo de Coromandel e região.",
+    "A Sariema cantou, o cliente chegou! Anuncie na Rádio Sariema e coloque a sua marca na boca do povo de Coromandel e região.",
 ]
 
 
 def chamadas():
     """Chamadas da casa: sariema + voz sobre a cama + assinatura "Cantou na Sariema, virou notícia"."""
-    cama, ass = ler(FONTE / "cama.mp3"), ler(FONTE / "vinhetas" / "assinatura.mp3")
+    cama, ass = ler(FONTE / "cama.mp3"), ler(FONTE / "vinhetas" / "slogan" / "1.mp3")
     C = []
     with tempfile.TemporaryDirectory() as tmp:
         for i, txt in enumerate(CHAMADAS):
@@ -456,7 +456,7 @@ def mixar(partes):
     cama = rampa(cama * (0.34 - 0.29 * np.clip(env * 3, 0, 1))[:, None], 1.2, 2.5)  # com voz, a trilha fica bem baixinha
     miolo = cama.copy()
     miolo[: len(fala)] += fala
-    ass = ler(FONTE / "vinhetas" / "assinatura.mp3")
+    ass = ler(FONTE / "vinhetas" / "slogan" / "2.mp3") if (FONTE / "vinhetas" / "slogan" / "2.mp3").exists() else ler(FONTE / "vinhetas" / "assinatura.mp3")  # fecha com o slogan novo
     c = int(SR * 0.3)
     total = np.concatenate([abertura[:-c], np.zeros((c, 2), np.float32)])
     total[-c:] += abertura[-c:]

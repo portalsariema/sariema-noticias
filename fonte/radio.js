@@ -129,12 +129,12 @@
       const ch = META.chamadas || [], v = META.vinhetas, esp = especial(c, n, ini), CO = META.comerciais || [], nc = Math.min((META.grade || {}).c || 0, CO.length);
       if (n === 2 && nc) { // intervalo comercial, fechado com a assinatura da rádio
         for (let k = 0; k < nc; k++) { const x = CO[(ini.getDate() * 7 + c * nc + k) % CO.length]; por({ k: "comercial", f: x.f, d: x.d, t: x.t, a: "Comercial" }); }
-        por({ k: "vinheta", f: v.assinatura.f, d: v.assinatura.d, t: "Rádio Sariema", a: "Cantou na Sariema, virou notícia" });
+        { const s = (META.slogan || [])[(c + n) % Math.max(1, (META.slogan || []).length)] || v.assinatura; por({ k: "vinheta", f: s.f, d: s.d, t: "Rádio Sariema", a: "A Sariema cantou, a notícia chegou!" }); }
       }
       else if (esp) por(esp);
       else if (n % 2 && ch.length) { const x = ch[(c * 3 + n) % ch.length]; por({ k: "chamada", f: x.f, d: x.d, t: "Sariema Notícias", a: x.a }); }
       else if (META.natal && META.natal.length && (ini.getMonth() === 11 || (ini.getMonth() === 0 && ini.getDate() <= 6))) { const x = META.natal[(ini.getDate() * 3 + c * 2 + n) % META.natal.length]; por({ k: "vinheta", f: x.f, d: x.d, t: "Rádio Sariema", a: "Boas festas!" }); } // Natal: vinhetas temáticas até 6/1
-      else por({ k: "vinheta", f: (n % 4 ? v["assinatura-2"] || v.assinatura : v.assinatura).f, d: (n % 4 ? v["assinatura-2"] || v.assinatura : v.assinatura).d, t: "Rádio Sariema", a: "Cantou na Sariema, virou notícia" });
+      else { const S = META.slogan || [], s = S.length ? S[(ini.getDate() + c * 3 + n) % S.length] : v.assinatura; por({ k: "vinheta", f: s.f, d: s.d, t: "Rádio Sariema", a: "A Sariema cantou, a notícia chegou!" }); } // slogan novo (pedido de 01/12)
       n++;
     }
     return { L, cursor, ini, T: Math.max(t, 60) };

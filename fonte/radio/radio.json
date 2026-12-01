@@ -1268,61 +1268,61 @@
    "t": "Neste Natal, a informação aproxima pessoas (com contatos)"
   }
  },
- "credito": "Músicas: Kevin MacLeod (incompetech.com) e artistas do ccMixter (ccmixter.org), licenças Creative Commons de atribuição (CC BY); a lista completa com cada artista está na página da rádio. Canto da sariema: gravação de Zyoute (Wikimedia Commons), CC BY-SA 4.0. Vinhetas: \"Cantou na Sariema\". Locução automática.",
+ "credito": "Músicas: Kevin MacLeod (incompetech.com) e artistas do ccMixter (ccmixter.org), licenças Creative Commons de atribuição (CC BY); a lista completa com cada artista está na página da rádio. Canto da sariema: gravação de Zyoute (Wikimedia Commons), CC BY-SA 4.0. Vinhetas e slogan: Rádio Sariema. Locução automática.",
  "chamadas": [
   {
    "f": "chamadas/1.mp3",
-   "d": 14.44,
+   "d": 14.87,
    "t": "Sariema Notícias",
    "a": "Siga a Sariema Notícias no Instagram"
   },
   {
    "f": "chamadas/2.mp3",
-   "d": 14.22,
+   "d": 14.64,
    "t": "Sariema Notícias",
    "a": "Curta a página da Sariema Notícias no Facebook, e compartilhe com quem é daqui. Notícia boa é notícia que corre"
   },
   {
    "f": "chamadas/3.mp3",
-   "d": 17.31,
+   "d": 17.74,
    "t": "Sariema Notícias",
    "a": "Viu alguma coisa acontecendo na sua cidade? Grava, fotografa e manda pelo WhatsApp da Sariema"
   },
   {
    "f": "chamadas/4.mp3",
-   "d": 15.15,
+   "d": 15.58,
    "t": "Sariema Notícias",
    "a": "Notícia de Coromandel e região, a qualquer hora"
   },
   {
    "f": "chamadas/5.mp3",
-   "d": 14.53,
+   "d": 14.95,
    "t": "Sariema Notícias",
    "a": "Quer anunciar a sua empresa para toda a região? Fale com a Sariema Notícias"
   },
   {
    "f": "chamadas/6.mp3",
-   "d": 21.37,
+   "d": 21.8,
    "t": "Sariema Notícias",
    "a": "Sua loja merece ser ouvida"
   },
   {
    "f": "chamadas/7.mp3",
-   "d": 17.82,
+   "d": 18.25,
    "t": "Sariema Notícias",
    "a": "Atenção, comerciante"
   },
   {
    "f": "chamadas/8.mp3",
-   "d": 22.1,
+   "d": 22.53,
    "t": "Sariema Notícias",
    "a": "Promoção, inauguração, liquidação? Conte pra cidade inteira"
   },
   {
    "f": "chamadas/9.mp3",
-   "d": 13.66,
+   "d": 14.55,
    "t": "Sariema Notícias",
-   "a": "Cantou na Sariema, vendeu"
+   "a": "A Sariema cantou, o cliente chegou"
   }
  ],
  "relogio": {
@@ -7161,9 +7161,9 @@
   },
   {
    "f": "vinhetas/natal/4.mp3",
-   "d": 9.37,
+   "d": 9.57,
    "t": "Rádio Sariema",
-   "a": "Cantou na Sariema, virou notícia... e neste Natal, virou festa!"
+   "a": "A Sariema cantou, a notícia chegou... e neste Natal, a festa chegou!"
   },
   {
    "f": "vinhetas/natal/5.mp3",
@@ -7467,5 +7467,31 @@
    "t": "Hora da Ave Maria",
    "a": "Oração das 18 horas"
   }
- }
+ },
+ "slogan": [
+  {
+   "f": "vinhetas/slogan/1.mp3",
+   "d": 5.98,
+   "t": "Rádio Sariema",
+   "a": "A Sariema cantou, a notícia chegou!"
+  },
+  {
+   "f": "vinhetas/slogan/2.mp3",
+   "d": 6.97,
+   "t": "Rádio Sariema",
+   "a": "A Sariema cantou, a notícia chegou!"
+  },
+  {
+   "f": "vinhetas/slogan/3.mp3",
+   "d": 7.38,
+   "t": "Rádio Sariema",
+   "a": "A Sariema cantou, a notícia chegou!"
+  },
+  {
+   "f": "vinhetas/slogan/4.mp3",
+   "d": 9.48,
+   "t": "Rádio Sariema",
+   "a": "A Sariema cantou, a notícia chegou!"
+  }
+ ]
 }

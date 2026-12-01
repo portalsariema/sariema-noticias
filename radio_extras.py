@@ -329,7 +329,7 @@ NATAL_FALAS = [
     [("N", "Neste Natal..."), ("V", "a Rádio Sariema toca com você!")],
     [("V", "Rádio Sariema!"), ("N", "Boas festas, Coromandel!")],
     [("N", "É Natal na Rádio Sariema:"), ("V", "música, notícia e muita alegria!")],
-    [("V", "Cantou na Sariema, virou notícia..."), ("N", "e neste Natal, virou festa!")],
+    [("V", "A Sariema cantou, a notícia chegou..."), ("N", "e neste Natal, a festa chegou!")],
     [("P", "Ho, ho, ho!"), ("P", "Até o Papai Noel tá ouvindo a Rádio Sariema!")],
     [("N", "Rádio Sariema."), ("V", "A sua companhia nas festas, em Coromandel e em toda a região!")],
     [("V", "Feliz Natal"), ("N", "e um Ano Novo cheio de boas notícias!"), ("V", "Rádio Sariema!")],
@@ -551,3 +551,40 @@ def momento_fe():
         print("ave maria", d)
     return M
 
+
+
+# ---------- Vinhetas do slogan da rádio: "A Sariema cantou, a notícia chegou!" ----------
+SLOGAN_FALAS = [
+    [("V", "A Sariema cantou..."), ("N", "a notícia chegou!")],
+    [("N", "Rádio Sariema."), ("V", "A Sariema cantou, a notícia chegou!")],
+    [("V", "Aconteceu em Coromandel?"), ("N", "A Sariema cantou..."), ("V", "a notícia chegou!")],
+    [("N", "Notícia boa, notícia rápida."), ("V", "A Sariema cantou, a notícia chegou! Rádio Sariema!")],
+]
+
+
+def vinhetas_slogan():
+    pasta = R.FONTE / "vinhetas" / "slogan"
+    shutil.rmtree(pasta, ignore_errors=True)
+    pasta.mkdir(parents=True, exist_ok=True)
+    sfx = R.AQUI.parent / "motor" / "trilhas" / "sfx"
+    whoosh, impacto = R.nivel(R.ler(sfx / "whoosh.mp3"), -20), R.nivel(R.ler(sfx / "impacto.mp3"), -19)
+    eco = lambda v: v + 0.35 * np.pad(v, ((int(R.SR * 0.14), 0), (0, 0)))[: len(v)] + 0.18 * np.pad(v, ((int(R.SR * 0.28), 0), (0, 0)))[: len(v)]
+    cama0 = R.ler(R.FONTE / "cama.mp3")
+    L = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for i, falas in enumerate(SLOGAN_FALAS):
+            voz = []
+            for quem, txt in falas:
+                v, tom = NATAL_VOZ[quem]
+                voz += [R.voz(txt, tmp, v, tom), R.silencio(0.1)]
+            voz = eco(R.nivel(np.concatenate(voz), -14))
+            n = len(voz) + int(R.SR * 2.2)
+            cama = np.concatenate([cama0] * (n // len(cama0) + 1))[:n] * 0.6
+            cama = R.rampa(cama, 0.05, 1.0)
+            ini = int(R.SR * 0.5)
+            cama[ini:ini + len(voz)] += voz[: n - ini]
+            out = np.concatenate([R.sariema(0.9) * 0.8, whoosh[: int(R.SR * 0.5)], cama, impacto[: int(R.SR * 0.8)]])
+            d = R.gravar(R.rampa(np.tanh(out * 1.1) / np.tanh(1.1), 0, 0.4), pasta / f"{i + 1}.mp3", 128)
+            L.append(dict(f=f"vinhetas/slogan/{i + 1}.mp3", d=d, t="Rádio Sariema", a="A Sariema cantou, a notícia chegou!"))
+            print("vinheta slogan", i + 1, d)
+    return L

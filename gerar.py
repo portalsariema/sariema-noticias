@@ -1,4 +1,4 @@
-﻿"""Monta o portal em publico/ a partir de config.json e dados/. Uso: python gerar.py"""
+"""Monta o portal em publico/ a partir de config.json e dados/. Uso: python gerar.py"""
 import html, json, re, shutil, unicodedata
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -149,7 +149,7 @@ PINO = '<svg viewBox="0 0 60 84" aria-hidden="true"><path class="d3" d="M30 82C2
 CESTO = '<svg viewBox="0 0 110 92" aria-hidden="true"><path class="d2" d="M22 46C20 20 34 6 55 6s35 14 33 40" fill="none" stroke="currentColor" stroke-width="6"/><path class="d3" d="M6 42h98l-12 48H18z"/><path class="d4" d="M28 52h8l3 28h-7zM51 52h8v28h-8zM74 52h8l-4 28h-7z"/></svg>'
 # anúncios da casa: ocupam o espaço vazio e vendem o próprio espaço (frase, apoio, botão, cor, desenho)
 CASA = {
-    "topo": [("Cantou na Sariema, vendeu.", "Sua loja na primeira tela que a região abre.", "Quero este lugar", "c-bico", CANTA),
+    "topo": [("A Sariema cantou, o cliente chegou.", "Sua loja na primeira tela que a região abre.", "Quero este lugar", "c-bico", CANTA),
              ("A cidade inteira passa por aqui. Cadê a sua placa?", "Faixa de abertura, vaga para a sua empresa.", "Pôr minha placa", "c-sol", TOLDO)],
     "faixa": [("Quem não canta, o freguês não acha.", "Ponha o nome da sua empresa no meio da notícia.", "Cantar minha oferta", "c-mata", CANTA),
               ("O pão saiu. Avisa o povo!", "Oferta do dia, inauguração, promoção: cabe tudo nesta faixa.", "Avisar a região", "c-sol", CESTO),
@@ -600,7 +600,7 @@ FORMATOS = [
 def anuncie():
     fm = "".join(f'<li data-f="{k}"><button><b>{a}</b><span>{b}</span></button><p>{c}</p></li>' for k, a, b, c in FORMATOS)
     mini = '<div class="mini" aria-hidden="true"><i class="t"></i><u data-m="topo">Abertura</u><div><i class="g"></i><i class="p"></i></div><u class="fino" data-m="canto">O canto de hoje</u><div><i></i><i></i><i></i></div><u data-m="faixa">Faixa</u><div class="esc"><u class="selo" data-m="estradas">Editoria</u><i></i><i></i></div><div><i class="g b"></i><u class="q" data-m="lateral">Quadro</u></div><u class="meio" data-m="materia">Na matéria</u><u class="fino" data-m="rodape">Rodapé do celular</u></div>'
-    m = f'''<section class="vende"><div class="caixa"><h1>{e(CFG.get("mk_titulo")) or "Cantou na Sariema, vendeu."}</h1><p>{e(CFG.get("mk_texto")) or "Uma campanha só, em quatro lugares: portal, Instagram, WhatsApp e guia comercial da região."}</p><a class="bt" href="{zap("Olá! Quero anunciar no portal. Pode me mandar os valores?")}" target="_blank" rel="noopener">{IC["zap"]}Pedir a tabela de valores</a>{AVE}</div></section>
+    m = f'''<section class="vende"><div class="caixa"><h1>{e(CFG.get("mk_titulo")) or "A Sariema cantou, o cliente chegou."}</h1><p>{e(CFG.get("mk_texto")) or "Uma campanha só, em quatro lugares: portal, Instagram, WhatsApp e guia comercial da região."}</p><a class="bt" href="{zap("Olá! Quero anunciar no portal. Pode me mandar os valores?")}" target="_blank" rel="noopener">{IC["zap"]}Pedir a tabela de valores</a>{AVE}</div></section>
 {f'<section class="sec clara"><div class="caixa numeros">{"".join(f"<div><b>{e(CFG[k])}</b><span>{r}</span></div>" for k, r in (("acessos", "acessos por mês"), ("seguidores", "seguidores somados")) if CFG.get(k))}<small>Fonte: {e(CFG["fonte_audiencia"])}</small></div></section>' if CFG.get("fonte_audiencia") and (CFG.get("acessos") or CFG.get("seguidores")) else ""}<section class="sec"><div class="caixa formatos"><div><div class="cab"><h2>Onde a sua marca aparece</h2></div><ol class="fmts">{fm}</ol></div>{mini}</div></section>
 <section class="sec clara"><div class="caixa"><div class="cab"><h2>Três jeitos de entrar</h2></div><div class="pacotes">
 <div><h3>Presença</h3><p>Para quem quer ser achado.</p><ul><li>Cartão no guia comercial</li><li>Quadro lateral em rodízio</li><li>Um story por mês no @{CFG["instagram"]}</li></ul></div>
