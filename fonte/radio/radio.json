@@ -7493,5 +7493,19 @@
    "t": "Rádio Sariema",
    "a": "A Sariema cantou, a notícia chegou!"
   }
+ ],
+ "oferecimento": [
+  {
+   "f": "vinhetas/oferece/1.mp3",
+   "d": 22.93,
+   "t": "Oferecimento",
+   "a": "Radar BR-365, ZapCoró e Sariema Notícias"
+  },
+  {
+   "f": "vinhetas/oferece/2.mp3",
+   "d": 20.28,
+   "t": "Oferecimento",
+   "a": "Radar BR-365, ZapCoró e Sariema Notícias"
+  }
  ]
 }

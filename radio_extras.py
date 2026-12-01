@@ -588,3 +588,36 @@ def vinhetas_slogan():
             L.append(dict(f=f"vinhetas/slogan/{i + 1}.mp3", d=d, t="Rádio Sariema", a="A Sariema cantou, a notícia chegou!"))
             print("vinheta slogan", i + 1, d)
     return L
+
+
+# ---------- Oferecimento da hora cheia (enquanto não há anunciantes: Radar BR-365, ZapCoró e Sariema Notícias) ----------
+OFERECE = [
+    [("V", "Neste Natal, esta hora da Rádio Sariema tem o oferecimento de:"), ("N", "Radar BR três meia cinco: o mapa dos acidentes da rodovia, em movimento BR três meia cinco ponto com ponto bê érre."),
+     ("V", "ZapCoró: as notícias de Coromandel na palma da sua mão."), ("N", "E Sariema Notícias: a Sariema cantou, a notícia chegou!")],
+    [("N", "Hora cheia na Rádio Sariema, com o oferecimento de:"), ("V", "Sariema Notícias: a Sariema cantou, a notícia chegou!"), ("N", "ZapCoró: Coromandel informada o dia inteiro."),
+     ("V", "E Radar BR três meia cinco: na estrada, todo cuidado é pouco. Boas festas!")],
+]
+
+
+def oferecimento():
+    pasta = R.FONTE / "vinhetas" / "oferece"
+    shutil.rmtree(pasta, ignore_errors=True)
+    pasta.mkdir(parents=True, exist_ok=True)
+    brilho = R.nivel(R.ler(R.AQUI.parent / "motor" / "trilhas" / "sfx" / "brilho.mp3"), -21)
+    L = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for i, falas in enumerate(OFERECE):
+            voz = []
+            for quem, txt in falas:
+                v, tom = NATAL_VOZ[quem]
+                voz += [R.voz(txt, tmp, v, tom), R.silencio(0.25)]
+            voz = R.nivel(np.concatenate(voz), -14)
+            cama = trilha_natal(len(voz) / R.SR + 3.0, tom=(0, 3)[i]) * 0.5
+            ini = int(R.SR * 1.2)
+            fim = min(len(cama), ini + len(voz))
+            cama[ini:fim] += voz[: fim - ini]
+            out = np.concatenate([R.sariema(0.8) * 0.8, cama, brilho[: int(R.SR * 1.0)]])
+            d = R.gravar(R.rampa(np.tanh(out * 1.1) / np.tanh(1.1), 0, 0.5), pasta / f"{i + 1}.mp3", 128)
+            L.append(dict(f=f"vinhetas/oferece/{i + 1}.mp3", d=d, t="Oferecimento", a="Radar BR-365, ZapCoró e Sariema Notícias"))
+            print("oferecimento", i + 1, d)
+    return L

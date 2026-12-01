@@ -59,9 +59,9 @@
   }
 
   let cache = null, FQ = { L: [], D: null, i: 0 };
-  function filaSlot(T) { // próxima música da fila programada do painel, para o espaço de música que começa em T (segundos)
+  function filaVe(T) { // próxima música da fila programada do painel (sem tirar), para o espaço de música que começa em T (segundos)
     if (!FQ.D || T < FQ.D || FQ.i >= FQ.L.length) return null;
-    const x = FQ.L[FQ.i]; return { ...x, qi: FQ.i++ };
+    return { ...FQ.L[FQ.i], qi: FQ.i };
   }
   function programa(dia) { // a programação do dia inteiro, montada uma vez: nenhuma música é cortada, o bloco termina quando a música acaba
     const chave = dia.getTime() + "|" + (JORNAL && JORNAL.gerado) + "|" + META.musicas.length + "|" + (AOVIVO && AOVIVO.versao);
@@ -71,11 +71,10 @@
     if (D && D < meia) qi0 = D >= meia - 86400 ? programa(new Date(dia.getTime() - 86400000)).filter(x => x.fila).length : 1e9;
     FQ = { L: (AOVIVO && AOVIVO.fila) || [], D, i: qi0 };
     const ordem = ordemDoDia(dia), L = [];
-    let cursor = 0, base = 0;
-    for (let c = 0; base < 86400; c++) {
-      const b = bloco(c, dia, ordem, cursor, base); cursor = b.cursor;
-      for (const x of b.L) L.push({ ...x, s: base + x.ini, id: dia.getTime() + ":" + c + ":" + x.ini });
-      base += b.T;
+    let cursor = 0;
+    for (let h = 0; h < 24; h++) { // a grade é por hora cheia (pedido de 01/12): 15 min de notícia/comercial/vinheta + 45 min de música
+      const b = bloco(h, dia, ordem, cursor); cursor = b.cursor;
+      for (const x of b.L) L.push({ ...x, s: h * 3600 + x.ini, id: dia.getTime() + ":" + h + ":" + x.ini });
     }
     cache = { chave, L };
     return L;
@@ -86,7 +85,7 @@
     return programa(dia).filter(x => x.s + x.d > seg && x.s < seg + ate).map(x => ({ ...x, pos: 0, fim: x.d, quando: new Date(dia.getTime() + x.s * 1000) }));
   }
 
-  const NOMES = { jornal: "📰", humor: "😂", esporte: "⚽", radar: "🛣️", musica: "🎵", fe: "🙏" };
+  const NOMES = { jornal: "📰", humor: "😂", esporte: "⚽", radar: "🛣️", musica: "🎵", fe: "🙏", oferecimento: "⭐" };
   const rotulo = x => x.k === "musica" ? x.t + " · " + x.a : x.t;
   const hm = d => dois(d.getHours()) + ":" + dois(d.getMinutes());
 
@@ -109,35 +108,55 @@
     encher("[data-radio-grade]", L.filter(x => x.k !== "musica" || x.quando > new Date()).filter((x, i, a) => x.k !== "musica" || a.slice(0, i).filter(y => y.k === "musica").length < 60));
   }
 
-  function bloco(c, dia, ordem, cursor, base) { // um bloco de uns 25 minutos; devolve itens, o novo cursor das músicas e a duração
-    const ini = new Date(dia.getTime() + base * 1000), L = [];
-    let t = 0;
+  function vinhetaDa(ini, n) { // Natal (até 6/1) e slogan se revezam
+    const natal = (ini.getMonth() === 11 || (ini.getMonth() === 0 && ini.getDate() <= 6)) && (META.natal || []).length, S = META.slogan || [];
+    const usaNatal = natal && (n % 2 === 0 || !S.length), L = usaNatal ? META.natal : S.length ? S : [META.vinhetas.assinatura];
+    const x = L[(ini.getDate() * 3 + ini.getHours() * 5 + n) % L.length];
+    return { k: "vinheta", f: x.f, d: x.d, t: "Rádio Sariema", a: usaNatal ? "Boas festas!" : "A Sariema cantou, a notícia chegou!" };
+  }
+
+  function bloco(h, dia, ordem, cursor) { // UMA HORA: ~15 min (oferecimento, hora certa, jornal, comerciais, esporte/radar, vinhetas) + ~45 min de música
+    const ini = new Date(dia.getTime() + h * 3600000), L = [], FIM = 3600;
+    let t = 0, nv = 0;
     const por = x => { if (x) { L.push({ ...x, ini: t }); t += x.d; } };
+    const J = JORNAL || {}, v = "?v=" + encodeURIComponent(J.gerado || ""), G = META.grade || {};
+    // hora cheia: oferecimento + sinal + hora certa
+    const OF = META.oferecimento || [];
+    if (OF.length) { const x = OF[(ini.getDate() + h) % OF.length]; por({ k: "oferecimento", f: x.f, d: x.d, t: "Oferecimento", a: x.a }); }
     por({ k: "sinal", f: META.bipes.f, d: META.bipes.d, t: "Rádio Sariema", a: "Hora certa" });
-    por(hora(new Date(ini.getTime() + t * 1000)));
-    const FE = META.fe, h0 = ini.getHours(); // Programa de Fé: 6h Bom Dia com Fé (um por dia da semana), 12h Ângelus, 18h Hora da Ave Maria
-    if (FE && ini.getMinutes() < 25) { const x = h0 === 6 ? FE.manha && FE.manha[(ini.getDay() + 6) % 7] : h0 === 12 ? FE.angelus : h0 === 18 ? FE.ave : null; if (x) por({ k: "fe", f: x.f, d: x.d, t: x.t, a: x.a }); }
-    const j = JORNAL && (JORNAL[c % 2 ? "b" : "a"] || JORNAL.a);
-    if (j) por({ k: "jornal", f: j.f + "?v=" + encodeURIComponent(JORNAL.gerado), d: j.d, t: "Jornal da Sariema", a: "Notícias de Coromandel e região" });
-    if (ini.getMonth() === 11 && c % 6 === 0 && META.vinhetas.natal) por({ k: "vinheta", ...META.vinhetas.natal, t: "Sariema Notícias", a: "Vinheta de Natal" });
+    const hc = hora(new Date(ini.getTime() + t * 1000)); if (hc) por({ ...hc, cheia: 1 });
+    // Programa de Fé: 6h, 12h e 18h
+    const FE = META.fe; if (FE) { const x = h === 6 ? FE.manha && FE.manha[(ini.getDay() + 6) % 7] : h === 12 ? FE.angelus : h === 18 ? FE.ave : null; if (x) por({ k: "fe", f: x.f, d: x.d, t: x.t, a: x.a }); }
+    // ~5 min de notícias
+    const j = J[h % 2 ? "b" : "a"] || J.a; if (j) por({ k: "jornal", f: j.f + v, d: j.d, t: "Jornal da Sariema", a: "Notícias de Coromandel e região" });
+    por(vinhetaDa(ini, nv++));
+    // ~5 min de comerciais (os do painel primeiro, depois as chamadas da casa)
+    const CO = [...(META.comerciais || []).map(x => ({ k: "comercial", f: x.f, d: x.d, t: x.t, a: "Comercial" })), ...(META.chamadas || []).map(x => ({ k: "chamada", f: x.f, d: x.d, t: "Sariema Notícias", a: x.a }))];
+    const minCom = (G.minCom || 5) * 60, ateCom = t + minCom;
+    for (let k = 0; CO.length && t < ateCom - 10 && k < CO.length; k++) { const x = CO[(ini.getDate() * 7 + h * 3 + k) % CO.length]; if (t + x.d > ateCom + 15) break; por(x); }
+    por(vinhetaDa(ini, nv++));
+    // ~5 min: esporte (horas pares) ou Radar BR-365 (ímpares), com vinhetas
+    if (h % 2 === 0 && J.e && G.e !== false) por({ k: "esporte", f: J.e.f + v, d: J.e.d, t: "Sariema Esportes", a: "Resultados e próximos jogos" });
+    else if (J.r && G.r !== false) por({ k: "radar", f: J.r.f + v, d: J.r.d, t: "Radar BR-365", a: "O trecho com pedágio" });
+    const H2 = META.humor || []; if (H2.length && G.h !== false) por({ k: "humor", ...H2[(ini.getDate() * 5 + h) % H2.length] });
+    por(vinhetaDa(ini, nv++));
+    // ~45 min de música, até a próxima hora cheia, sem cortar nenhuma: escolhe as que cabem
     let n = 0;
-    while (t < CICLO - 60) {
-      const fq = filaSlot(dia.getTime() / 1000 + base + t), m = fq || ordem[cursor % ordem.length]; if (!fq) cursor++;
-      por({ k: "musica", f: m.f, d: m.d, t: m.t, a: m.a, ...(fq ? { fila: 1, qi: fq.qi } : {}) }); // música da fila do painel entra no espaço de música
-      if (t >= CICLO - 60) break; // a música toca até o fim; o próximo jornal entra logo depois
-      if (n % 2 === 1) por(hora(new Date(ini.getTime() + t * 1000))); // hora certa a cada duas músicas (uns 7 a 8 minutos), não depois de toda música
-      const ch = META.chamadas || [], v = META.vinhetas, esp = especial(c, n, ini), CO = META.comerciais || [], nc = Math.min((META.grade || {}).c || 0, CO.length);
-      if (n === 2 && nc) { // intervalo comercial, fechado com a assinatura da rádio
-        for (let k = 0; k < nc; k++) { const x = CO[(ini.getDate() * 7 + c * nc + k) % CO.length]; por({ k: "comercial", f: x.f, d: x.d, t: x.t, a: "Comercial" }); }
-        { const s = (META.slogan || [])[(c + n) % Math.max(1, (META.slogan || []).length)] || v.assinatura; por({ k: "vinheta", f: s.f, d: s.d, t: "Rádio Sariema", a: "A Sariema cantou, a notícia chegou!" }); }
+    while (FIM - t > 25) {
+      const resta = FIM - t, T = dia.getTime() / 1000 + h * 3600 + t;
+      let m = null, fq = filaVe(T);
+      if (fq && fq.d <= resta) { m = { ...fq, fila: 1 }; FQ.i++; }
+      else {
+        for (let k = 0; k < Math.min(60, ordem.length); k++) { const x = ordem[(cursor + k) % ordem.length]; if (x.d <= resta) { if (k) { const a = cursor % ordem.length, b = (cursor + k) % ordem.length; [ordem[a], ordem[b]] = [ordem[b], ordem[a]]; } m = ordem[cursor % ordem.length]; cursor++; break; } }
       }
-      else if (esp) por(esp);
-      else if (n % 2 && ch.length) { const x = ch[(c * 3 + n) % ch.length]; por({ k: "chamada", f: x.f, d: x.d, t: "Sariema Notícias", a: x.a }); }
-      else if (META.natal && META.natal.length && (ini.getMonth() === 11 || (ini.getMonth() === 0 && ini.getDate() <= 6))) { const x = META.natal[(ini.getDate() * 3 + c * 2 + n) % META.natal.length]; por({ k: "vinheta", f: x.f, d: x.d, t: "Rádio Sariema", a: "Boas festas!" }); } // Natal: vinhetas temáticas até 6/1
-      else { const S = META.slogan || [], s = S.length ? S[(ini.getDate() + c * 3 + n) % S.length] : v.assinatura; por({ k: "vinheta", f: s.f, d: s.d, t: "Rádio Sariema", a: "A Sariema cantou, a notícia chegou!" }); } // slogan novo (pedido de 01/12)
+      if (!m) { // nenhuma música cabe: completa com vinhetas curtas até a hora cheia
+        const vt = vinhetaDa(ini, nv++); if (vt.d <= resta) { por(vt); continue; } break;
+      }
+      por({ k: "musica", f: m.f, d: m.d, t: m.t, a: m.a, ...(m.fila ? { fila: 1, qi: m.qi } : {}) });
       n++;
+      if (n % 3 === 0 && FIM - t > 240) { por(hora(new Date(ini.getTime() + t * 1000))); por(vinhetaDa(ini, nv++)); } // a cada 3 músicas: hora certa + vinheta
     }
-    return { L, cursor, ini, T: Math.max(t, 60) };
+    return { L, cursor, ini, T: FIM };
   }
 
   // fila ao vivo do painel: o que a redação mandou tocar agora, para todo mundo; quando acaba, volta ao automático
@@ -200,7 +219,7 @@
     let q = agora();
     if (!q) return;
     for (let k = 0; k < 5 && q && ruins.has(q.f) && !sobDemanda; k++) { atraso -= q.d - q.pos + 0.1; q = agora(); } // pula o que não carrega
-    if (q && q.k === "hora" && !sobDemanda && (!atual || q.id !== atual.id) && Date.now() - ultimaHora < 240000) { atraso -= q.d - q.pos + 0.1; q = agora(); } // nunca repete a hora certa em menos de 4 minutos
+    if (q && q.k === "hora" && !q.cheia && !sobDemanda && (!atual || q.id !== atual.id) && Date.now() - ultimaHora < 240000) { atraso -= q.d - q.pos + 0.1; q = agora(); } // nunca repete a hora certa em menos de 4 minutos
     if (!q) return;
     if (atual && !sobDemanda && q.id === atual.id && a.ended && q.d - q.pos > 0.3) { atraso -= q.d - q.pos; q = agora(); } // acabou antes: emenda já a próxima, sem buraco
     if (!q) return;
