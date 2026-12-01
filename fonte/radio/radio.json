@@ -7115,80 +7115,7 @@
   "f": "bipes.mp3",
   "d": 5.1
  },
- "humor": [
-  {
-   "f": "humor/01.mp3",
-   "d": 34.34,
-   "t": "As Presepadas do Doutor Pequi",
-   "a": "Pizzaria Forno Quente, boa noite!"
-  },
-  {
-   "f": "humor/02.mp3",
-   "d": 34.59,
-   "t": "As Presepadas do Doutor Pequi",
-   "a": "Suporte da internet, bom dia. Já tentou reiniciar o roteador"
-  },
-  {
-   "f": "humor/03.mp3",
-   "d": 36.73,
-   "t": "As Presepadas do Doutor Pequi",
-   "a": "Bom dia, aluna! Aqui é o Doutor Pequi, instrutor de autoesco"
-  },
-  {
-   "f": "humor/04.mp3",
-   "d": 27.31,
-   "t": "As Presepadas do Doutor Pequi",
-   "a": "Atenção, Coromandel! Rifa do Doutor Pequi! Prêmio: um fusca "
-  },
-  {
-   "f": "humor/05.mp3",
-   "d": 36.76,
-   "t": "As Presepadas do Doutor Pequi",
-   "a": "Doutor Pequi, o senhor é o novo síndico do prédio. Qual é a "
-  },
-  {
-   "f": "humor/06.mp3",
-   "d": 32.59,
-   "t": "As Presepadas do Doutor Pequi",
-   "a": "Olha o gás! Olha o gás! O Doutor Pequi chegou com o gás!"
-  },
-  {
-   "f": "humor/07.mp3",
-   "d": 25.2,
-   "t": "As Presepadas do Doutor Pequi",
-   "a": "Doutor Pequi, o senhor quer um empréstimo no banco. Qual é a"
-  },
-  {
-   "f": "humor/08.mp3",
-   "d": 33.47,
-   "t": "As Presepadas do Doutor Pequi",
-   "a": "Alô, Rádio Sariema!"
-  },
-  {
-   "f": "humor/09.mp3",
-   "d": 30.42,
-   "t": "As Presepadas do Doutor Pequi",
-   "a": "Bom dia, turma! Aula de culinária com o Doutor Pequi! Hoje, "
-  },
-  {
-   "f": "humor/10.mp3",
-   "d": 32.53,
-   "t": "As Presepadas do Doutor Pequi",
-   "a": "Doutor Pequi, o senhor é guia de turismo. Onde a gente tá?"
-  },
-  {
-   "f": "humor/11.mp3",
-   "d": 32.55,
-   "t": "As Presepadas do Doutor Pequi",
-   "a": "Doutor Pequi, o senhor é técnico do time da cidade. Qual é o"
-  },
-  {
-   "f": "humor/12.mp3",
-   "d": 28.52,
-   "t": "As Presepadas do Doutor Pequi",
-   "a": "Pronto atendimento, boa tarde!"
-  }
- ],
+ "humor": [],
  "natal": [
   {
    "f": "vinhetas/natal/1.mp3",
@@ -7383,6 +7310,80 @@
    "d": 25.59,
    "t": "Hora do Riso da Sariema",
    "a": "O cachorro do vizinho late a noite inteira."
+  }
+ ],
+ "pequi_guardado": [
+  {
+   "f": "humor/01.mp3",
+   "d": 34.34,
+   "t": "As Presepadas do Doutor Pequi",
+   "a": "Pizzaria Forno Quente, boa noite!"
+  },
+  {
+   "f": "humor/02.mp3",
+   "d": 34.59,
+   "t": "As Presepadas do Doutor Pequi",
+   "a": "Suporte da internet, bom dia. Já tentou reiniciar o roteador"
+  },
+  {
+   "f": "humor/03.mp3",
+   "d": 36.73,
+   "t": "As Presepadas do Doutor Pequi",
+   "a": "Bom dia, aluna! Aqui é o Doutor Pequi, instrutor de autoesco"
+  },
+  {
+   "f": "humor/04.mp3",
+   "d": 27.31,
+   "t": "As Presepadas do Doutor Pequi",
+   "a": "Atenção, Coromandel! Rifa do Doutor Pequi! Prêmio: um fusca "
+  },
+  {
+   "f": "humor/05.mp3",
+   "d": 36.76,
+   "t": "As Presepadas do Doutor Pequi",
+   "a": "Doutor Pequi, o senhor é o novo síndico do prédio. Qual é a "
+  },
+  {
+   "f": "humor/06.mp3",
+   "d": 32.59,
+   "t": "As Presepadas do Doutor Pequi",
+   "a": "Olha o gás! Olha o gás! O Doutor Pequi chegou com o gás!"
+  },
+  {
+   "f": "humor/07.mp3",
+   "d": 25.2,
+   "t": "As Presepadas do Doutor Pequi",
+   "a": "Doutor Pequi, o senhor quer um empréstimo no banco. Qual é a"
+  },
+  {
+   "f": "humor/08.mp3",
+   "d": 33.47,
+   "t": "As Presepadas do Doutor Pequi",
+   "a": "Alô, Rádio Sariema!"
+  },
+  {
+   "f": "humor/09.mp3",
+   "d": 30.42,
+   "t": "As Presepadas do Doutor Pequi",
+   "a": "Bom dia, turma! Aula de culinária com o Doutor Pequi! Hoje, "
+  },
+  {
+   "f": "humor/10.mp3",
+   "d": 32.53,
+   "t": "As Presepadas do Doutor Pequi",
+   "a": "Doutor Pequi, o senhor é guia de turismo. Onde a gente tá?"
+  },
+  {
+   "f": "humor/11.mp3",
+   "d": 32.55,
+   "t": "As Presepadas do Doutor Pequi",
+   "a": "Doutor Pequi, o senhor é técnico do time da cidade. Qual é o"
+  },
+  {
+   "f": "humor/12.mp3",
+   "d": 28.52,
+   "t": "As Presepadas do Doutor Pequi",
+   "a": "Pronto atendimento, boa tarde!"
   }
  ]
 }
