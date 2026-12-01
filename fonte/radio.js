@@ -26,7 +26,7 @@
   const CICLO = 1500;
   let META = null, JORNAL = null, ligado = false, sobDemanda = null, atual = null, timer = 0, moldura = null;
   const el = [new Audio(), new Audio()];
-  el.forEach(a => { a.preload = "auto"; });
+  el.forEach(a => { a.preload = "auto"; a.crossOrigin = "anonymous"; }); // anonymous: deixa o estúdio do painel medir o volume (VU)
   let ativo = 0, mestre = 1;
   try { mestre = Math.max(0, Math.min(1, Number(localStorage.getItem("radio-vol") ?? 1))); } catch (e) {}
   function volume(v) { // controle de volume do player (fica guardado no aparelho)
@@ -115,7 +115,7 @@
       const m = ordem[cursor % ordem.length]; cursor++;
       por({ k: "musica", f: m.f, d: m.d, t: m.t, a: m.a });
       if (t >= CICLO - 60) break; // a música toca até o fim; o próximo jornal entra logo depois
-      por(hora(new Date(ini.getTime() + t * 1000)));
+      if (n % 2 === 1) por(hora(new Date(ini.getTime() + t * 1000))); // hora certa a cada duas músicas (uns 7 a 8 minutos), não depois de toda música
       const ch = META.chamadas || [], v = META.vinhetas, esp = especial(c, n, ini), CO = META.comerciais || [], nc = Math.min((META.grade || {}).c || 0, CO.length);
       if (n === 2 && nc) { // intervalo comercial, fechado com a assinatura da rádio
         for (let k = 0; k < nc; k++) { const x = CO[(ini.getDate() * 7 + c * nc + k) % CO.length]; por({ k: "comercial", f: x.f, d: x.d, t: x.t, a: "Comercial" }); }
@@ -161,8 +161,10 @@
     a._fade = setInterval(() => { const p = Math.min(1, (performance.now() - t0) / ms); poe(de + (para - de) * p); if (p >= 1) { clearInterval(a._fade); depois && depois(); } }, 40);
   }
 
+  let ultimaHora = 0;
   function tocar(item) {
-    if (item.k === "hora" && !item.fixo) { const h = hora(new Date()); if (h) item = { ...item, f: h.f, seek: h.seek, pos: 0, fixo: 1 }; } // hora certa = a hora de agora, nunca atrasada
+    if (item.k === "hora") ultimaHora = Date.now();
+    if (item.k === "hora" && !item.fixo) { const h = hora(new Date()); if (h) item = { ...item, f: h.f, seek: h.seek, d: h.d, fim: h.d, pos: 0, fixo: 1 }; } // usa também a duração da fala certa (senão corta ou vaza a do minuto seguinte) // hora certa = a hora de agora, nunca atrasada
     // celular com tela bloqueada ou app em segundo plano: o navegador só deixa continuar no MESMO player que a pessoa ligou.
     // Então, escondido (ou no iPhone), troca a faixa no mesmo player, sem transição; com a tela aberta, faz a transição suave com os dois.
     const unico = document.hidden || /iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -186,6 +188,9 @@
     const a = el[ativo];
     if (sobDemanda && atual && atual.id === sobDemanda.id && (a.ended || a.currentTime >= (sobDemanda.seek || 0) + sobDemanda.d - 0.2)) { sobDemanda = null; atual = null; } // acabou o áudio escolhido: volta ao ao vivo
     let q = agora();
+    if (!q) return;
+    for (let k = 0; k < 5 && q && ruins.has(q.f) && !sobDemanda; k++) { atraso -= q.d - q.pos + 0.1; q = agora(); } // pula o que não carrega
+    if (q && q.k === "hora" && !sobDemanda && (!atual || q.id !== atual.id) && Date.now() - ultimaHora < 240000) { atraso -= q.d - q.pos + 0.1; q = agora(); } // nunca repete a hora certa em menos de 4 minutos
     if (!q) return;
     if (atual && !sobDemanda && q.id === atual.id && a.ended && q.d - q.pos > 0.3) { atraso -= q.d - q.pos; q = agora(); } // acabou antes: emenda já a próxima, sem buraco
     if (!q) return;
@@ -244,6 +249,7 @@
     atual = null;
     vigiar();
     clearInterval(timer); timer = setInterval(vigiar, 250);
+    clearInterval(ligar.lista); ligar.lista = setInterval(async () => { if (!ligado) return; const velho = META; META = null; if (!(await carregar())) META = velho; ruins.clear(); }, 1800000); // lista sempre atualizada
     buscaAoVivo(); clearInterval(ligar.av); ligar.av = setInterval(() => { if (ligado) buscaAoVivo(); }, 30000);
     abrirMoldura();
   }
@@ -269,11 +275,13 @@
 
   // se o celular recusar ou a internet falhar, tenta de novo sozinho antes de pedir toque
   let tentativas = 0, ultimoTempo = Date.now();
+  const ruins = new Set(); // áudios que não carregaram (ex.: saíram da lista): são pulados
   function falhou(e) {
     if (!ligado) return;
-    if (e && e.name === "NotAllowedError" && tentativas >= 2) return pedeToque();
-    if (tentativas++ < 6) setTimeout(() => { if (ligado) { atual = null; vigiar(); } }, 1500 * tentativas);
-    else pedeToque();
+    if (e && e.name === "NotAllowedError") { if (tentativas++ >= 2) return pedeToque(); return setTimeout(() => { if (ligado) { atual = null; vigiar(); } }, 1500); }
+    if (atual && atual.f) ruins.add(atual.f);
+    tentativas++;
+    setTimeout(async () => { if (!ligado) return; if (tentativas > 2) { META = null; await carregar(); } atual = null; vigiar(); }, Math.min(8000, 1000 * tentativas)); // nunca desiste
   }
   function pedeToque() {
     ligado = false; clearInterval(timer);
@@ -347,6 +355,8 @@
 
   window.SariemaRadio = {
     ligar, desligar, volume, alternar: () => (ligado ? desligar() : ligar(false)),
+    // para o estúdio do painel: a mesma grade que os ouvintes escutam
+    carregar, linha, aoVivo: () => AOVIVO, buscaAoVivo, item: () => (META ? agora() : null), tocando: () => (ligado ? atual : null), audio: () => el[ativo], meta: () => ({ META, JORNAL }),
     pagina(w) { // a página de dentro mudou: atualiza o endereço e o título de fora
       try { history.replaceState(null, "", w.location.href); D.title = w.document.title; } catch (e) {}
       mostrar();
