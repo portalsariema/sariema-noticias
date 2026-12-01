@@ -130,8 +130,22 @@
     return { L, cursor, ini, T: Math.max(t, 60) };
   }
 
+  // fila ao vivo do painel: o que a redação mandou tocar agora, para todo mundo; quando acaba, volta ao automático
+  let AOVIVO = null;
+  async function buscaAoVivo() {
+    const api = H.dataset.api || ""; if (!api) return;
+    try { const j = await fetch(api + "/publico/radio", { cache: "no-store" }).then(r => r.ok ? r.json() : null); if (j) AOVIVO = j; } catch (e) {}
+  }
+  function doPainel(seg) { // item da fila ao vivo neste instante (seg = agora em ms)
+    if (!AOVIVO || !AOVIVO.inicio || !(AOVIVO.fila || []).length) return null;
+    let t = (seg - Date.parse(AOVIVO.inicio)) / 1000; if (t < 0) return null;
+    for (const [i, x] of AOVIVO.fila.entries()) { if (t < x.d) return { k: "musica", f: x.f, d: x.d, t: x.t, a: x.a || "Rádio Sariema", pos: t, fim: x.d, id: "ao-vivo-" + AOVIVO.versao + "-" + i, s: 0 }; t -= x.d; }
+    return null;
+  }
+
   function agora() {
     if (sobDemanda) return sobDemanda;
+    const mp = doPainel(Date.now() - atraso * 1000); if (mp) return mp;
     const d = new Date(Date.now() - atraso * 1000), dia = meiaNoite(d), seg = (d - dia) / 1000;
     for (const x of programa(dia)) if (seg < x.s + x.d) return seg < x.s ? null : { ...x, pos: seg - x.s, fim: x.d };
     return null;
@@ -151,7 +165,7 @@
     if (item.k === "hora" && !item.fixo) { const h = hora(new Date()); if (h) item = { ...item, f: h.f, seek: h.seek, pos: 0, fixo: 1 }; } // hora certa = a hora de agora, nunca atrasada
     const velho = el[ativo], novo = el[ativo = 1 - ativo];
     atual = item;
-    const src = new URL(BASE + item.f, location.href).href;
+    const src = /^https?:/.test(item.f) ? item.f : new URL(BASE + item.f, location.href).href;
     if (novo.src !== src) novo.src = src;
     novo.volume = 0; novo._rel = 0;
     const comeca = () => {
@@ -173,7 +187,7 @@
     if (atual && !sobDemanda && q.id === atual.id && a.ended && q.d - q.pos > 0.3) { atraso -= q.d - q.pos; q = agora(); } // acabou antes: emenda já a próxima, sem buraco
     if (!q) return;
     if (!atual || q.id !== atual.id) {
-      if (atual && !sobDemanda && atual.s !== undefined) {
+      if (atual && !sobDemanda && atual.s !== undefined && !String(q.id).startsWith("ao-vivo")) { // ordem do painel entra na hora, com transição suave
         const resta = (atual.seek || 0) + atual.d - a.currentTime;
         if (!a.paused && !a.ended && resta > 0.35 && q.pos < 30) return; // a faixa ainda está tocando (internet lenta): espera ela terminar, nunca corta
         if (q.pos > 0 && q.pos < 30) { atraso += q.pos; q = { ...q, pos: 0 }; } // e a próxima começa do começo
@@ -227,6 +241,7 @@
     atual = null;
     vigiar();
     clearInterval(timer); timer = setInterval(vigiar, 250);
+    buscaAoVivo(); clearInterval(ligar.av); ligar.av = setInterval(() => { if (ligado) buscaAoVivo(); }, 30000);
     abrirMoldura();
   }
 
@@ -284,7 +299,7 @@
     preId = atual.id;
     const prox = linha(900).find(x => x.quando > new Date() && x.id !== atual.id);
     const outro = el[1 - ativo];
-    if (prox && outro.paused) { const src = new URL(BASE + prox.f, location.href).href; if (outro.src !== src) { outro.src = src; outro.load(); } }
+    if (prox && outro.paused) { const src = /^https?:/.test(prox.f) ? prox.f : new URL(BASE + prox.f, location.href).href; if (outro.src !== src) { outro.src = src; outro.load(); } }
   }
 
   function listaArquivo() { // ouvir depois: todas as piadas e os programetes das últimas 48 horas, por dia
