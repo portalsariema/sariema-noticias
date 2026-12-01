@@ -9,6 +9,17 @@
   // data, menu e tempo
   const dt = $("#data"); if (dt) { const s = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }); dt.textContent = s[0].toUpperCase() + s.slice(1); }
   const ab = $(".abre"); ab && ab.addEventListener("click", () => ab.setAttribute("aria-expanded", $(".topo").classList.toggle("aberto")));
+  // compartilhar a matéria
+  $$(".compart").forEach(c => {
+    const st = $("[role=status]", c), link = c.dataset.link, titulo = c.dataset.titulo, diz = t => { st.textContent = t; setTimeout(() => st.textContent = "", 4000); };
+    const mais = $(".r-mais", c); if (navigator.share) { mais.hidden = false; mais.onclick = () => navigator.share({ title: titulo, text: titulo, url: link }).catch(() => {}); }
+    $(".r-lk", c).onclick = async () => { try { await navigator.clipboard.writeText(link); } catch { const i = el("input", { value: link }); c.append(i); i.select(); try { document.execCommand("copy"); } catch {} i.remove(); } diz("Link copiado. É só colar."); };
+    const ig = $(".r-ig", c); if (ig) ig.onclick = async () => {
+      try { await navigator.clipboard.writeText(link); } catch {}
+      try { const b = await (await fetch(c.dataset.arte)).blob(), f = new File([b], "sariema-noticias.jpg", { type: "image/jpeg" }); if (navigator.canShare && navigator.canShare({ files: [f] })) { diz("Escolha o Instagram. O link já foi copiado para colar no story."); return await navigator.share({ files: [f], title: titulo }); } } catch (e) { if (e && e.name === "AbortError") return; }
+      open(c.dataset.arte, "_blank", "noopener"); diz("Salve a arte e poste no Instagram. O link já foi copiado.");
+    };
+  });
   const lida = location.pathname.match(/\/noticia\/([^/]+)\//); if (lida) try { const v = JSON.parse(localStorage.getItem("vistas") || "[]"); localStorage.setItem("vistas", JSON.stringify([lida[1], ...v.filter(x => x !== lida[1])].slice(0, 300))); } catch {}
   // mapa: aproximar, arrastar e pino da sariema em notícia nova
   const mz = $(".mz"); if (mz) {

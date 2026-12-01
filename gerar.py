@@ -176,7 +176,7 @@ def pagina(destino, titulo, miolo, desc="", raiz="", img="", extra="", classe=""
     cid = "".join(f'<a href="{raiz}cidade/{slugar(c)}/">{c}</a>' for c in NOMES_CIDADE)
     robo = '<meta name="robots" content="noindex">' if CFG["em_teste"] else '<meta name="robots" content="max-image-preview:large">'
     if URL:
-        robo += f'<link rel="canonical" href="{URL}/{destino.replace("index.html", "")}">' 
+        robo += f'<link rel="canonical" href="{URL}/{destino.replace("index.html", "")}"><meta property="og:url" content="{URL}/{destino.replace("index.html", "")}"><meta property="og:site_name" content="{NOME} {SOBRE}"><meta property="og:locale" content="pt_BR"><meta property="og:type" content="{"article" if destino.startswith("noticia/") else "website"}">' 
     ogimg = f'<meta property="og:image" content="{URL + "/" if URL else raiz}{img}"><meta name="twitter:card" content="summary_large_image">' if img else ""
     t = f"{titulo} | {NOME} {SOBRE}" if titulo else f"{NOME} {SOBRE}: notícias de Coromandel, Alto Paranaíba, Triângulo e Noroeste de Minas"
     doc = f'''<!doctype html><html lang="pt-BR" data-raiz="{raiz}" data-api="{API}"{" data-sw" if W("app") and not OS_ID else ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -310,6 +310,21 @@ def home():
 CONVITE = "".join(f'<a class="cta conv" href="{e(u)}" target="_blank" rel="noopener">{IC["zap"] if "what" in u else ""}<span><b>{a}</b>{b}</span></a>' for u, a, b in ((WC("canais", "whatsapp", CANAIS.get("canal_zap")), "Siga o canal no WhatsApp", "As notícias da região no seu celular."), (WC("canais", "comunidade", CANAIS.get("comunidade")), "Entre na comunidade", "Avisos de Coromandel e região."), (WC("canais", "telegram"), "Siga no Telegram", "Receba cada notícia nova."), (WC("canais", "facebook"), "Siga no Facebook", "Comente e compartilhe.")) if u) if W("canais") else ""
 
 
+SV = lambda d: f'<svg viewBox="0 0 24 24" aria-hidden="true">{d}</svg>'
+REDE = dict(fb=SV('<path fill="currentColor" d="M13.500 22v-8h2.800l.5-3.500h-3.300V8.300c0-1 .4-1.800 1.900-1.800H17V3.300C16.600 3.200 15.600 3 14.500 3 12 3 10.200 4.500 10.200 7.700v2.800H7V14h3.200v8z"/>'), x=SV('<path fill="currentColor" d="M3 3h5.200l4.300 6 5.200-6H20l-6.500 7.500L21 21h-5.200l-4.700-6.500L5.500 21H3.200l7-8z"/>'), tg=SV('<path fill="currentColor" d="M21.500 3.500 2.800 10.800c-1 .4-1 1.500 0 1.800l4.600 1.500 1.800 5.600c.3.8 1.200 1 1.800.4l2.600-2.500 4.800 3.500c.7.5 1.600.1 1.800-.8L23 4.700c.2-1-.6-1.600-1.500-1.200zM9.500 13.700l8.600-6-6.700 7-.4 3z"/>'), ig=SV('<g fill="none" stroke="currentColor" stroke-width="2"><rect x="3.500" y="3.500" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/></g><circle cx="17" cy="7" r="1.300" fill="currentColor"/>'), lk=SV('<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.700-5.700l-1 1"/><path d="M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.700l1-1"/></g>'), mais=SV('<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 6.500 12 3l4 3.500"/><path d="M6 11H4.500v10h15V11H18"/></g>'))
+
+
+def compartilhar(n, link, raiz, fim=False):
+    u, t = quote(link, safe=""), quote(n["titulo"], safe="")
+    arte = f' data-arte="{raiz}img/redes/{n["slug"]}-story.jpg"' if n in N[:24] else ""
+    a = lambda k, href, nome, ic: f'<a class="r-{k}" href="{href}" target="_blank" rel="noopener" aria-label="Compartilhar no {nome}">{ic}<span>{nome}</span></a>'
+    ig = f'<button type="button" class="r-ig" aria-label="Levar a arte para o Instagram">{REDE["ig"]}<span>Instagram</span></button>' if arte else ""
+    return (f'<div class="compart" data-link="{e(link)}" data-titulo="{e(n["titulo"])}"{arte}><b>{"Gostou? Passe adiante" if fim else "Compartilhar"}</b><div>'
+            + a("wa", f"https://wa.me/?text={t}%0A%0A{u}", "WhatsApp", IC["zap"]) + a("fb", f"https://www.facebook.com/sharer/sharer.php?u={u}", "Facebook", REDE["fb"]) + ig
+            + a("tg", f"https://t.me/share/url?url={u}&text={t}", "Telegram", REDE["tg"]) + a("x", f"https://x.com/intent/post?text={t}&url={u}", "X", REDE["x"])
+            + f'<button type="button" class="r-lk">{REDE["lk"]}<span>Copiar link</span></button><button type="button" class="r-mais" hidden>{REDE["mais"]}<span>Mais</span></button></div><p role="status"></p></div>')
+
+
 def materia(n):
     raiz = "../../"
     serio = bool(DURO.search(n["titulo"] + " " + n["linha"]))
@@ -343,12 +358,11 @@ def materia(n):
         blocos.append("</ul>")
     par = [x for x in N if x["slug"] != n["slug"] and (x["editoria"] == n["editoria"] or set(x["cidades"]) & set(n["cidades"]))][:4]
     link = f'{URL or CFG["origem"]}/noticia/{n["slug"]}/'
-    comp = f'https://wa.me/?text={quote(n["titulo"] + " " + link)}'
     m = f'''<article class="materia caixa"><header><span class="meta">{chapeu(n)}</span><h1>{e(n["titulo"])}</h1><p class="linhafina">{e(n["linha"])}</p>
-<div class="assina"><span>{e(n.get("autor_nome")) or f"Redação {NOME} {SOBRE}"}</span><time datetime="{n["data"]}">{quando(n)}</time>{f'<button id="ouvir">{IC["som"]}Ouvir</button>' if W("leitor") else ""}<a href="{comp}" target="_blank" rel="noopener">{IC["zap"]}Enviar</a></div></header>
+<div class="assina"><span>{e(n.get("autor_nome")) or f"Redação {NOME} {SOBRE}"}</span><time datetime="{n["data"]}">{quando(n)}</time>{f'<button id="ouvir">{IC["som"]}Ouvir</button>' if W("leitor") else ""}</div>{compartilhar(n, link, raiz)}</header>
 {f'<p class="marca-pat">Conteúdo pago por {e(n["patrocinado"])}</p>' if n.get("patrocinado") else ""}<figure>{capa(n, raiz, True, True)}{"<figcaption>Imagem ilustrativa feita por IA</figcaption>" if n.get("ia") else f'<figcaption>{e(n["credito"])}</figcaption>' if n.get("credito") else ""}</figure><div class="grade"><div class="texto">{"".join(blocos)}
 {f'<p class="fonte"><b>Fonte:</b> {FONTE(n)}</p>' if n["fonte"] else ""}{"<p class=fonte>Texto produzido com apoio de inteligência artificial a partir das informações da fonte citada. Achou um erro? Avise a redação.</p>" if n.get("auto") else ""}
-{CONVITE}<a class="cta" href="{zap("Sobre a matéria: " + n["titulo"])}" target="_blank" rel="noopener">{IC["zap"]}<span><b>Sabe mais sobre este assunto?</b>Fale com a redação: {CFG["whatsapp_mostra"]}</span></a>{comentarios(n)}</div>
+{compartilhar(n, link, raiz, True)}{CONVITE}<a class="cta" href="{zap("Sobre a matéria: " + n["titulo"])}" target="_blank" rel="noopener">{IC["zap"]}<span><b>Sabe mais sobre este assunto?</b>Fale com a redação: {CFG["whatsapp_mostra"]}</span></a>{comentarios(n)}</div>
 <div class="lado">{vaga("lateral", "300 × 250", "Quadro lateral", serio=serio)}{MAIS_LIDAS(raiz, n["slug"])}<div class="cab"><h2>Leia também</h2></div><div class="lista curta">{"".join(card(x, raiz, "deitado") for x in par)}</div></div></div></article>'''
     pagina(f"noticia/{n['slug']}/index.html", n["titulo"], m, n["linha"], raiz, f'img/noticias/{n["capa"]}.webp' if n["capa"] else "", ld(n), "serio" if serio else "")
 
