@@ -1,4 +1,4 @@
-"""Programetes da Rádio Sariema que o robô do GitHub monta sozinho, sem IA:
+﻿"""Programetes da Rádio Sariema que o robô do GitHub monta sozinho, sem IA:
 - tempo(): tempo e temperatura em Coromandel (Open-Meteo, grátis, sem chave), lido no começo do jornal;
 - esporte(): Sariema Esportes, com resultados e próximos jogos (placar público da ESPN) e manchetes de tênis, basquete, vôlei e ciclismo (RSS do ge);
 - radar(): Radar BR-365, com os dados do painel do movimento (www.movimentobr365.com.br);
@@ -152,9 +152,9 @@ def radar(tmp, agora):
     ano = [a for a in A if a["data"] >= desde]
     mortos = sum(int(a.get("mortos") or 0) for a in ano)
     V, W = R.VOZ, R.VOZ2
-    P = [("voz", R.voz("Radar BR três, seis, cinco! O balanço da rodovia, de Uberlândia até a BR zero, quatro, zero.", tmp, V, R.MANCHETE))]
+    P = [("voz", R.voz("Radar BR três meia cinco! O balanço da rodovia, de Uberlândia até a BR zero quatro zero.", tmp, V, R.MANCHETE))]
     if sem:
-        P.append(("voz", R.voz(f"Nos últimos sete dias, o Radar registrou {len(sem)} {'acidente' if len(sem) == 1 else 'acidentes'} na BR três, seis, cinco.", tmp, W)))
+        P.append(("voz", R.voz(f"Nos últimos sete dias, o Radar registrou {len(sem)} {'acidente' if len(sem) == 1 else 'acidentes'} na BR três meia cinco.", tmp, W)))
         for i, a in enumerate([a for a in sem if (hoje - dia(a)).days <= 2][:3]):  # só o que é de hoje, ontem e anteontem
             dd = (hoje - dia(a)).days
             q = "Hoje" if dd == 0 else "Ontem" if dd == 1 else f"No dia {dia(a).day}"
@@ -166,10 +166,10 @@ def radar(tmp, agora):
                 f"com {a['feridos']} {'ferido' if a['feridos'] == 1 else 'feridos'}" if a.get("feridos") else "sem feridos informados")
             P += [("sting", None), ("voz", R.voz(f"{q}, no quilômetro {int(float(a['km']))}, em {cid}: {tipo}, {vit}.", tmp, (V, W)[i % 2]))]
     else:
-        P.append(("voz", R.voz("Nos últimos sete dias, o Radar não registrou acidente na BR três, seis, cinco. Que continue assim!", tmp, W)))
+        P.append(("voz", R.voz("Nos últimos sete dias, o Radar não registrou acidente na BR três meia cinco. Que continue assim!", tmp, W)))
     m = datetime.strptime(desde, "%Y-%m-%d")
     P += [("sting", None), ("voz", R.voz(f"Desde o protesto de {m.day} de fevereiro, foram {len(ano)} acidentes e {mortos} mortes na rodovia. Pedágio sem obra, não!", tmp, V, R.MANCHETE)),
-          ("voz", R.voz("Acompanhe o mapa dos acidentes e cadastre-se para receber os alertas: movimento BR três, seis, cinco ponto com ponto bê érre. E na estrada, todo cuidado é pouco!", tmp, W))]
+          ("voz", R.voz("Acompanhe o mapa dos acidentes e cadastre-se para receber os alertas: movimento BR três meia cinco ponto com ponto bê érre. E na estrada, todo cuidado é pouco!", tmp, W))]
     return P
 
 
@@ -215,8 +215,7 @@ def humor():
     pasta = R.FONTE / "humor"
     pasta.mkdir(parents=True, exist_ok=True)
     cama, ass = R.ler(R.FONTE / "cama.mp3"), R.ler(R.FONTE / "vinhetas" / "assinatura-2.mp3")
-    _pop = R.AQUI.parent / "motor" / "trilhas" / "sfx" / "pop.mp3"
-    pop = R.nivel(R.ler(_pop), -24) if _pop.exists() else R.silencio(0.12)  # no GitHub não tem o efeito: fica uma pausa
+    pop = R.nivel(R.ler(R.AQUI.parent / "motor" / "trilhas" / "sfx" / "pop.mp3"), -24)
     L = []
     with tempfile.TemporaryDirectory() as tmp:
         for i, causo in enumerate(CAUSOS):

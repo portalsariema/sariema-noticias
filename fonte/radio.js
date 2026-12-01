@@ -279,13 +279,7 @@
     }
   }
 
-  async function proximos(qtd = 8) { // para o Painel da Rádio: o que toca agora e a seguir
-    if (!(await carregar())) return [];
-    return linha(4 * 3600).slice(0, qtd);
-  }
-
   window.SariemaRadio = {
-    proximos,
     ligar, desligar, alternar: () => (ligado ? desligar() : ligar(false)),
     pagina(w) { // a página de dentro mudou: atualiza o endereço e o título de fora
       try { history.replaceState(null, "", w.location.href); D.title = w.document.title; } catch (e) {}
