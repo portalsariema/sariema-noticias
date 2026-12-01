@@ -19,7 +19,7 @@ FONTE = AQUI / "fonte" / "radio"
 ORIG = AQUI / "radio-fonte"
 SR = 44100
 VOZ = "pt-BR-AntonioNeural"
-VOZ2 = "pt-BR-ThalitaMultilingualNeural"  # dupla de locutores: alternar deixa menos robótico
+VOZ2 = "pt-BR-FranciscaNeural"  # locutora: voz nativa do português do Brasil (a multilíngue puxava sotaque espanhol)
 TOM = dict(rate="+12%", pitch="+1Hz", volume="+10%")  # explicação: firme e clara (a pessoa achou o tom grave "cansado")
 MANCHETE = dict(rate="+18%", pitch="+4Hz", volume="+15%")  # manchete: ritmo e força de rádio jornalística
 BR = timezone(timedelta(hours=-3))
