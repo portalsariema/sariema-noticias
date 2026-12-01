@@ -45,7 +45,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - name: Baixar código
         uses: actions/checkout@v4
@@ -103,7 +103,7 @@ jobs:
       - name: Montar o Jornal da Sariema (rádio)
         if: steps.mudou.outputs.sim == '1' && hashFiles('radio.py') != ''
         continue-on-error: true
-        timeout-minutes: 6
+        timeout-minutes: 12
         run: |
           command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
           pip install --disable-pip-version-check -q edge-tts numpy
