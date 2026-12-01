@@ -78,7 +78,8 @@ function itemCampos(campos, d, antes = {}) {
     if (v && tp === "escolha" && !op.split("|").includes(v) && v !== antes[k]) throw new Aviso(`Escolha: ${nome}.`);
     if (v && tp === "cidade" && !DEF.cidades.includes(v)) throw new Aviso("Escolha a cidade.");
     if (v && tp === "cor" && !/^#[0-9a-f]{6}$/i.test(v)) throw new Aviso(`Confira a cor: ${nome}.`);
-    if (v && tp === "numero" && !/^\d{1,9}([.,]\d{1,2})?$/.test(v)) throw new Aviso(`${nome}: só números.`);
+    if (v && tp === "numero" && (k === "pagina_fb" || k === "id_ig") && !/^\\d{5,25}$/.test(v)) throw new Aviso(`${nome}: informe um ID com 5 a 25 dígitos.`);
+    else if (v && tp === "numero" && !/^\\d{1,9}([.,]\\d{1,2})?$/.test(v)) throw new Aviso(`${nome}: só números.`);
     n[k] = v;
   }
   if (n.ate && n.data && n.ate < n.data) throw new Aviso("A data final está antes do começo.");
