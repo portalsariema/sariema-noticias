@@ -1,214 +1,6 @@
 {
  "musicas": [
   {
-   "f": "musicas/newer-wave.mp3",
-   "t": "Newer Wave",
-   "a": "Kevin MacLeod",
-   "d": 171.69,
-   "l": "https://creativecommons.org/licenses/by/4.0/",
-   "p": "https://incompetech.com"
-  },
-  {
-   "f": "musicas/realizer.mp3",
-   "t": "Realizer",
-   "a": "Kevin MacLeod",
-   "d": 308.23,
-   "l": "https://creativecommons.org/licenses/by/4.0/",
-   "p": "https://incompetech.com"
-  },
-  {
-   "f": "musicas/fantasia-fantasia.mp3",
-   "t": "Fantasia Fantasia",
-   "a": "Kevin MacLeod",
-   "d": 147.64,
-   "l": "https://creativecommons.org/licenses/by/4.0/",
-   "p": "https://incompetech.com"
-  },
-  {
-   "f": "musicas/loopster.mp3",
-   "t": "Loopster",
-   "a": "Kevin MacLeod",
-   "d": 181.67,
-   "l": "https://creativecommons.org/licenses/by/4.0/",
-   "p": "https://incompetech.com"
-  },
-  {
-   "f": "musicas/miami-nights-extended-theme.mp3",
-   "t": "Miami Nights - Extended Theme",
-   "a": "Kevin MacLeod",
-   "d": 197.14,
-   "l": "https://creativecommons.org/licenses/by/4.0/",
-   "p": "https://incompetech.com"
-  },
-  {
-   "f": "musicas/wepa.mp3",
-   "t": "Wepa",
-   "a": "Kevin MacLeod",
-   "d": 192.8,
-   "l": "https://creativecommons.org/licenses/by/4.0/",
-   "p": "https://incompetech.com"
-  },
-  {
-   "f": "musicas/pookatori-and-friends.mp3",
-   "t": "Pookatori and Friends",
-   "a": "Kevin MacLeod",
-   "d": 247.78,
-   "l": "https://creativecommons.org/licenses/by/4.0/",
-   "p": "https://incompetech.com"
-  },
-  {
-   "f": "musicas/super-power-cool-dude.mp3",
-   "t": "Super Power Cool Dude",
-   "a": "Kevin MacLeod",
-   "d": 230.52,
-   "l": "https://creativecommons.org/licenses/by/4.0/",
-   "p": "https://incompetech.com"
-  },
-  {
-   "f": "musicas/funky-chunk.mp3",
-   "t": "Funky Chunk",
-   "a": "Kevin MacLeod",
-   "d": 235.71,
-   "l": "https://creativecommons.org/licenses/by/4.0/",
-   "p": "https://incompetech.com"
-  },
-  {
-   "f": "musicas/montauk-point.mp3",
-   "t": "Montauk Point",
-   "a": "Kevin MacLeod",
-   "d": 214.05,
-   "l": "https://creativecommons.org/licenses/by/4.0/",
-   "p": "https://incompetech.com"
-  },
-  {
-   "f": "musicas/happy-bee.mp3",
-   "t": "Happy Bee",
-   "a": "Kevin MacLeod",
-   "d": 300.14,
-   "l": "https://creativecommons.org/licenses/by/4.0/",
-   "p": "https://incompetech.com"
-  },
-  {
-   "f": "musicas/disco-con-tutti.mp3",
-   "t": "Disco con Tutti",
-   "a": "Kevin MacLeod",
-   "d": 234.81,
-   "l": "https://creativecommons.org/licenses/by/4.0/",
-   "p": "https://incompetech.com"
-  },
-  {
-   "f": "musicas/electrodoodle.mp3",
-   "t": "Electrodoodle",
-   "a": "Kevin MacLeod",
-   "d": 165.65,
-   "l": "https://creativecommons.org/licenses/by/4.0/",
-   "p": "https://incompetech.com"
-  },
-  {
-   "f": "musicas/beachfront-celebration.mp3",
-   "t": "Beachfront Celebration",
-   "a": "Kevin MacLeod",
-   "d": 184.84,
-   "l": "https://creativecommons.org/licenses/by/4.0/",
-   "p": "https://incompetech.com"
-  },
-  {
-   "f": "musicas/got-funk.mp3",
-   "t": "Got Funk",
-   "a": "Kevin MacLeod",
-   "d": 278.13,
-   "l": "https://creativecommons.org/licenses/by/4.0/",
-   "p": "https://incompetech.com"
-  },
-  {
-   "f": "musicas/overcast.mp3",
-   "t": "Overcast",
-   "a": "Kevin MacLeod",
-   "d": 224.02,
-   "l": "https://creativecommons.org/licenses/by/4.0/",
-   "p": "https://incompetech.com"
-  },
-  {
-   "f": "musicas/presenterator.mp3",
-   "t": "Presenterator",
-   "a": "Kevin MacLeod",
-   "d": 252.42,
-   "l": "https://creativecommons.org/licenses/by/4.0/",
-   "p": "https://incompetech.com"
-  },
-  {
-   "f": "musicas/i-feel-you.mp3",
-   "t": "I Feel You",
-   "a": "Kevin MacLeod",
-   "d": 184.74,
-   "l": "https://creativecommons.org/licenses/by/4.0/",
-   "p": "https://incompetech.com"
-  },
-  {
-   "f": "musicas/motivator.mp3",
-   "t": "Motivator",
-   "a": "Kevin MacLeod",
-   "d": 235.84,
-   "l": "https://creativecommons.org/licenses/by/4.0/",
-   "p": "https://incompetech.com"
-  },
-  {
-   "f": "musicas/funkorama.mp3",
-   "t": "Funkorama",
-   "a": "Kevin MacLeod",
-   "d": 198.92,
-   "l": "https://creativecommons.org/licenses/by/4.0/",
-   "p": "https://incompetech.com"
-  },
-  {
-   "f": "musicas/enter-the-party.mp3",
-   "t": "Enter the Party",
-   "a": "Kevin MacLeod",
-   "d": 183.77,
-   "l": "https://creativecommons.org/licenses/by/4.0/",
-   "p": "https://incompetech.com"
-  },
-  {
-   "f": "musicas/verano-sensual.mp3",
-   "t": "Verano Sensual",
-   "a": "Kevin MacLeod",
-   "d": 298.68,
-   "l": "https://creativecommons.org/licenses/by/4.0/",
-   "p": "https://incompetech.com"
-  },
-  {
-   "f": "musicas/paradise-found.mp3",
-   "t": "Paradise Found",
-   "a": "Kevin MacLeod",
-   "d": 184.18,
-   "l": "https://creativecommons.org/licenses/by/4.0/",
-   "p": "https://incompetech.com"
-  },
-  {
-   "f": "musicas/island-meet-and-greet.mp3",
-   "t": "Island Meet and Greet",
-   "a": "Kevin MacLeod",
-   "d": 212.07,
-   "l": "https://creativecommons.org/licenses/by/4.0/",
-   "p": "https://incompetech.com"
-  },
-  {
-   "f": "musicas/welcome-to-the-show.mp3",
-   "t": "Welcome to the Show",
-   "a": "Kevin MacLeod",
-   "d": 278.16,
-   "l": "https://creativecommons.org/licenses/by/4.0/",
-   "p": "https://incompetech.com"
-  },
-  {
-   "f": "musicas/electro-cabello.mp3",
-   "t": "Electro Cabello",
-   "a": "Kevin MacLeod",
-   "d": 188.25,
-   "l": "https://creativecommons.org/licenses/by/4.0/",
-   "p": "https://incompetech.com"
-  },
-  {
    "f": "musicas/madam-snowflake-come-inside.mp3",
    "t": "Come Inside",
    "a": "Madam Snowflake",
@@ -919,6 +711,314 @@
    "d": 156.47,
    "l": "http://creativecommons.org/licenses/by/2.5/",
    "p": "https://ccmixter.org/files/mizzlerocks/20437"
+  },
+  {
+   "f": "musicas/01-diferentao.mp3",
+   "t": "DIFERENTÃO",
+   "a": "Rádio Sariema",
+   "d": 149.0,
+   "nova": true
+  },
+  {
+   "f": "musicas/02-o-choro-e-livre.mp3",
+   "t": "O CHORO É LIVRE",
+   "a": "Rádio Sariema",
+   "d": 235.9,
+   "nova": true
+  },
+  {
+   "f": "musicas/03-ele-sou-eu.mp3",
+   "t": "ELE SOU EU",
+   "a": "Rádio Sariema",
+   "d": 190.94,
+   "nova": true
+  },
+  {
+   "f": "musicas/04-genio-azul-part-angelino.mp3",
+   "t": "GÊNIO AZUL PART ANGELINO",
+   "a": "Rádio Sariema",
+   "d": 130.33,
+   "nova": true
+  },
+  {
+   "f": "musicas/05-cunhado-coracao-boco.mp3",
+   "t": "CUNHADO - CORAÇÃO BOCÓ",
+   "a": "Rádio Sariema",
+   "d": 173.53,
+   "nova": true
+  },
+  {
+   "f": "musicas/06-casalzinho.mp3",
+   "t": "CASALZINHO",
+   "a": "Rádio Sariema",
+   "d": 143.12,
+   "nova": true
+  },
+  {
+   "f": "musicas/07-baby-me-atende.mp3",
+   "t": "BABY ME ATENDE",
+   "a": "Rádio Sariema",
+   "d": 199.07,
+   "nova": true
+  },
+  {
+   "f": "musicas/08-pagodes.mp3",
+   "t": "PAGODES",
+   "a": "Rádio Sariema",
+   "d": 502.24,
+   "nova": true
+  },
+  {
+   "f": "musicas/09-dog-part-matheus-marcolino.mp3",
+   "t": "DOG PART MATHEUS MARCOLINO",
+   "a": "Rádio Sariema",
+   "d": 135.05,
+   "nova": true
+  },
+  {
+   "f": "musicas/10-to-virando-vicio.mp3",
+   "t": "TÔ VIRANDO VÍCIO",
+   "a": "Rádio Sariema",
+   "d": 131.37,
+   "nova": true
+  },
+  {
+   "f": "musicas/11-bora-conquistar-o-mundo.mp3",
+   "t": "BORA CONQUISTAR O MUNDO",
+   "a": "Rádio Sariema",
+   "d": 260.07,
+   "nova": true
+  },
+  {
+   "f": "musicas/13-ninguem.mp3",
+   "t": "NINGUÉM",
+   "a": "Rádio Sariema",
+   "d": 162.93,
+   "nova": true
+  },
+  {
+   "f": "musicas/14-prisioneiro-part-guga-nandes.mp3",
+   "t": "PRISIONEIRO PART GUGA NANDES",
+   "a": "Rádio Sariema",
+   "d": 171.35,
+   "nova": true
+  },
+  {
+   "f": "musicas/15-raio-x-part-carol-biazin.mp3",
+   "t": "RAIO X PART CAROL BIAZIN",
+   "a": "Rádio Sariema",
+   "d": 184.82,
+   "nova": true
+  },
+  {
+   "f": "musicas/16-nao-vai-embora-part-luiza-sonza.mp3",
+   "t": "NÃO VAI EMBORA PART LUÍZA SONZA",
+   "a": "Rádio Sariema",
+   "d": 201.76,
+   "nova": true
+  },
+  {
+   "f": "musicas/adriana-i-love-you-baby.mp3",
+   "t": "I LOVE YOU BABY",
+   "a": "ADRIANA",
+   "d": 259.33,
+   "nova": true
+  },
+  {
+   "f": "musicas/antonio-marcos-e-voce-ainda-diz-que-eu-nao-te-amo.mp3",
+   "t": "E VOCE AINDA DIZ QUE EU NÃO TE AMO",
+   "a": "ANTONIO MARCOS",
+   "d": 225.3,
+   "nova": true
+  },
+  {
+   "f": "musicas/araketu-amantes.mp3",
+   "t": "AMANTES",
+   "a": "ARAKETU",
+   "d": 295.62,
+   "nova": true
+  },
+  {
+   "f": "musicas/araketu-mal-acostumado.mp3",
+   "t": "MAL ACOSTUMADO",
+   "a": "ARAKETU",
+   "d": 264.41,
+   "nova": true
+  },
+  {
+   "f": "musicas/amado-batista-seresteiro-das-noites.mp3",
+   "t": "Amado Batista Seresteiro Das Noites",
+   "a": "Rádio Sariema",
+   "d": 257.76,
+   "nova": true
+  },
+  {
+   "f": "musicas/amado-batista-tum-tum-de-saudade.mp3",
+   "t": "Amado Batista Tum Tum De Saudade",
+   "a": "Rádio Sariema",
+   "d": 191.94,
+   "nova": true
+  },
+  {
+   "f": "musicas/amado-batista-vidas-na-contra-mao.mp3",
+   "t": "Amado Batista Vidas Na Contra Mão",
+   "a": "Rádio Sariema",
+   "d": 243.79,
+   "nova": true
+  },
+  {
+   "f": "musicas/antonio-marcos-corpo-e-alma.mp3",
+   "t": "Antonio Marcos Corpo e Alma",
+   "a": "Rádio Sariema",
+   "d": 253.39,
+   "nova": true
+  },
+  {
+   "f": "musicas/desejo-de-menina-diga-sim-pra-mim.mp3",
+   "t": "Diga sim pra mim",
+   "a": "DESEJO DE MENINA",
+   "d": 221.11,
+   "nova": true
+  },
+  {
+   "f": "musicas/fafa-de-belem-chorando-se-foi.mp3",
+   "t": "Chorando Se Foi",
+   "a": "FAFÁ DE BELÉM",
+   "d": 198.12,
+   "nova": true
+  },
+  {
+   "f": "musicas/fagner-retrovisor.mp3",
+   "t": "RETROVISOR",
+   "a": "FAGNER",
+   "d": 306.4,
+   "nova": true
+  },
+  {
+   "f": "musicas/jane-herondy-nao-se-va.mp3",
+   "t": "JANE & HERONDY NÃO SE VÁ",
+   "a": "Rádio Sariema",
+   "d": 252.9,
+   "nova": true
+  },
+  {
+   "f": "musicas/jose-augusto-meu-primeiro-amor.mp3",
+   "t": "Meu Primeiro Amor",
+   "a": "JOSÉ AUGUSTO",
+   "d": 230.32,
+   "nova": true
+  },
+  {
+   "f": "musicas/joanna-mal-acostumada.mp3",
+   "t": "Mal Acostumada",
+   "a": "Joanna",
+   "d": 318.64,
+   "nova": true
+  },
+  {
+   "f": "musicas/joanna-amanha-talvez.mp3",
+   "t": "Joanna Amanhã Talvez",
+   "a": "Rádio Sariema",
+   "d": 243.6,
+   "nova": true
+  },
+  {
+   "f": "musicas/joanna-eu-estou-bem-04-mensagem-pra-voce.mp3",
+   "t": "Joanna-Eu estou bem-04-Mensagem pra você",
+   "a": "Rádio Sariema",
+   "d": 250.53,
+   "nova": true
+  },
+  {
+   "f": "musicas/joanna-momentos-ao-vivo-10-to-fazendo-falta.mp3",
+   "t": "Joanna-Momentos ao Vivo-10-Tô Fazendo Falta",
+   "a": "Rádio Sariema",
+   "d": 256.62,
+   "nova": true
+  },
+  {
+   "f": "musicas/joanna-o-melhor-de-02-alma-coracao-e-vida.mp3",
+   "t": "Joanna-O Melhor de-02-Alma, Coração e Vida",
+   "a": "Rádio Sariema",
+   "d": 250.92,
+   "nova": true
+  },
+  {
+   "f": "musicas/joanna-o-melhor-de-07-nos-bailes-da-vida.mp3",
+   "t": "Joanna-O Melhor de-07-Nos Bailes da Vida",
+   "a": "Rádio Sariema",
+   "d": 184.64,
+   "nova": true
+  },
+  {
+   "f": "musicas/joanna-o-melhor-de-08-a-vida-virou-paixao.mp3",
+   "t": "Joanna-O Melhor de-08-A Vida Virou Paixão",
+   "a": "Rádio Sariema",
+   "d": 233.8,
+   "nova": true
+  },
+  {
+   "f": "musicas/joanna-o-melhor-de-11-meu-primeiro-amor.mp3",
+   "t": "Joanna-O Melhor de-11-Meu Primeiro Amor",
+   "a": "Rádio Sariema",
+   "d": 230.55,
+   "nova": true
+  },
+  {
+   "f": "musicas/katia-qualquer-jeito.mp3",
+   "t": "KATIA Qualquer jeito",
+   "a": "Rádio Sariema",
+   "d": 244.11,
+   "nova": true
+  },
+  {
+   "f": "musicas/katia-lembrancas.mp3",
+   "t": "KÁTIA Lembranças",
+   "a": "Rádio Sariema",
+   "d": 218.94,
+   "nova": true
+  },
+  {
+   "f": "musicas/leonardo-quando-chegar-o-amanha.mp3",
+   "t": "QUANDO CHEGAR O AMANHÃ",
+   "a": "LEONARDO",
+   "d": 195.29,
+   "nova": true
+  },
+  {
+   "f": "musicas/luan-vanessa-quatro-semanas-de-amor.mp3",
+   "t": "QUATRO SEMANAS DE AMOR",
+   "a": "LUAN & VANESSA",
+   "d": 184.34,
+   "nova": true
+  },
+  {
+   "f": "musicas/marcio-greyck-aparencias.mp3",
+   "t": "Aparencias",
+   "a": "MARCIO GREYCK",
+   "d": 238.19,
+   "nova": true
+  },
+  {
+   "f": "musicas/menino-de-rua-jorge-de-altinho.mp3",
+   "t": "Jorge de Altinho",
+   "a": "MENINO DE RUA",
+   "d": 247.3,
+   "nova": true
+  },
+  {
+   "f": "musicas/moraes-moreira-sintonia.mp3",
+   "t": "SINTONIA",
+   "a": "MORAES MOREIRA",
+   "d": 273.04,
+   "nova": true
+  },
+  {
+   "f": "musicas/peninha-amo-voce.mp3",
+   "t": "AMO VOCE",
+   "a": "PENINHA",
+   "d": 234.59,
+   "nova": true
   }
  ],
  "vinhetas": {
