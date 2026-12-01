@@ -19,6 +19,7 @@ FONTE = AQUI / "fonte" / "radio"
 ORIG = AQUI / "radio-fonte"
 SR = 44100
 VOZ = "pt-BR-AntonioNeural"
+VOZ2 = "pt-BR-ThalitaMultilingualNeural"  # dupla de locutores: alternar deixa menos robótico
 TOM = dict(rate="+12%", pitch="+1Hz", volume="+10%")  # explicação: firme e clara (a pessoa achou o tom grave "cansado")
 MANCHETE = dict(rate="+18%", pitch="+4Hz", volume="+15%")  # manchete: ritmo e força de rádio jornalística
 BR = timezone(timedelta(hours=-3))
@@ -39,11 +40,11 @@ def ler(arq, ini=0.0, dur=None):
     return np.frombuffer(b, np.float32).reshape(-1, 2).copy()
 
 
-def gravar(x, arq, kbps=96):
+def gravar(x, arq, kbps=96, mono=False):
     arq = Path(arq)
     arq.parent.mkdir(parents=True, exist_ok=True)
     x = np.tanh(x * 1.1) / 1.1  # segura os picos sem estalo
-    cmd = [ffmpeg(), "-v", "error", "-y", "-f", "f32le", "-ac", "2", "-ar", str(SR), "-i", "-", "-c:a", "libmp3lame", "-b:a", f"{kbps}k", str(arq)]
+    cmd = [ffmpeg(), "-v", "error", "-y", "-f", "f32le", "-ac", "2", "-ar", str(SR), "-i", "-", *(["-ac", "1", "-ar", "22050"] if mono else []), "-c:a", "libmp3lame", "-b:a", f"{kbps}k", str(arq)]
     subprocess.run(cmd, input=x.astype(np.float32).tobytes(), check=True)
     return round(len(x) / SR, 2)
 
@@ -144,7 +145,11 @@ def preparar(so_horas=False):
     FONTE.mkdir(parents=True, exist_ok=True)
     if so_horas:
         meta = json.loads((FONTE / "radio.json").read_text("utf-8"))
-        meta["horas"] = horas()
+        meta["relogio"], meta["chamadas"] = relogio(), chamadas()
+        gravar(np.concatenate([sariema(), bipes()]), FONTE / "bipes.mp3", 96)
+        meta["bipes"] = dict(f="bipes.mp3", d=round(len(sariema()) / SR + len(bipes()) / SR, 2))
+        for k in ("horas", "meias"):
+            meta.pop(k, None)
         (FONTE / "radio.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), "utf-8")
         return
     # músicas
@@ -160,13 +165,13 @@ def preparar(so_horas=False):
     # cama do jornal: trecho de "Presenterator", baixo
     cama = ler(ORIG / "originais" / "Presenterator.mp3", 20, 120)
     gravar(rampa(nivel(cama, -18), 1, 1), FONTE / "cama.mp3", 80)
-    # sting entre as notícias (efeitos CC0 do kit, Kenney.nl)
+    # sting entre as notícias: whoosh do kit (CC0, Kenney.nl) + grito curto da sariema (Zyoute, CC BY-SA 4.0)
     sfx = AQUI.parent / "motor" / "trilhas" / "sfx"
-    a, b = ler(sfx / "whoosh-curto.mp3"), ler(sfx / "pulso.mp3")
-    n = max(len(a), len(b) + int(SR * 0.12))
+    a, g = ler(sfx / "whoosh-curto.mp3"), aparar(ler(AQUI / "fonte" / "som" / "grito.mp3"))[: int(SR * 0.9)]
+    n = max(len(a), len(g) + int(SR * 0.08))
     s = np.zeros((n, 2), np.float32)
     s[: len(a)] += nivel(a, -22)
-    s[int(SR * 0.12): int(SR * 0.12) + len(b)] += nivel(b, -20)
+    s[int(SR * 0.08): int(SR * 0.08) + len(g)] += rampa(nivel(g, -21), 0.01, 0.25)
     gravar(rampa(s, 0, 0.1), FONTE / "sting.mp3", 96)
     # vinhetas do vídeo, limpas
     vid = ORIG / "video-vinhetas" / "video.mp4"
@@ -177,21 +182,108 @@ def preparar(so_horas=False):
         d = gravar(x, FONTE / "vinhetas" / f"{k}.mp3", 128)
         vinhetas[k] = dict(f=f"vinhetas/{k}.mp3", d=d, t=txt)
         print("vinheta", k, d)
-    meta = dict(musicas=musicas, vinhetas=vinhetas, horas=horas(),
-                credito='Músicas: Kevin MacLeod (incompetech.com), licença CC BY 4.0. Vinhetas: "Cantou na Sariema". Voz automática.')
+    gravar(np.concatenate([sariema(), bipes()]), FONTE / "bipes.mp3", 96)
+    meta = dict(musicas=musicas, vinhetas=vinhetas, relogio=relogio(), chamadas=chamadas(), bipes=dict(f="bipes.mp3", d=round(len(sariema()) / SR + len(bipes()) / SR, 2)),
+                credito='Músicas: Kevin MacLeod (incompetech.com), licença CC BY 4.0. Canto da sariema: gravação de Zyoute (Wikimedia Commons), CC BY-SA 4.0. Vinhetas: "Cantou na Sariema". Locução automática.')
     (FONTE / "radio.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), "utf-8")
     print("pronto:", len(musicas), "músicas,", round(sum(m["d"] for m in musicas) / 60), "min")
 
 
+HORA = {0: "meia-noite", 1: "uma", 2: "duas", 12: "meio-dia", 21: "vinte e uma", 22: "vinte e duas"}
+saudacao = lambda h: "Bom dia" if 5 <= h < 12 else "Boa tarde" if 12 <= h < 18 else "Boa noite"
+
+
+def sariema(seg=1.3):
+    return rampa(nivel(aparar(ler(AQUI / "fonte" / "som" / "chamado.mp3"))[: int(SR * seg)], -19), 0.01, 0.3)
+
+
 def horas():
-    """Hora certa (24 trechos): bipes + "São dez horas em Coromandel. Está no ar o Jornal da Sariema!"."""
+    """Hora certa da hora cheia (24 trechos): sariema + bipes + "Bom dia! São dez horas em Coromandel! Está no ar o Jornal da Sariema!"."""
     with tempfile.TemporaryDirectory() as tmp:
         H = {}
         for h in range(24):
-            nome = {0: "É meia-noite", 12: "É meio-dia", 1: "É uma hora"}.get(h) or f"São {h} horas"
-            x = np.concatenate([bipes(), voz(f"{nome} em Coromandel!", tmp, tom=MANCHETE), silencio(0.12), voz("Está no ar o Jornal da Sariema!", tmp, tom=MANCHETE), silencio(0.2)])
+            nome = "É " + HORA[h] if h in (0, 12) else "É uma hora" if h == 1 else f"São {HORA.get(h, h)} horas"
+            x = np.concatenate([sariema(), bipes(), voz(f"{saudacao(h)}! {nome} em Coromandel!", tmp, tom=MANCHETE), silencio(0.1), voz("Está no ar o Jornal da Sariema!", tmp, VOZ2, MANCHETE), silencio(0.2)])
             H[f"{h:02d}"] = gravar(x, FONTE / "horas" / f"{h:02d}.mp3", 96)
         return H
+
+
+def meias():
+    """Hora certa da meia hora: "Dez e meia em Coromandel! Você está ouvindo a Rádio Sariema."."""
+    with tempfile.TemporaryDirectory() as tmp:
+        M = {}
+        for h in range(24):
+            nome = {0: "Meia-noite e meia", 12: "Meio-dia e meia"}.get(h) or f"{str(HORA.get(h, h)).capitalize()} e meia"
+            v = (VOZ, VOZ2)[h % 2]
+            x = np.concatenate([sariema(1.0), voz(f"{nome} em Coromandel!", tmp, v, MANCHETE), silencio(0.08), voz("Você está ouvindo a Rádio Sariema.", tmp, v), silencio(0.25)])
+            M[f"{h:02d}"] = gravar(x, FONTE / "meias" / f"{h:02d}.mp3", 96)
+        return M
+
+
+def hora_falada(h, m):
+    H = {0: "Meia-noite", 12: "Meio-dia"}.get(h) or str(HORA.get(h, h)).capitalize()
+    if m == 0:
+        return f"{H} em ponto" if h in (0, 12) else f"{H} {'hora' if h == 1 else 'horas'} em ponto"
+    return f"{H} e um minuto" if m == 1 else f"{H} e {m}"
+
+
+async def _lote(itens, voz_, tom, n=8):
+    import edge_tts
+    sem = asyncio.Semaphore(n)
+    async def um(txt, arq):
+        async with sem:
+            for k in range(4):
+                try:
+                    return await edge_tts.Communicate(falar_texto(txt), voz_, **tom).save(str(arq))
+                except Exception:
+                    await asyncio.sleep(1 + k)
+            raise RuntimeError("voz falhou: " + txt)
+    await asyncio.gather(*(um(t, a) for t, a in itens))
+
+
+def relogio():
+    """Hora certa de cada minuto do dia: 24 arquivos (um por hora) com 60 falas e silêncio entre elas.
+    O player toca o trecho do minuto certo. Ex.: "Dez e vinte e sete, em Coromandel!"."""
+    R = {}
+    with tempfile.TemporaryDirectory() as tmp:
+        for h in range(24):
+            itens = [(f"{hora_falada(h, m)}, em Coromandel!", Path(tmp) / f"{h}-{m}.mp3") for m in range(60)]
+            asyncio.run(_lote(itens, (VOZ, VOZ2)[h % 2], MANCHETE))
+            pedacos, marcas, t = [], [], 0.0
+            for _, arq in itens:
+                x = nivel(aparar(ler(arq)), -16)
+                marcas.append([round(t, 2), round(len(x) / SR, 2)])
+                pedacos += [x, silencio(0.8)]
+                t += len(x) / SR + 0.8
+            gravar(np.concatenate(pedacos), FONTE / "relogio" / f"{h:02d}.mp3", 32, mono=True)
+            R[f"{h:02d}"] = marcas
+            print("relógio", h)
+    return R
+
+
+CHAMADAS = [
+    "Siga a Sariema Notícias no Instagram: arroba sariema notícias! É lá que as notícias de Coromandel e da região chegam primeiro.",
+    "Curta a página da Sariema Notícias no Facebook, e compartilhe com quem é daqui. Notícia boa é notícia que corre!",
+    "Viu alguma coisa acontecendo na sua cidade? Grava, fotografa e manda pelo WhatsApp da Sariema: trinta e quatro... nove... vinte, zero quatro... trinta e sete, dezessete!",
+    "Notícia de Coromandel e região, a qualquer hora: sariema ponto com ponto bê érre. Entra lá, e baixa o aplicativo!",
+    "Quer anunciar a sua empresa para toda a região? Fale com a Sariema Notícias: sariema ponto com ponto bê érre, na página Anuncie.",
+]
+
+
+def chamadas():
+    """Chamadas da casa: sariema + voz sobre a cama + assinatura "Cantou na Sariema, virou notícia"."""
+    cama, ass = ler(FONTE / "cama.mp3"), ler(FONTE / "vinhetas" / "assinatura.mp3")
+    C = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for i, txt in enumerate(CHAMADAS):
+            fala = np.concatenate([silencio(0.5), voz(txt, tmp, (VOZ2, VOZ)[i % 2], MANCHETE), silencio(0.3)])
+            fundo = rampa(cama[int(SR * 30 * i) % len(cama):][: len(fala)] * 0.22, 0.3, 0.6)
+            if len(fundo) < len(fala):
+                fundo = np.pad(fundo, ((0, len(fala) - len(fundo)), (0, 0)))
+            x = np.concatenate([sariema(1.0), fala + fundo, ass])
+            d = gravar(x, FONTE / "chamadas" / f"{i + 1}.mp3", 96)
+            C.append(dict(f=f"chamadas/{i + 1}.mp3", d=d, t="Sariema Notícias", a=txt.split(":")[0].split("!")[0]))
+        return C
 
 
 # ---------- boletim (no GitHub) ----------
@@ -206,7 +298,7 @@ def frases(t, maximo=2):
     return " ".join(p[:maximo])
 
 
-def escolher(noticias, agora):
+def escolher(noticias, agora, total=8):
     def quando(n):
         try:
             return datetime.fromisoformat(n.get("data", "")[:16]).replace(tzinfo=BR)
@@ -215,17 +307,97 @@ def escolher(noticias, agora):
     L = [n for n in noticias if n.get("titulo") and n.get("status", "publicado") == "publicado" and n.get("editoria") != "publicidade"]
     L.sort(key=quando, reverse=True)
     recentes = [n for n in L if agora - quando(n) < timedelta(hours=36)]
-    return (recentes if len(recentes) >= 3 else L)[:5]
+    base = recentes if len(recentes) >= 3 else L
+    coro = [n for n in L if "Coromandel" in cidades_de(n) and agora - quando(n) < timedelta(days=4)][:3]  # Coromandel abre o jornal
+    return coro + [n for n in base if n not in coro][: total - len(coro)]
 
 
-def cidade_de(n):
+def cidades_de(n):
     c = n.get("cidades")
     if isinstance(c, str):
         c = re.findall(r"'([^']+)'", c) or [c]
-    return (c or [""])[0]
+    return list(c or [])
+
+
+def cidade_de(n):
+    c = cidades_de(n)
+    return "Coromandel" if "Coromandel" in c else (c or [""])[0]
+
+
+def resumo(n, limite=620):
+    """Coromandel: linha fina + começo da matéria, até uns 40 segundos, cortado no fim de uma frase."""
+    ps = [v for k, v in n.get("corpo") or [] if k == "p" and len(v) > 40]
+    txt, out = " ".join([str(n.get("linha") or "")] + ps[:4]), ""
+    for fr in re.split(r"(?<=[.!?])\s+", txt):
+        if len(out) + len(fr) > limite:
+            break
+        out += fr + " "
+    return out.strip() or frases(n.get("linha"), 2)
+
+
+GANCHO = ["Agora, em {c}.", "Em {c}.", "De {c}.", "Lá em {c}.", "Atenção, {c}."]
+
+
+def jornal(sel, tmp, completo=True, troca=False):
+    """Monta a fala do jornal. completo: resumo das de Coromandel; troca: inverte os locutores."""
+    A, B = (VOZ2, VOZ) if troca else (VOZ, VOZ2)
+    partes = []
+    tem_coro = any(cidade_de(n) == "Coromandel" for n in sel)
+    partes.append(("voz", voz("Está no ar o Jornal da Sariema! As notícias que importam para você, de Coromandel e de toda a região." + (" E a gente começa por Coromandel!" if tem_coro else ""), tmp, A, MANCHETE)))
+    for i, n in enumerate(sel):
+        v = (B, A)[i % 2]
+        cid = cidade_de(n)
+        t = n["titulo"].rstrip(".")
+        coro = cid == "Coromandel"
+        gancho = "" if (coro and i == 0) or not cid or cid.lower() in t.lower() else GANCHO[(i + troca) % len(GANCHO)].format(c=cid) + " "
+        corpo = resumo(n) if coro and completo else frases(n.get("linha"), 2 if completo else 1)
+        fonte = curta_fonte(n.get("fonte"))
+        if i and not coro and cidade_de(sel[i - 1]) == "Coromandel":
+            partes.append(("sting", None))
+            partes.append(("voz", voz("E agora, as notícias da região!", tmp, A, MANCHETE)))
+        partes.append(("sting", None))
+        partes.append(("voz", voz(gancho + t + ("!" if coro else "."), tmp, v, MANCHETE)))
+        if corpo:
+            partes.append(("pausa", 0.15))
+            partes.append(("voz", voz(corpo, tmp, v)))
+        if fonte and fonte.lower() not in ("sariema notícias", "redação sariema notícias"):
+            partes.append(("voz", voz(f"A informação é de: {fonte}.", tmp, v)))
+    partes.append(("sting", None))
+    partes.append(("voz", voz("A matéria completa está em sariema ponto com ponto bê érre. E siga a Sariema Notícias no Instagram e no Facebook!", tmp, B, MANCHETE)))
+    partes.append(("voz", voz("Viu alguma coisa acontecendo na sua cidade? Manda pro WhatsApp da Sariema: trinta e quatro... nove... vinte, zero quatro... trinta e sete, dezessete.", tmp, B)))
+    partes.append(("pausa", 0.2))
+    partes.append(("voz", voz("Você ouviu o Jornal da Sariema. Daqui a pouco, tem mais!", tmp, A, MANCHETE)))
+    return partes
+
+
+def mixar(partes):
+    """Vinheta de abertura, voz sobre a cama (que abaixa quando a voz entra), sting entre as notícias, assinatura no fim."""
+    sting = rampa(nivel(aparar(ler(FONTE / "sting.mp3")), -20), 0, 0.15) if (FONTE / "sting.mp3").exists() else silencio(0.4)
+    abertura = ler(FONTE / "vinhetas" / "abertura.mp3")
+    fala = []
+    for tipo, v in partes:
+        fala.append(v if tipo == "voz" else sting if tipo == "sting" else silencio(v))
+        if tipo == "voz":
+            fala.append(silencio(0.18))
+    fala = np.concatenate(fala)
+    cama = ler(FONTE / "cama.mp3")
+    cama = np.concatenate([cama] * int(np.ceil((len(fala) + SR * 3) / len(cama))))[: len(fala) + SR * 3]
+    env = np.convolve((np.abs(np.pad(fala, ((0, SR * 3), (0, 0)))).max(1) > 0.02).astype(float), np.ones(int(SR * 0.3)) / (SR * 0.3), "same")
+    cama = rampa(cama * (0.4 - 0.22 * np.clip(env * 3, 0, 1))[:, None], 1.2, 2.5)
+    miolo = cama.copy()
+    miolo[: len(fala)] += fala
+    ass = ler(FONTE / "vinhetas" / "assinatura.mp3")
+    c = int(SR * 0.3)
+    total = np.concatenate([abertura[:-c], np.zeros((c, 2), np.float32)])
+    total[-c:] += abertura[-c:]
+    k = int(SR * 1.5)
+    fim = np.concatenate([miolo[-k:], np.zeros((max(0, len(ass) - k), 2), np.float32)])
+    fim[: len(ass)] += ass
+    return np.concatenate([total, miolo[:-k], fim])
 
 
 def boletim(saida, rss=None):
+    """Dois jornais de uns 4 a 5 minutos, que se alternam na grade: o completo (Coromandel com resumo) e o giro."""
     agora = datetime.now(BR)
     if rss:
         import urllib.request
@@ -239,58 +411,20 @@ def boletim(saida, rss=None):
     sel = escolher(noticias, agora)
     if not sel:
         sys.exit("ERRO: nenhuma matéria para o jornal")
-    with tempfile.TemporaryDirectory() as tmp:
-        partes, manchetes = [], []
-        partes.append(("voz", voz("Estas são as principais notícias de Coromandel, do Alto Paranaíba, do Triângulo e do Noroeste de Minas.", tmp)))
-        for i, n in enumerate(sel):
-            cid = cidade_de(n)
-            t = n["titulo"].rstrip(".")
-            texto = f"{cid}. {t}." if cid and cid.lower() not in t.lower() else f"{t}."
-            corpo = frases(n.get("linha"), 2)
-            fonte = curta_fonte(n.get("fonte"))
-            partes.append(("sting", None))
-            partes.append(("voz", voz(texto, tmp, tom=MANCHETE)))
-            if corpo:
-                partes.append(("pausa", 0.25))
-                partes.append(("voz", voz(corpo, tmp)))
-            if fonte and fonte.lower() not in ("sariema notícias", "redação sariema notícias"):
-                partes.append(("pausa", 0.2))
-                partes.append(("voz", voz(f"Fonte: {fonte}.", tmp)))
-            link = n.get("link") or f"{SITE}/noticia/{n.get('slug', '')}/"
-            manchetes.append(dict(t=n["titulo"], u=link, c=cid))
-        partes.append(("sting", None))
-        partes.append(("voz", voz("A matéria completa de cada notícia está em sariema ponto com ponto bê érre. Viu alguma coisa acontecendo na sua cidade? Mande para a Sariema pelo WhatsApp: trinta e quatro... nove... vinte, zero quatro... trinta e sete, dezessete.", tmp)))
-        partes.append(("pausa", 0.3))
-        partes.append(("voz", voz("Você ouviu o Jornal da Sariema. Daqui a uma hora, tem mais.", tmp)))
-    # mixagem: vinheta de abertura, voz sobre a cama baixa, sting entre as notícias, assinatura no fim
-    sting = rampa(nivel(aparar(ler(AQUI / "fonte" / "radio" / "sting.mp3")), -20), 0, 0.15) if (AQUI / "fonte" / "radio" / "sting.mp3").exists() else silencio(0.4)
-    abertura = ler(FONTE / "vinhetas" / "abertura.mp3")
-    fala = []
-    for tipo, v in partes:
-        fala.append(v if tipo == "voz" else sting if tipo == "sting" else silencio(v))
-        if tipo == "voz":
-            fala.append(silencio(0.18))
-    fala = np.concatenate(fala)
-    cama = ler(FONTE / "cama.mp3")
-    reps = int(np.ceil((len(fala) + SR * 3) / len(cama)))
-    cama = np.concatenate([cama] * reps)[: len(fala) + SR * 3]
-    env = np.convolve((np.abs(np.pad(fala, ((0, SR * 3), (0, 0)))).max(1) > 0.02).astype(float), np.ones(int(SR * 0.3)) / (SR * 0.3), "same")
-    cama = rampa(cama * (0.4 - 0.22 * np.clip(env * 3, 0, 1))[:, None], 1.2, 2.5)  # a música abaixa quando a voz entra
-    miolo = cama.copy()
-    miolo[: len(fala)] += fala
-    assinatura = ler(FONTE / "vinhetas" / "assinatura.mp3")
-    # a abertura cruza com o começo da cama
-    total = np.concatenate([abertura[: -int(SR * 0.3)], np.zeros((int(SR * 0.3), 2), np.float32)])
-    total[-int(SR * 0.3):] += abertura[-int(SR * 0.3):]
-    x = np.concatenate([total, miolo[: -int(SR * 1.5)]])
-    fim = np.concatenate([miolo[-int(SR * 1.5):], np.zeros((len(assinatura) - int(SR * 1.5), 2), np.float32)]) if len(assinatura) > SR * 1.5 else miolo[-int(SR * 1.5):]
-    fim[: len(assinatura)] += assinatura
-    x = np.concatenate([x, fim])
+    coro = [n for n in sel if cidade_de(n) == "Coromandel"]
+    resto = [n for n in escolher(noticias, agora, 14) if n not in sel and cidade_de(n) != "Coromandel"]
+    sel2 = coro + (resto[:6] if len(resto) >= 3 else [n for n in sel if n not in coro][::-1])
     saida = Path(saida)
-    d = gravar(x, saida / "boletim.mp3", 96)
-    (saida / "boletim.json").write_text(json.dumps(dict(d=d, gerado=agora.isoformat(timespec="minutes"), manchetes=manchetes), ensure_ascii=False), "utf-8")
-    print("jornal:", d, "s,", len(manchetes), "notícias")
-
+    saida.mkdir(parents=True, exist_ok=True)
+    out = dict(gerado=agora.isoformat(timespec="minutes"))
+    with tempfile.TemporaryDirectory() as tmp:
+        for k, s, completo in (("a", sel, True), ("b", sel2, False)):
+            nome = "boletim.mp3" if k == "a" else "boletim2.mp3"
+            d = gravar(mixar(jornal(s, tmp, completo, troca=k == "b")), saida / nome, 96)
+            out[k] = dict(f=nome, d=d, manchetes=[dict(t=n["titulo"], u=n.get("link") or f"{SITE}/noticia/{n.get('slug', '')}/", c=cidade_de(n)) for n in s])
+            print("jornal", k, d, "s,", len(s), "notícias")
+    out.update(d=out["a"]["d"], manchetes=out["a"]["manchetes"])
+    (saida / "boletim.json").write_text(json.dumps(out, ensure_ascii=False), "utf-8")
 
 def html_texto(t):
     import html

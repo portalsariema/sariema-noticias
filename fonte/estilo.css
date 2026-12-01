@@ -132,3 +132,7 @@ body:has(.vaga-rodape:not([hidden])) .radiof{bottom:96px}
 .rtopo button:focus-visible,.rmais:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .radiof{display:none}.radio-on .radiof{display:flex}
 @media (max-width:760px){.rtopo .caixa{gap:8px}.restado,.rmais,.rlive em{display:none}.rjornal{margin-left:auto;padding:6px 12px}.rtopo{font-size:.8rem}}
+.moldura{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:30;background:var(--fundo)}
+.com-moldura body>*:not(.moldura):not(.radiof){display:none!important}
+.com-moldura body{overflow:hidden}
+.na-moldura .radiof{display:none!important}
