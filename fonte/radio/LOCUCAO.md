@@ -15,6 +15,52 @@ A Rádio Sariema combina música brasileira com informação jornalística. A lo
 
 A voz definitiva deve ser escolhida por audição e teste com textos reais. A descrição acima é direção de produção, não uma afirmação de que já exista uma voz licenciada ou contratada.
 
+## Opções gratuitas para avaliação
+
+### 1. Tiny Voca PT-BR — candidato para operação local
+
+- Demonstração no navegador: https://huggingface.co/spaces/semfence/tiny-voca-ptbr-demo
+- Tem uma voz sintética masculina (M_sm4) e uma feminina (F_s4).
+- Roda no próprio navegador; o texto digitado na demonstração não sai do aparelho.
+- Pesos sob CC BY 4.0, com crédito obrigatório a SemFence (Gustavo Toledo); código Apache-2.0.
+- Limitações declaradas: modelo pequeno, sem fala em fluxo, sem sotaques regionais modelados e sem avaliação auditiva humana publicada.
+
+**Uso recomendado:** primeiro teste gratuito e candidato para integração local/servidor próprio, após avaliação auditiva da naturalidade. Não presumir qualidade de locutor profissional sem ouvir.
+
+### 2. TTSMaker — candidato para audição manual
+
+- Página: https://ttsmaker.com/br
+- Oferece conversão gratuita e informa que o áudio gerado pode ser usado comercialmente conforme seus termos.
+- É útil para experimentar diferentes vozes sem instalar software.
+- Atenção: as condições podem variar entre vozes locais/de navegador e vozes em nuvem; verificar a licença específica da voz escolhida. Não automatizar consultas ou geração em lote sem autorização expressa do serviço.
+
+**Uso recomendado:** comparar timbres manualmente, não assumir que é uma API gratuita de produção 24/7.
+
+### 3. Google Cloud Text-to-Speech — opção com franquia gratuita
+
+- Lista de vozes: https://cloud.google.com/text-to-speech/docs/list-voices-and-types?hl=pt-BR
+- Há vozes masculinas pt-BR, incluindo Chirp 3 HD (Charon, Enceladus, Fenrir, Iapetus, Orus, Puck e Rasalgethi) e WaveNet-B/E.
+- A página de preços informa limites mensais gratuitos para algumas categorias, sujeitos às regras e à configuração da conta; recursos associados podem gerar cobrança.
+
+**Uso recomendado:** teste de qualidade e possível produção controlada, somente com alerta de orçamento e faturamento revisado.
+
+### 4. ElevenLabs — referência de qualidade, não opção gratuita para a rádio
+
+- Plano gratuito limitado; não autoriza uso comercial.
+- Pode servir para comparação pessoal, mas não deve ser escolhido para boletins transmitidos comercialmente sem licença adequada.
+
+## Teste padronizado de audição
+
+Usar exatamente o mesmo texto em cada voz. Avaliar: peso e naturalidade do timbre, dicção, ritmo, pausas, pronúncia de nomes e números, e fadiga auditiva após repetição.
+
+### Texto de teste
+
+“Está no ar o Sariema Informa. Informação com responsabilidade, direto da nossa região para você.
+
+Uma ocorrência registrada no Alto Paranaíba mobilizou equipes de atendimento nesta manhã. As circunstâncias estão sendo apuradas pelas autoridades. Nossa equipe acompanha o caso e vai atualizar as informações assim que houver confirmação oficial.
+
+Você acompanha os principais fatos da região, do Brasil e do mundo, com credibilidade e responsabilidade. Sariema Notícias. Informação que aproxima você da notícia.”
+
 ## Formato dos boletins
 
 ### Chamada curta — 15 a 25 segundos
@@ -65,8 +111,6 @@ Não transformar suspeita em certeza, acusação em culpa, estimativa em número
 
 ## Grade-base sugerida
 
-A grade abaixo é uma proposta inicial, não uma programação já configurada no servidor:
-
 - Música brasileira como conteúdo predominante.
 - Boletins rápidos em intervalos regulares, após checagem de notícias novas.
 - Edição principal em horários de maior audiência, com duração controlada.
@@ -75,4 +119,4 @@ A grade abaixo é uma proposta inicial, não uma programação já configurada n
 
 ## Estado atual
 
-Este documento define o padrão editorial e vocal desejado. A geração automática de áudio, a seleção da voz, a montagem de boletins, a programação horária e a transmissão contínua ainda precisam ser implementadas e testadas antes de serem anunciadas como disponíveis.
+Este documento define o padrão editorial e vocal desejado e registra opções para avaliação. A voz ainda não foi aprovada por audição conjunta. A geração automática de áudio, a montagem dos boletins, a programação horária e a transmissão contínua ainda precisam ser implementadas e testadas antes de serem anunciadas como disponíveis.
