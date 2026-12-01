@@ -317,7 +317,7 @@ export async function rodarFila(env) {
   const meta = async (c, d, tk = env.META_TOKEN) => { const r = await fetch(`https://graph.facebook.com/${env.META_VERSAO || "v24.0"}/${c}`, { method: d ? "POST" : "GET", headers: { authorization: "Bearer " + tk, ...(d ? { "content-type": "application/x-www-form-urlencoded" } : {}) }, ...(d ? { body: new URLSearchParams(d) } : {}) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error("A Meta recusou: " + limpo(j?.error?.error_user_msg || j?.error?.message || r.status, 160)); return j; };
   const portal = (env.PORTAL_URL || "https://sariema.com.br").replace(/\/$/, "");
   const usado = new Set(); // um por canal a cada rodada: fila acumulada não vira enxurrada
-  for (const f of await db("sariema_fila?status=eq.pendente&canal=neq.whatsapp&select=*&order=criado_em.asc&limit=20")) {
+  for (const f of (await db("sariema_fila?status=eq.pendente&canal=neq.whatsapp&select=*&order=criado_em.asc&limit=60")).sort((a, b) => (a.quem === "robô") - (b.quem === "robô")).slice(0, 20)) { // o que a pessoa publica passa na frente do robô
     if (usado.has(f.canal)) continue;
     const [n] = await db(`sariema_materias?id=eq.${f.materia}&select=slug,titulo,status,credito:conteudo->>credito&limit=1`), marca = (d, q = "") => db(`sariema_fila?id=eq.${f.id}${q}`, "PATCH", { ...d, atualizado_em: new Date().toISOString() });
     if (!n || n.status !== "publicado") { await marca({ status: "cancelado", aviso: "A matéria saiu do ar." }); continue; }
@@ -395,7 +395,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...cab(origem), "access-control-max-age": "86400" } });
     if (!["GET", "POST", "PATCH"].includes(request.method)) return json({ error: "Método não permitido." }, 405);
     const R = request.method, P = url.pathname.replace(/\/+$/, "") || "/";
-    if (P === "/health" && R === "GET") return json({ ok: true, service: "sariema-api", versao: 20 });
+    if (P === "/health" && R === "GET") return json({ ok: true, service: "sariema-api", versao: 21 });
     if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY || !env.SUPABASE_SERVICE_ROLE_KEY || !env.ADMIN_EMAIL) return json({ error: "API ainda não configurada pelo administrador." }, 503);
     const raiz = env.SUPABASE_URL.replace(/\/$/, "");
     if (P === "/entrada" && R === "GET") return json({ url: raiz, anon: env.SUPABASE_ANON_KEY }); // dados públicos para a tela de login
