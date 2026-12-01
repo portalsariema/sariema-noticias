@@ -52,7 +52,7 @@
 
   function especial(c, n, ini) { // programetes: Hora do Riso, Sariema Esportes, Radar BR-365
     const H = META.humor || [], J = JORNAL || {}, v = "?v=" + encodeURIComponent(J.gerado || ""), G = META.grade || { h: true, e: true, r: true };
-    const riso = () => G.h && H.length ? { k: "humor", ...H[(ini.getDate() * 5 + c) % H.length], t: "Hora do Riso da Sariema" } : null;
+    const riso = () => G.h && H.length ? { k: "humor", ...H[(ini.getDate() * 5 + c) % H.length] } : null;
     if (n === 1) return c % 2 === 0 || !J.e || !G.e ? riso() : { k: "esporte", f: J.e.f + v, d: J.e.d, t: "Sariema Esportes", a: "Resultados e próximos jogos" };
     if (n === 3 && c % 3 === 1 && J.r && G.r) return { k: "radar", f: J.r.f + v, d: J.r.d, t: "Radar BR-365", a: "O balanço da rodovia" };
     return null;
@@ -250,7 +250,7 @@
     try { sessionStorage.setItem("radio", "1"); } catch (e) {}
     if (jornal && typeof jornal === "object") sobDemanda = { k: "jornal", a: "Rádio Sariema", pos: 0, fim: jornal.d, ...jornal, id: "sob-" + Date.now() }; // um áudio escolhido na lista
     else if (jornal) { // ouvir quando quiser: jornal completo (a), giro (b), esporte (e), radar (r) ou um causo da Hora do Riso (h)
-      const k = jornal === true ? "a" : jornal, NOME = { a: ["Jornal da Sariema", "Últimas notícias"], b: ["Giro de notícias", "Jornal da Sariema"], e: ["Sariema Esportes", "Resultados e próximos jogos"], r: ["Radar BR-365", "O balanço da rodovia"], h: ["Hora do Riso da Sariema", "Causos e piadas"] }[k];
+      const k = jornal === true ? "a" : jornal, NOME = { a: ["Jornal da Sariema", "Últimas notícias"], b: ["Giro de notícias", "Jornal da Sariema"], e: ["Sariema Esportes", "Resultados e próximos jogos"], r: ["Radar BR-365", "O balanço da rodovia"], h: ["As Presepadas do Doutor Pequi", "Humor da Rádio Sariema"] }[k];
       const H = META.humor || [], j = k === "h" ? H[Math.floor(Math.random() * H.length)] : JORNAL && JORNAL[k];
       if (j && NOME) sobDemanda = { k: k === "h" ? "humor" : "jornal", f: j.f + (k === "h" ? "" : "?v=" + encodeURIComponent(JORNAL.gerado)), d: j.d, t: NOME[0], a: NOME[1], pos: 0, fim: j.d, id: "sob-" + k + "-" + Date.now() };
     }
@@ -346,7 +346,7 @@
         box.append(sec);
       }
       const H = META.humor || [];
-      if (H.length) { const sec = mk("details", {}, mk("summary", { textContent: "😂 Hora do Riso · todas as " + H.length + " piadas" })); H.forEach((x, i) => sec.append(bt((i + 1) + ". " + (x.a || "Piada"), { f: x.f, d: x.d, t: "Hora do Riso da Sariema", a: x.a }))); box.append(sec); }
+      if (H.length) { const sec = mk("details", {}, mk("summary", { textContent: "😂 Doutor Pequi · todas as " + H.length + " esquetes" })); H.forEach((x, i) => sec.append(bt((i + 1) + ". " + (x.a || "Esquete"), { f: x.f, d: x.d, t: "As Presepadas do Doutor Pequi", a: x.a }))); box.append(sec); }
     }
   }
 

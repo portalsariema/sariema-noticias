@@ -403,3 +403,69 @@ def vinhetas_natal():
             print("vinheta de Natal", i + 1, d)
     return L
 
+
+
+# ---------- As Presepadas do Doutor Pequi (personagem próprio da Rádio Sariema; textos originais) ----------
+# P = Doutor Pequi (rápido, confiante, sabe-tudo); F = atendente/mulher; A = homem; B = homem grave; N = locutor da vinheta.
+PEQUI_VOZ = {"P": ("pt-BR-AntonioNeural", dict(rate="+20%", pitch="-4Hz", volume="+16%")),
+             "F": ("pt-BR-FranciscaNeural", dict(rate="+10%", pitch="+4Hz", volume="+12%")),
+             "A": ("pt-BR-AntonioNeural", dict(rate="+12%", pitch="+14Hz", volume="+12%")),
+             "B": ("pt-BR-AntonioNeural", dict(rate="+2%", pitch="-14Hz", volume="+12%")),
+             "N": ("pt-BR-AntonioNeural", dict(rate="+8%", pitch="+4Hz", volume="+20%"))}
+PEQUI = [
+    [("fx", "telefone"), ("F", "Pizzaria Forno Quente, boa noite!"), ("P", "Boa noite, minha filha! Aqui é o Doutor Pequi. Eu quero uma pizza grande, sem massa, sem queijo e sem molho."), ("F", "Uai... e vai o quê, então?"), ("P", "Só o cheirinho. Tô de dieta, mas não sou de ferro!"), ("F", "E como é que eu vou entregar o cheiro, senhor?"), ("...",), ("P", "Manda pelo WhatsApp, ué! Áudio caprichado!")],
+    [("fx", "telefone"), ("A", "Suporte da internet, bom dia. Já tentou reiniciar o roteador?"), ("P", "Meu filho, eu reiniciei o roteador, a geladeira, a televisão e o micro-ondas!"), ("A", "E aí, voltou?"), ("...",), ("P", "Voltou tudo! Só a internet que não. E agora o micro-ondas tá pegando o canal de novela!")],
+    [("fx", "porta"), ("P", "Bom dia, aluna! Aqui é o Doutor Pequi, instrutor de autoescola há vinte anos... e sem nenhum acidente!"), ("F", "Nossa, que beleza, professor!"), ("P", "Pois é! Porque eu nunca entro no carro. Eu ensino daqui da calçada!"), ("F", "Professor, coloquei a primeira!"), ("...",), ("P", "Essa não é a primeira, minha filha, essa é a ré! E aquele ali atrás é o meu carro!"), ("fx", "susto")],
+    [("P", "Atenção, Coromandel! Rifa do Doutor Pequi! Prêmio: um fusca zero quilômetro!"), ("B", "Zero quilômetro, Doutor? Um fusca?"), ("P", "Zero quilômetro rodado esse ano!"), ("B", "E por quê?"), ("...",), ("P", "Porque ele tá sem motor desde mil novecentos e noventa e oito!")],
+    [("fx", "porta"), ("B", "Doutor Pequi, o senhor é o novo síndico do prédio. Qual é a pauta da reunião?"), ("P", "Item um: o cachorro do apartamento trezentos e dois tá latindo em inglês."), ("B", "Em inglês?!"), ("P", "Só pode! Ele late, late, e ninguém entende nada!"), ("...",), ("P", "Item dois: contratar um professor de inglês pro cachorro. Votação aberta!")],
+    [("P", "Olha o gás! Olha o gás! O Doutor Pequi chegou com o gás!"), ("F", "Moço! Moço! Cadê o botijão?"), ("P", "Ah, minha senhora, hoje eu tô vendendo só a musiquinha."), ("F", "Só a musiquinha?"), ("...",), ("P", "É promoção! O botijão vem na semana que vem, e a musiquinha a senhora já leva hoje!")],
+    [("fx", "porta"), ("A", "Doutor Pequi, o senhor quer um empréstimo no banco. Qual é a garantia?"), ("P", "A garantia é a minha palavra de honra!"), ("A", "E qual é a sua palavra de honra?"), ("...",), ("P", "Eu garanto que, se eu não pagar, eu fico muito sem graça!")],
+    [("fx", "telefone"), ("F", "Alô, Rádio Sariema!"), ("P", "Alô, aqui é o Doutor Pequi! Eu quero pedir uma música."), ("F", "Pois não! Qual música?"), ("P", "Aquela que tem violão, que o moço canta, que fala de amor..."), ("F", "Mas qual, Doutor?"), ("...",), ("P", "Toca todas! Que hoje eu acordei romântico e com tempo sobrando!")],
+    [("P", "Bom dia, turma! Aula de culinária com o Doutor Pequi! Hoje, ovo frito."), ("A", "Doutor, quanto tempo deixa o ovo na frigideira?"), ("P", "Até ficar pronto!"), ("A", "E como é que eu sei que ficou pronto?"), ("...",), ("P", "Quando o detector de fumaça apitar!"), ("fx", "suspense")],
+    [("fx", "vento"), ("B", "Doutor Pequi, o senhor é guia de turismo. Onde a gente tá?"), ("P", "Esse aqui é o famoso Mirante do Doutor Pequi! Daqui dá pra ver três cidades!"), ("B", "Mas eu não tô vendo nada, Doutor, tá tudo cheio de neblina!"), ("...",), ("P", "Pois é! Por isso que eu cobro barato: a vista vem com a imaginação incluída!")],
+    [("fx", "correr"), ("A", "Doutor Pequi, o senhor é técnico do time da cidade. Qual é o esquema tático?"), ("P", "É o quatro, quatro, dois!"), ("A", "Quatro na defesa, quatro no meio e dois no ataque?"), ("...",), ("P", "Não! Quatro correndo, quatro descansando e dois procurando a bola no mato!")],
+    [("fx", "telefone"), ("F", "Pronto atendimento, boa tarde!"), ("P", "Moça, aqui é o Doutor Pequi. Eu engoli uma moeda de um real!"), ("F", "Calma, senhor! E o senhor tá sentindo alguma coisa?"), ("...",), ("P", "Tô sentindo que eu tô mais rico por dentro!")],
+]
+PEQUI_ABRE = ["Tá no ar: As Presepadas do Doutor Pequi!", "Atenção, que lá vem ele! O Doutor Pequi!", "Agora, na Rádio Sariema: As Presepadas do Doutor Pequi!"]
+PEQUI_FECHA = ["Doutor Pequi: formado na faculdade da vida!", "Doutor Pequi: resolve o que não tem problema e complica o que tem solução!", "Essa foi mais uma do Doutor Pequi, aqui na Rádio Sariema!"]
+
+
+def pequi():
+    """Grava as esquetes do Doutor Pequi em fonte/radio/humor/ (uma vez, no PC). Devolve a lista para o radio.json."""
+    pasta = R.FONTE / "humor"
+    shutil.rmtree(pasta, ignore_errors=True)
+    pasta.mkdir(parents=True, exist_ok=True)
+    sfx = R.AQUI.parent / "motor" / "trilhas" / "sfx"
+    ef = R.ORIG / "efeitos"
+    FX = _sintese()
+    FX.update(porta=R.nivel(R.ler(sfx / "porta-ar.mp3"), -24), susto=R.nivel(R.ler(sfx / "impacto.mp3"), -18))
+    risadas = [R.rampa(R.nivel(R.aparar(R.ler(ef / n)), -19)[: int(R.SR * 4.5)], 0.05, 1.0) for n in ("risada-curta.wav", "risada.wav", "risada-palmas.wav")]
+    vin = R.rampa(R.nivel(R.ler(R.ORIG / "originais" / "Happy Bee.mp3", 8, 7), -17), 0.1, 1.4)
+    eco = lambda x: x + 0.32 * np.pad(x, ((int(R.SR * 0.13), 0), (0, 0)))[: len(x)] + 0.16 * np.pad(x, ((int(R.SR * 0.26), 0), (0, 0)))[: len(x)]
+    L = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for i, esq in enumerate(PEQUI):
+            v, tom = PEQUI_VOZ["N"]
+            chamada = eco(R.voz(PEQUI_ABRE[i % 3], tmp, v, tom))
+            ab = vin.copy()
+            k = int(R.SR * 0.5)
+            fim = min(len(ab), k + len(chamada))
+            ab[k:fim] = ab[k:fim] * 0.4 + chamada[: fim - k]
+            partes = [FX["boing"] * 0.7, ab[: max(fim, k + len(chamada)) + int(R.SR * 0.8)], R.silencio(0.15)]
+            for item in esq:
+                if item[0] == "fx":
+                    partes += [FX[item[1]], R.silencio(0.08)]
+                elif item[0] == "...":
+                    partes += [R.silencio(0.3), FX["suspense"][: int(R.SR * 0.45)] * 0.5, R.silencio(0.2)]
+                else:
+                    vz, tm = PEQUI_VOZ[item[0]]
+                    partes += [R.voz(item[1], tmp, vz, tm), R.silencio(0.18)]
+            v, tom = PEQUI_VOZ["P"]
+            partes += [R.silencio(0.1), FX["badumtss"], risadas[i % 3] * 0.9, eco(R.voz(PEQUI_FECHA[i % 3], tmp, v, tom)), R.silencio(0.3)]
+            x = np.concatenate([np.asarray(p, np.float32) for p in partes])
+            d = R.gravar(R.rampa(np.tanh(x * 1.1) / np.tanh(1.1), 0, 0.4), pasta / f"{i + 1:02d}.mp3", 112)
+            fala1 = next(t for q, t in esq if q not in ("fx", "...") and q != "...")
+            L.append(dict(f=f"humor/{i + 1:02d}.mp3", d=d, t="As Presepadas do Doutor Pequi", a=fala1[:60]))
+            print("esquete", i + 1, d)
+    return L
+

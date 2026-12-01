@@ -613,7 +613,12 @@ def html_texto(t):
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a[:1] == ["preparar"]:
-        if "--so-natal" in a:
+        if "--so-pequi" in a:
+            import radio_extras
+            meta = json.loads((FONTE / "radio.json").read_text("utf-8"))
+            meta["humor"] = radio_extras.pequi()
+            (FONTE / "radio.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), "utf-8")
+        elif "--so-natal" in a:
             import radio_extras
             meta = json.loads((FONTE / "radio.json").read_text("utf-8"))
             meta["natal"] = radio_extras.vinhetas_natal()
