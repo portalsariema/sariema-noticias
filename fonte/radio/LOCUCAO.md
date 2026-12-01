@@ -129,3 +129,14 @@ Não transformar suspeita em certeza, acusação em culpa, estimativa em número
 ## Estado atual
 
 A voz **pt-BR-Chirp3-HD-Algenib** foi aprovada auditivamente como referência pelo responsável pelo projeto. A integração com Google Cloud, a confirmação dos custos, a geração automática dos boletins, a montagem da programação horária e a transmissão contínua ainda precisam ser implementadas e testadas antes de serem anunciadas como disponíveis.
+
+
+### Gemini API / AI Studio — rota alternativa em faixa gratuita
+
+- Modelo: `gemini-3.8-flash-tts`.
+- Voz masculina predefinida: `Algenib`.
+- O nível gratuito da Gemini Developer API lista entrada e saída TTS sem custo, sujeito a limites de uso e disponibilidade. Isso não é a mesma coisa que a API Cloud Text-to-Speech e não requer necessariamente ativar faturamento Cloud; a disponibilidade de chave gratuita deve ser confirmada na conta.
+- **Atenção:** Algenib no Gemini é uma voz predefinida do Gemini, não a mesma implementação `pt-BR-Chirp3-HD-Algenib` do Cloud TTS. Manter a aprovação sonora pendente até ouvir uma amostra.
+- A política do nível gratuito permite que o Google use conteúdo enviado para melhoria dos produtos. Usar somente notícias públicas aprovadas; nunca enviar dados pessoais, confidenciais ou embargados.
+- Script criado: `fonte/radio/gerar_audio_gemini.py`. Usa a variável secreta `GEMINI_API_KEY`, não grava a chave no repositório e produz WAV.
+- Documentação oficial: https://ai.google.dev/gemini-api/docs/speech-generation e https://ai.google.dev/gemini-api/docs/pricing.
