@@ -472,6 +472,36 @@ def boletim(saida, rss=None):
     out.update(d=out["a"]["d"], manchetes=out["a"]["manchetes"])
     (saida / "boletim.json").write_text(json.dumps(out, ensure_ascii=False), "utf-8")
 
+def nuvem(saida):
+    """Músicas, comerciais e programação enviados no painel da rádio (dados/radio_nuvem.json, exportado do Supabase).
+    Cada arquivo é baixado e nivelado uma vez só (fica em radio-cache/, guardado entre as rodadas do GitHub)."""
+    import urllib.request
+    arq = AQUI / "dados" / "radio_nuvem.json"
+    j = json.loads(arq.read_text("utf-8")) if arq.exists() else {}
+    cache, saida = AQUI / "radio-cache", Path(saida)
+    cache.mkdir(exist_ok=True)
+    (saida / "nuvem").mkdir(parents=True, exist_ok=True)
+    out = dict(musicas=[], comerciais=[], grade=j.get("grade", {}))
+    for a in j.get("arquivos", []):
+        com = a["pasta"] == "Comerciais"
+        dest, meta = cache / f"{a['id']}.mp3", cache / f"{a['id']}.json"
+        try:
+            if not (dest.exists() and meta.exists()):
+                with tempfile.TemporaryDirectory() as tmp:
+                    t = Path(tmp) / "x.mp3"
+                    t.write_bytes(urllib.request.urlopen(urllib.request.Request(a["url"], headers={"User-Agent": "RadioSariema/1.0"}), timeout=120).read()[: 21 * 2 ** 20])
+                    x = aparar(ler(t))
+                    x = rampa(nivel(x, -16 if com else -18), 0.02 if com else 0.05, 0.3 if com else 1.5)
+                    meta.write_text(json.dumps(dict(d=gravar(x, dest, 96 if com else 80))), "utf-8")
+            d = json.loads(meta.read_text("utf-8"))["d"]
+            shutil.copy(dest, saida / "nuvem" / dest.name)
+            (out["comerciais"] if com else out["musicas"]).append(dict(f=f"nuvem/{dest.name}", t=a["t"], a=a["a"] or ("Comercial" if com else ""), d=d, p=a["pasta"]))
+        except Exception as e:
+            print("rádio: não deu para usar", a.get("t"), e)
+    (saida / "nuvem.json").write_text(json.dumps(out, ensure_ascii=False), "utf-8")
+    print("rádio do painel:", len(out["musicas"]), "músicas,", len(out["comerciais"]), "comerciais, grade", out["grade"])
+
+
 def html_texto(t):
     import html
     t = re.sub(r"<!\[CDATA\[(.*?)\]\]>", r"\1", t, flags=re.S)
@@ -488,6 +518,8 @@ if __name__ == "__main__":
             (FONTE / "radio.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), "utf-8")
         else:
             preparar("--so-horas" in a, "--so-musicas" in a)
+    elif a[:1] == ["nuvem"]:
+        nuvem(a[1] if len(a) > 1 else AQUI / "publico" / "radio")
     elif a[:1] == ["boletim"]:
         boletim(a[a.index("--saida") + 1] if "--saida" in a else AQUI / "publico" / "radio", a[a.index("--rss") + 1] if "--rss" in a else None)
     else:

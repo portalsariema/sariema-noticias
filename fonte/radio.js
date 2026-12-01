@@ -44,10 +44,10 @@
   }
 
   function especial(c, n, ini) { // programetes: Hora do Riso, Sariema Esportes, Radar BR-365
-    const H = META.humor || [], J = JORNAL || {}, v = "?v=" + encodeURIComponent(J.gerado || "");
-    const riso = () => H.length ? { k: "humor", ...H[(ini.getDate() * 5 + c) % H.length], t: "Hora do Riso da Sariema" } : null;
-    if (n === 1) return c % 2 === 0 || !J.e ? riso() : { k: "esporte", f: J.e.f + v, d: J.e.d, t: "Sariema Esportes", a: "Resultados e próximos jogos" };
-    if (n === 3 && c % 3 === 1 && J.r) return { k: "radar", f: J.r.f + v, d: J.r.d, t: "Radar BR-365", a: "O balanço da rodovia" };
+    const H = META.humor || [], J = JORNAL || {}, v = "?v=" + encodeURIComponent(J.gerado || ""), G = META.grade || { h: true, e: true, r: true };
+    const riso = () => G.h && H.length ? { k: "humor", ...H[(ini.getDate() * 5 + c) % H.length], t: "Hora do Riso da Sariema" } : null;
+    if (n === 1) return c % 2 === 0 || !J.e || !G.e ? riso() : { k: "esporte", f: J.e.f + v, d: J.e.d, t: "Sariema Esportes", a: "Resultados e próximos jogos" };
+    if (n === 3 && c % 3 === 1 && J.r && G.r) return { k: "radar", f: J.r.f + v, d: J.r.d, t: "Radar BR-365", a: "O balanço da rodovia" };
     return null;
   }
 
@@ -109,8 +109,12 @@
       por({ k: "musica", f: m.f, d: m.d, t: m.t, a: m.a });
       if (t >= CICLO - 60) break; // a música toca até o fim; o próximo jornal entra logo depois
       por(hora(new Date(ini.getTime() + t * 1000)));
-      const ch = META.chamadas || [], v = META.vinhetas, esp = especial(c, n, ini);
-      if (esp) por(esp);
+      const ch = META.chamadas || [], v = META.vinhetas, esp = especial(c, n, ini), CO = META.comerciais || [], nc = Math.min((META.grade || {}).c || 0, CO.length);
+      if (n === 2 && nc) { // intervalo comercial, fechado com a assinatura da rádio
+        for (let k = 0; k < nc; k++) { const x = CO[(ini.getDate() * 7 + c * nc + k) % CO.length]; por({ k: "comercial", f: x.f, d: x.d, t: x.t, a: "Comercial" }); }
+        por({ k: "vinheta", f: v.assinatura.f, d: v.assinatura.d, t: "Rádio Sariema", a: "Cantou na Sariema, virou notícia" });
+      }
+      else if (esp) por(esp);
       else if (n % 2 && ch.length) { const x = ch[(c * 3 + n) % ch.length]; por({ k: "chamada", f: x.f, d: x.d, t: "Sariema Notícias", a: x.a }); }
       else por({ k: "vinheta", f: (n % 4 ? v["assinatura-2"] || v.assinatura : v.assinatura).f, d: (n % 4 ? v["assinatura-2"] || v.assinatura : v.assinatura).d, t: "Rádio Sariema", a: "Cantou na Sariema, virou notícia" });
       n++;
@@ -174,6 +178,13 @@
     try {
       const [m, j] = await Promise.all([fetch(BASE + "radio.json").then(r => r.json()), fetch(BASE + "boletim.json?" + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null)]);
       if (j && !j.a && j.d) j.a = { f: "boletim.mp3", d: j.d, manchetes: j.manchetes };
+      // o que foi enviado no painel da rádio: músicas por pasta, comerciais e a programação
+      const nv = await fetch(BASE + "nuvem.json?h=" + Math.floor(Date.now() / 6e5)).then(r => r.ok ? r.json() : null).catch(() => null), g = (nv && nv.grade) || {};
+      const off = String(g.off || "").split(",").filter(Boolean), minhas = ((nv && nv.musicas) || []).filter(x => !off.includes(x.p));
+      const todas = (g.b === "0" ? [] : m.musicas).concat(minhas);
+      if (todas.length) m.musicas = todas;
+      m.comerciais = (nv && nv.comerciais) || [];
+      m.grade = { c: g.c === undefined ? 2 : Number(g.c) || 0, h: g.h !== "0", e: g.e !== "0", r: g.r !== "0" };
       META = m; JORNAL = j; return true;
     } catch (e) { return false; }
   }
@@ -191,6 +202,7 @@
   async function ligar(jornal) {
     if (!(await carregar())) return;
     ligado = true; atraso = 0;
+    conta();
     // celular (iPhone): destrava os dois players no toque, senão a troca de faixa com a tela bloqueada fica muda
     [el[ativo]].forEach(a => { if (a.paused) { if (!a.src) a.src = new URL(BASE + META.bipes.f, location.href).href; a.muted = true; a.play().then(() => { a.pause(); a.muted = false; }).catch(() => { a.muted = false; }); } });
     try { sessionStorage.setItem("radio", "1"); } catch (e) {}
@@ -199,6 +211,17 @@
     vigiar();
     clearInterval(timer); timer = setInterval(vigiar, 250);
     abrirMoldura();
+  }
+
+  // relatório do painel: quantas pessoas ligaram a rádio, quanto tempo ouviram e em que hora (sem dado pessoal)
+  const API = H.dataset.api || "";
+  const visita = p => { if (API && location.protocol === "https:" && navigator.doNotTrack !== "1" && !/bot|crawl|spider|headless/i.test(navigator.userAgent)) fetch(API + "/publico/visita", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ p: "pagina:radio/" + p }), keepalive: true }).catch(() => {}); };
+  const horas = new Set(); let relogioOuv = 0;
+  function conta() {
+    try { if (!sessionStorage.getItem("rv")) { sessionStorage.setItem("rv", "1"); visita("ouvinte"); } } catch (e) {}
+    const hora = () => { const h = "h" + dois(new Date().getHours()); if (!horas.has(h)) { horas.add(h); visita(h); } };
+    hora(); clearInterval(relogioOuv);
+    relogioOuv = setInterval(() => { if (ligado && !el[ativo].paused) { visita("min"); hora(); } }, 300000);
   }
 
   function desligar() {

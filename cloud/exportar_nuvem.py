@@ -182,6 +182,19 @@ def main():
         if v["pagina"].startswith("noticia:"):
             lidas[v["pagina"][8:]] = lidas.get(v["pagina"][8:], 0) + v["n"]
     write(DATA / "maislidas.json", [s for s, _ in sorted(lidas.items(), key=lambda x: (-x[1], x[0]))[:8]])
+    # Rádio Sariema: músicas, comerciais e programação enviados no painel (a pasta vai no nome: "[Sertanejo] Música — Artista")
+    radio = dict(arquivos=[], grade={})
+    for a in get(base, key, "sariema_arquivos", {"select": "id,caminho,nome,tamanho", "ativo": "is.true", "tipo": "eq.audio/mpeg", "order": "criado_em.asc"}):
+        m = re.match(r"^\[([^\]]+)\]\s*(.*)$", a.get("nome") or "")
+        if not m:
+            continue
+        if m.group(1) == "grade":
+            radio["grade"] = {k: v for k, _, v in (p.partition("=") for p in m.group(2).split(";")) if k}
+            continue
+        tit, _, art = m.group(2).partition(" — ")
+        radio["arquivos"].append(dict(id=re.sub(r"[^0-9a-f]", "", a["id"])[:16], pasta=m.group(1), t=tit.strip(), a=art.strip(),
+                                      url=f"{base}/storage/v1/object/public/sariema-media/{a['caminho']}", b=a.get("tamanho") or 0))
+    write(DATA / "radio_nuvem.json", radio)
     cfgs = get(base, key, "sariema_config", {"select": "dados", "id": "eq.1"})
     if not cfgs or not isinstance(cfgs[0].get("dados"), dict):
         raise SystemExit("Configuração do portal não encontrada na base.")
