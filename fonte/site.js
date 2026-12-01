@@ -143,3 +143,32 @@
       A.forEach(n => { const a = el("a", { href: `${raiz}noticia/${n.s}/` }), f = el("span", { className: "foto" }), t = el("span", { className: "txt" }); if (n.c) f.append(el("img", { src: `${raiz}img/noticias/${n.c}-p.webp`, alt: "", loading: "lazy" })); t.append(el("span", { className: "meta chapeu", textContent: n.e }), el("h3", { textContent: n.t }), el("time", { textContent: n.d })); a.append(f, t); res.append(el("article", { className: "card" }, a)); }); }); }
 
 })();
+
+// Puxar para atualizar (no aplicativo e quando a página está dentro da moldura da rádio):
+// arrastar para baixo no topo da página recarrega só a página, sem parar a rádio.
+(() => {
+  const app = matchMedia("(display-mode: standalone)").matches || navigator.standalone, moldura = window.top !== window;
+  if (!(app || moldura) || !("ontouchstart" in window)) return;
+  document.documentElement.style.overscrollBehaviorY = "contain";
+  const LIM = 80, b = document.createElement("div");
+  b.setAttribute("aria-hidden", "true");
+  b.style.cssText = "position:fixed;left:50%;top:0;z-index:9999;width:38px;height:38px;margin-left:-19px;border-radius:50%;background:#fff;box-shadow:0 3px 12px #0004;display:grid;place-items:center;transform:translateY(-50px);transition:transform .2s;pointer-events:none;font:700 20px/1 system-ui;color:#0b5233";
+  b.textContent = "↻";
+  document.body.append(b);
+  let y0 = null, dy = 0;
+  addEventListener("touchstart", e => { y0 = scrollY <= 0 && e.touches.length === 1 ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+  addEventListener("touchmove", e => {
+    if (y0 === null) return;
+    dy = Math.max(0, e.touches[0].clientY - y0);
+    if (scrollY > 0) { y0 = null; dy = 0; }
+    b.style.transition = "none";
+    b.style.transform = `translateY(${Math.min(dy, LIM + 30) * 0.8 - 50}px) rotate(${dy * 3}deg)`;
+    b.style.background = dy > LIM ? "#f6c915" : "#fff";
+  }, { passive: true });
+  addEventListener("touchend", () => {
+    b.style.transition = "transform .2s";
+    if (y0 !== null && dy > LIM) { b.style.transform = "translateY(16px)"; b.style.animation = "none"; location.reload(); }
+    else b.style.transform = "translateY(-50px)";
+    y0 = null; dy = 0;
+  }, { passive: true });
+})();
