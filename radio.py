@@ -375,6 +375,21 @@ NOVAS = AQUI / "radio-novas"
 MINIMO_PARA_TIRAR_INSTRUMENTAIS = 12
 
 
+# Masterização de rádio para cada arquivo que entra: corta o grave que só embola, dá corpo ao grave,
+# brilho e presença na voz, compressão suave, volume padronizado (-14 LUFS) e limitador para não estourar.
+MASTER = ("highpass=f=32,equalizer=f=90:t=q:w=1.0:g=1.5,equalizer=f=300:t=q:w=1.2:g=-1.5,"
+          "equalizer=f=3200:t=q:w=1.4:g=1.8,equalizer=f=11000:t=h:w=3000:g=2,"
+          "acompressor=threshold=-20dB:ratio=2.5:attack=15:release=220:makeup=2,"
+          "loudnorm=I=-14:TP=-1.2:LRA=8,alimiter=limit=0.9:level=disabled")
+
+
+def masterizar(arq):
+    """Áudio tratado (equalização, compressão, volume padrão), em float32 estéreo 44,1 kHz."""
+    cmd = [ffmpeg(), "-v", "error", "-i", str(arq), "-af", MASTER, "-f", "f32le", "-ac", "2", "-ar", str(SR), "-"]
+    b = subprocess.run(cmd, capture_output=True, check=True).stdout
+    return np.frombuffer(b, np.float32).reshape(-1, 2).copy()
+
+
 def importar_musicas():
     """Coloca na programação os arquivos de áudio subidos em radio-novas/.
     Nome do arquivo: "Artista - Título.mp3". As instrumentais antigas saem quando houver pelo menos 12 músicas novas."""
@@ -387,12 +402,12 @@ def importar_musicas():
         nome = arq.stem.replace("_", " ").strip()
         artista, titulo = (x.strip() for x in nome.split(" - ", 1)) if " - " in nome else ("", nome)
         try:
-            x = rampa(nivel(aparar(ler(arq)), -18), 0.05, 1.5)
+            x = rampa(aparar(masterizar(arq)), 0.05, 1.5)
         except Exception as e:
             print("não consegui ler", arq.name, e)
             continue
         f = "musicas/" + slug(f"{artista} {titulo}") + ".mp3"
-        d = gravar(x, FONTE / f, 128)
+        d = gravar(x, FONTE / f, 160)
         musicas = [m for m in musicas if m["f"] != f] + [dict(f=f, t=titulo, a=artista or "Rádio Sariema", d=d, nova=True)]
         arq.unlink()
         feitos += 1
