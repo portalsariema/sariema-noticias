@@ -1,7 +1,7 @@
 // Rádio Sariema. A grade segue o relógio, então todo mundo ouve a mesma coisa ao mesmo tempo:
 // blocos de 25 min desde a meia-noite = sinal + hora certa + Jornal da Sariema (uns 5 min) + uns 20 min de música.
 // Entre as músicas: hora certa do minuto e assinatura da rádio (ou uma chamada da casa).
-// As músicas seguem uma ordem embaralhada do dia: nenhuma repete antes de todas tocarem.
+// As músicas tocam em ordem aleatória, diferente para cada ouvinte e a cada dia: nenhuma repete antes de todas tocarem.
 // Ao tocar, o site passa a abrir dentro de uma moldura, e o som continua ao trocar de página.
 (() => {
   const D = document, H = D.documentElement;
@@ -32,8 +32,14 @@
   const meiaNoite = d => { const m = new Date(d); m.setHours(0, 0, 0, 0); return m; };
   const dois = n => String(n).padStart(2, "0");
 
+  function semente() { // cada aparelho tem a sua ordem aleatória de músicas (muda todo dia; nenhuma repete antes de todas tocarem)
+    let s; try { s = Number(localStorage.getItem("sariema-sorteio")); } catch (e) {}
+    if (!s) { s = 1 + Math.floor(Math.random() * 2147483646); try { localStorage.setItem("sariema-sorteio", String(s)); } catch (e) {} }
+    return s;
+  }
+
   function ordemDoDia(dia) {
-    const rnd = sorte(dia.getFullYear() * 10000 + (dia.getMonth() + 1) * 100 + dia.getDate()), M = META.musicas.slice();
+    const rnd = sorte((dia.getFullYear() * 10000 + (dia.getMonth() + 1) * 100 + dia.getDate()) ^ semente()), M = META.musicas.slice();
     for (let i = M.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [M[i], M[j]] = [M[j], M[i]]; }
     return M;
   }
