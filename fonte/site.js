@@ -122,6 +122,16 @@
   // contagem de visitas: só o nome da página, sem cookie e sem identificar o leitor
   const visita = p => { if (p && api && !/bot|crawl|spider|lighthouse|headless/i.test(navigator.userAgent) && navigator.doNotTrack !== "1" && location.protocol === "https:") fetch(api + "/publico/visita", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ p }), keepalive: true }).catch(() => {}); };
   visita(document.body.dataset.v);
+  // capa sempre do dia: se a página ficou aberta e o site mudou, recarrega sozinha (a rádio, que fica fora da página, continua tocando)
+  if (document.body.dataset.v === "capa") {
+    const raiz = document.documentElement.dataset.raiz || "", ver = () => fetch(raiz + "dados/versao.txt", { cache: "no-store" }).then(r => r.ok ? r.text() : "").catch(() => "");
+    let v0 = null, mexeu = 0;
+    ver().then(v => v0 = v.trim());
+    addEventListener("scroll", () => mexeu = Date.now(), { passive: true });
+    const confere = async () => { const v = (await ver()).trim(); if (v0 && v && v !== v0 && (document.hidden || Date.now() - mexeu > 60000)) location.reload(); };
+    setInterval(confere, 300000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) confere(); });
+  }
   // audiência para o painel: pessoas por dia (cada aparelho conta 1 vez no dia) e visitas (cada vez que alguém entra); sem dado pessoal
   try { const d = new Date().toLocaleDateString("sv-SE"); if (localStorage.getItem("vd") !== d) { localStorage.setItem("vd", d); visita("pagina:pessoa"); } if (!sessionStorage.getItem("vs")) { sessionStorage.setItem("vs", "1"); visita("pagina:sessao"); } } catch (e) {}
   addEventListener("click", ev => { const x = ev.target.closest && ev.target.closest("[data-ad]"); if (x && document.body.dataset.v) visita("anuncio:" + x.dataset.ad); });
