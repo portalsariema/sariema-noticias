@@ -1,0 +1,2 @@
+# Dependência opcional para gerar locuções da Rádio Sariema com Google Cloud TTS
+google-cloud-texttospeech>=2.16.0
