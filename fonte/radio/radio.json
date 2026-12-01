@@ -6030,5 +6030,91 @@
  "bipes": {
   "f": "bipes.mp3",
   "d": 5.1
- }
+ },
+ "comerciais": [
+  {
+   "f": "comerciais/coromandel.mp3",
+   "d": 28.75,
+   "t": "Anuncie na Sariema",
+   "a": "Coromandel"
+  },
+  {
+   "f": "comerciais/patos-de-minas.mp3",
+   "d": 27.42,
+   "t": "Anuncie na Sariema",
+   "a": "Patos de Minas"
+  },
+  {
+   "f": "comerciais/patrocinio.mp3",
+   "d": 27.47,
+   "t": "Anuncie na Sariema",
+   "a": "Patrocínio"
+  },
+  {
+   "f": "comerciais/monte-carmelo.mp3",
+   "d": 27.24,
+   "t": "Anuncie na Sariema",
+   "a": "Monte Carmelo"
+  },
+  {
+   "f": "comerciais/abadia-dos-dourados.mp3",
+   "d": 28.22,
+   "t": "Anuncie na Sariema",
+   "a": "Abadia dos Dourados"
+  },
+  {
+   "f": "comerciais/guarda-mor.mp3",
+   "d": 26.86,
+   "t": "Anuncie na Sariema",
+   "a": "Guarda-Mor"
+  },
+  {
+   "f": "comerciais/lagoa-formosa.mp3",
+   "d": 27.95,
+   "t": "Anuncie na Sariema",
+   "a": "Lagoa Formosa"
+  },
+  {
+   "f": "comerciais/carmo-do-paranaiba.mp3",
+   "d": 27.7,
+   "t": "Anuncie na Sariema",
+   "a": "Carmo do Paranaíba"
+  },
+  {
+   "f": "comerciais/presidente-olegario.mp3",
+   "d": 28.01,
+   "t": "Anuncie na Sariema",
+   "a": "Presidente Olegário"
+  },
+  {
+   "f": "comerciais/uberlandia.mp3",
+   "d": 27.05,
+   "t": "Anuncie na Sariema",
+   "a": "Uberlândia"
+  },
+  {
+   "f": "comerciais/uberaba.mp3",
+   "d": 27.23,
+   "t": "Anuncie na Sariema",
+   "a": "Uberaba"
+  },
+  {
+   "f": "comerciais/araxa.mp3",
+   "d": 26.61,
+   "t": "Anuncie na Sariema",
+   "a": "Araxá"
+  },
+  {
+   "f": "comerciais/paracatu.mp3",
+   "d": 27.3,
+   "t": "Anuncie na Sariema",
+   "a": "Paracatu"
+  },
+  {
+   "f": "comerciais/unai.mp3",
+   "d": 26.37,
+   "t": "Anuncie na Sariema",
+   "a": "Unaí"
+  }
+ ]
 }
