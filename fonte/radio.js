@@ -51,18 +51,24 @@
     return null;
   }
 
-  function linha(ate) { // o que toca de agora até 'ate' segundos à frente
-    const d = new Date(), dia = meiaNoite(d), seg = (d - dia) / 1000, ordem = ordemDoDia(dia), out = [];
-    let cursor = 0;
-    const cmax = Math.min(Math.floor(86400 / CICLO), Math.floor((seg + ate) / CICLO));
-    for (let i = 0; i <= cmax; i++) {
-      const b = bloco(i, dia, ordem, cursor); cursor = b.cursor;
-      for (const x of b.L) {
-        const t0 = i * CICLO + x.ini;
-        if (x.ini < CICLO && t0 + x.d > seg && t0 < seg + ate) out.push({ ...x, pos: 0, fim: Math.min(x.d, CICLO - x.ini), quando: new Date(dia.getTime() + t0 * 1000), id: dia.getTime() + ":" + i + ":" + x.ini });
-      }
+  let cache = null;
+  function programa(dia) { // a programação do dia inteiro, montada uma vez: nenhuma música é cortada, o bloco termina quando a música acaba
+    const chave = dia.getTime() + "|" + (JORNAL && JORNAL.gerado) + "|" + META.musicas.length;
+    if (cache && cache.chave === chave) return cache.L;
+    const ordem = ordemDoDia(dia), L = [];
+    let cursor = 0, base = 0;
+    for (let c = 0; base < 86400; c++) {
+      const b = bloco(c, dia, ordem, cursor, base); cursor = b.cursor;
+      for (const x of b.L) L.push({ ...x, s: base + x.ini, id: dia.getTime() + ":" + c + ":" + x.ini });
+      base += b.T;
     }
-    return out;
+    cache = { chave, L };
+    return L;
+  }
+
+  function linha(ate) { // o que toca de agora até 'ate' segundos à frente
+    const d = new Date(), dia = meiaNoite(d), seg = (d - dia) / 1000;
+    return programa(dia).filter(x => x.s + x.d > seg && x.s < seg + ate).map(x => ({ ...x, pos: 0, fim: x.d, quando: new Date(dia.getTime() + x.s * 1000) }));
   }
 
   const NOMES = { jornal: "📰", humor: "😂", esporte: "⚽", radar: "🛣️", musica: "🎵" };
@@ -88,8 +94,8 @@
     encher("[data-radio-grade]", L.filter(x => x.k !== "musica" || x.quando > new Date()).filter((x, i, a) => x.k !== "musica" || a.slice(0, i).filter(y => y.k === "musica").length < 60));
   }
 
-  function bloco(c, dia, ordem, cursor) { // um bloco de 25 minutos; devolve itens e o novo cursor das músicas
-    const ini = new Date(dia.getTime() + c * CICLO * 1000), L = [];
+  function bloco(c, dia, ordem, cursor, base) { // um bloco de uns 25 minutos; devolve itens, o novo cursor das músicas e a duração
+    const ini = new Date(dia.getTime() + base * 1000), L = [];
     let t = 0;
     const por = x => { if (x) { L.push({ ...x, ini: t }); t += x.d; } };
     por({ k: "sinal", f: META.bipes.f, d: META.bipes.d, t: "Rádio Sariema", a: "Hora certa" });
@@ -98,10 +104,10 @@
     if (j) por({ k: "jornal", f: j.f + "?v=" + encodeURIComponent(JORNAL.gerado), d: j.d, t: "Jornal da Sariema", a: "Notícias de Coromandel e região" });
     if (ini.getMonth() === 11 && c % 6 === 0 && META.vinhetas.natal) por({ k: "vinheta", ...META.vinhetas.natal, t: "Sariema Notícias", a: "Vinheta de Natal" });
     let n = 0;
-    while (t < CICLO) {
+    while (t < CICLO - 60) {
       const m = ordem[cursor % ordem.length]; cursor++;
       por({ k: "musica", f: m.f, d: m.d, t: m.t, a: m.a });
-      if (t > CICLO - 30) break;
+      if (t >= CICLO - 60) break; // a música toca até o fim; o próximo jornal entra logo depois
       por(hora(new Date(ini.getTime() + t * 1000)));
       const ch = META.chamadas || [], v = META.vinhetas, esp = especial(c, n, ini);
       if (esp) por(esp);
@@ -109,21 +115,16 @@
       else por({ k: "vinheta", f: (n % 4 ? v["assinatura-2"] || v.assinatura : v.assinatura).f, d: (n % 4 ? v["assinatura-2"] || v.assinatura : v.assinatura).d, t: "Rádio Sariema", a: "Cantou na Sariema, virou notícia" });
       n++;
     }
-    return { L, cursor, ini };
+    return { L, cursor, ini, T: Math.max(t, 60) };
   }
 
   function agora() {
     if (sobDemanda) return sobDemanda;
-    const d = new Date(), dia = meiaNoite(d), seg = (d - dia) / 1000, c = Math.floor(seg / CICLO), ordem = ordemDoDia(dia);
-    let cursor = 0, b;
-    for (let i = 0; i <= c; i++) { b = bloco(i, dia, ordem, cursor); cursor = b.cursor; }
-    const t = seg - c * CICLO;
-    for (const x of b.L) if (t < x.ini + x.d && x.ini < CICLO) {
-      const fim = Math.min(x.d, CICLO - x.ini);
-      return { ...x, pos: t - x.ini, fim, id: dia.getTime() + ":" + c + ":" + x.ini };
-    }
+    const d = new Date(Date.now() - atraso * 1000), dia = meiaNoite(d), seg = (d - dia) / 1000;
+    for (const x of programa(dia)) if (seg < x.s + x.d) return seg < x.s ? null : { ...x, pos: seg - x.s, fim: x.d };
     return null;
   }
+  let atraso = 0; // internet lenta: cada ouvinte pode ficar uns segundos atrás do relógio, mas nada é cortado
 
   function fade(a, de, para, ms, depois) {
     const t0 = performance.now();
@@ -151,13 +152,20 @@
     if (!ligado) return;
     const a = el[ativo];
     if (sobDemanda && (a.ended || a.currentTime >= sobDemanda.d - 0.2)) { sobDemanda = null; atual = null; }
-    const q = agora();
+    let q = agora();
     if (!q) return;
-    if (!atual || q.id !== atual.id) return tocar(q);
-    if (!sobDemanda && q.pos >= q.fim - 0.8 && q.fim < q.d && a.volume > 0.5) fade(a, a.volume, 0, 700); // corta a música no fim do bloco
-    const alvo = (q.seek || 0) + q.pos;
-    if (!sobDemanda && !a.paused && q.k === "musica" && Math.abs(a.currentTime - alvo) > 6) try { a.currentTime = alvo; } catch (e) {} // internet lenta: volta ao ponto certo
-    if (q.k === "hora" && q.pos > q.d - 0.25 && a.volume > 0) a.volume = 0; // não deixa vazar a próxima fala do relógio
+    if (atual && !sobDemanda && q.id === atual.id && a.ended && q.d - q.pos > 0.3) { atraso -= q.d - q.pos; q = agora(); } // acabou antes: emenda já a próxima, sem buraco
+    if (!q) return;
+    if (!atual || q.id !== atual.id) {
+      if (atual && !sobDemanda && atual.s !== undefined) {
+        const resta = (atual.seek || 0) + atual.d - a.currentTime;
+        if (!a.paused && !a.ended && resta > 0.35 && q.pos < 90) return; // a faixa ainda está tocando (internet lenta): espera ela terminar, nunca corta
+        if (q.pos > 0 && q.pos < 90) { atraso += q.pos; q = { ...q, pos: 0 }; } // e a próxima começa do começo
+      }
+      if (q.pos >= 90 && atraso) { atraso = 0; q = agora(); if (!q) return; } // ficou atrás demais (ficou sem internet): volta para o ao vivo
+      return tocar(q);
+    }
+    if (q.k === "hora" && a.currentTime > (q.seek || 0) + q.d - 0.25 && a.volume > 0) a.volume = 0; // não deixa vazar a próxima fala do relógio
     preCarregar();
   }
 
@@ -182,7 +190,9 @@
 
   async function ligar(jornal) {
     if (!(await carregar())) return;
-    ligado = true;
+    ligado = true; atraso = 0;
+    // celular (iPhone): destrava os dois players no toque, senão a troca de faixa com a tela bloqueada fica muda
+    [el[ativo]].forEach(a => { if (a.paused) { if (!a.src) a.src = new URL(BASE + META.bipes.f, location.href).href; a.muted = true; a.play().then(() => { a.pause(); a.muted = false; }).catch(() => { a.muted = false; }); } });
     try { sessionStorage.setItem("radio", "1"); } catch (e) {}
     if (jornal && JORNAL) { const j = JORNAL.a; sobDemanda = { k: "jornal", f: j.f + "?v=" + encodeURIComponent(JORNAL.gerado), d: j.d, t: "Jornal da Sariema", a: "Últimas notícias", pos: 0, fim: j.d, id: "jornal-" + Date.now() }; }
     atual = null;
@@ -217,8 +227,8 @@
     todos("[data-radio-estado]").forEach(x => x.textContent = tocando ? (atual.k === "musica" ? atual.t + " · " + atual.a : atual.t) : "Música e notícia o dia todo");
     [H, moldura && moldura.contentDocument && moldura.contentDocument.documentElement].forEach(x => x && x.classList.toggle("radio-on", !!tocando));
     if (META) {
-      const d = new Date(), falta = CICLO - ((d - meiaNoite(d)) / 1000) % CICLO;
-      todos("[data-radio-proximo]").forEach(x => x.textContent = JORNAL ? "Próximo jornal em " + (falta < 60 ? "menos de 1 min" : Math.round(falta / 60) + " min") : "");
+      const pj = linha(3600).find(x => x.k === "jornal" && x.quando > new Date()), falta = pj ? (pj.quando - new Date()) / 1000 : 0;
+      todos("[data-radio-proximo]").forEach(x => x.textContent = pj ? "Próximo jornal em " + (falta < 60 ? "menos de 1 min" : Math.round(falta / 60) + " min") : "");
     }
     listaJornal();
     listaGrade();
@@ -258,7 +268,7 @@
     if (p) { e.preventDefault(); ligado ? desligar() : ligar(false); }
     if (j) { e.preventDefault(); ligar(true); }
   });
-  el.forEach(a => a.addEventListener("ended", () => setTimeout(vigiar, 30)));
+  el.forEach(a => a.addEventListener("ended", () => vigiar())); // na hora, sem esperar o relógio (tela bloqueada)
   if ("mediaSession" in navigator) {
     navigator.mediaSession.setActionHandler("play", () => ligar(false));
     navigator.mediaSession.setActionHandler("pause", desligar);
