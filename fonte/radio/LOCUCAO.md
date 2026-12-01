@@ -4,6 +4,16 @@
 
 A Rádio Sariema combina música brasileira com informação jornalística. A locução deve ter presença de rádio profissional, ritmo ágil e clareza, inspirada na linguagem de rádios jornalísticas de grande audiência — sem imitar a voz, os bordões, as vinhetas ou a identidade exclusiva de outra emissora.
 
+### Voz de referência escolhida
+
+- **Google Cloud Text-to-Speech — pt-BR-Chirp3-HD-Algenib**
+- Voz masculina, categoria Premium / Chirp 3 HD.
+- **Seleção auditiva:** aprovada pelo responsável pelo projeto como referência sonora da Rádio Sariema.
+- Direção desejada: voz masculina adulta, firme, natural, com presença e credibilidade; dicção clara, ritmo dinâmico e pausas bem colocadas.
+- Antes de automatizar a produção, confirmar preço por caracteres, franquia aplicável e eventuais cobranças da conta Google Cloud. Não presumir que a voz Premium/Chirp 3 HD esteja incluída na faixa gratuita.
+
+Esta é a voz de referência aprovada para os próximos testes. A integração técnica, os custos e a qualidade em textos jornalísticos longos ainda precisam ser validados antes de produção contínua.
+
 ### Perfil vocal desejado
 
 - Voz adulta masculina, médio-grave a grave, encorpada e natural.
@@ -12,8 +22,6 @@ A Rádio Sariema combina música brasileira com informação jornalística. A lo
 - Ritmo dinâmico, com pausas para compreensão; sem leitura corrida ou teatral.
 - Energia de rádio ao vivo, mas sem sensacionalismo, gritos ou dramatização.
 - Evitar voz sintética metálica, excessivamente grave, caricata ou com entonação artificial.
-
-A voz definitiva deve ser escolhida por audição e teste com textos reais. A descrição acima é direção de produção, não uma afirmação de que já exista uma voz licenciada ou contratada.
 
 ## Opções gratuitas para avaliação
 
@@ -25,7 +33,7 @@ A voz definitiva deve ser escolhida por audição e teste com textos reais. A de
 - Pesos sob CC BY 4.0, com crédito obrigatório a SemFence (Gustavo Toledo); código Apache-2.0.
 - Limitações declaradas: modelo pequeno, sem fala em fluxo, sem sotaques regionais modelados e sem avaliação auditiva humana publicada.
 
-**Uso recomendado:** primeiro teste gratuito e candidato para integração local/servidor próprio, após avaliação auditiva da naturalidade. Não presumir qualidade de locutor profissional sem ouvir.
+**Uso recomendado:** alternativa gratuita para teste e possível integração local/servidor próprio, após avaliação auditiva. Não presumir qualidade de locutor profissional sem ouvir.
 
 ### 2. TTSMaker — candidato para audição manual
 
@@ -36,13 +44,14 @@ A voz definitiva deve ser escolhida por audição e teste com textos reais. A de
 
 **Uso recomendado:** comparar timbres manualmente, não assumir que é uma API gratuita de produção 24/7.
 
-### 3. Google Cloud Text-to-Speech — opção com franquia gratuita
+### 3. Google Cloud Text-to-Speech — voz escolhida, custos a validar
 
 - Lista de vozes: https://cloud.google.com/text-to-speech/docs/list-voices-and-types?hl=pt-BR
-- Há vozes masculinas pt-BR, incluindo Chirp 3 HD (Charon, Enceladus, Fenrir, Iapetus, Orus, Puck e Rasalgethi) e WaveNet-B/E.
-- A página de preços informa limites mensais gratuitos para algumas categorias, sujeitos às regras e à configuração da conta; recursos associados podem gerar cobrança.
+- Voz selecionada: **pt-BR-Chirp3-HD-Algenib (masculina)**.
+- A categoria Premium / Chirp 3 HD pode ter preço diferente das vozes Standard ou WaveNet. Conferir a tabela de preços vigente e a franquia específica antes de ativar geração automática.
+- Configurar alertas de orçamento e limites de uso para evitar cobranças inesperadas.
 
-**Uso recomendado:** teste de qualidade e possível produção controlada, somente com alerta de orçamento e faturamento revisado.
+**Uso recomendado:** manter Algenib como padrão sonoro aprovado e validar o custo real com um teste controlado antes da integração em produção.
 
 ### 4. ElevenLabs — referência de qualidade, não opção gratuita para a rádio
 
@@ -119,4 +128,4 @@ Não transformar suspeita em certeza, acusação em culpa, estimativa em número
 
 ## Estado atual
 
-Este documento define o padrão editorial e vocal desejado e registra opções para avaliação. A voz ainda não foi aprovada por audição conjunta. A geração automática de áudio, a montagem dos boletins, a programação horária e a transmissão contínua ainda precisam ser implementadas e testadas antes de serem anunciadas como disponíveis.
+A voz **pt-BR-Chirp3-HD-Algenib** foi aprovada auditivamente como referência pelo responsável pelo projeto. A integração com Google Cloud, a confirmação dos custos, a geração automática dos boletins, a montagem da programação horária e a transmissão contínua ainda precisam ser implementadas e testadas antes de serem anunciadas como disponíveis.
