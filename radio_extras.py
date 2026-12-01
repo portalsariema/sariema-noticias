@@ -1,4 +1,4 @@
-﻿"""Programetes da Rádio Sariema que o robô do GitHub monta sozinho, sem IA:
+"""Programetes da Rádio Sariema que o robô do GitHub monta sozinho, sem IA:
 - tempo(): tempo e temperatura em Coromandel (Open-Meteo, grátis, sem chave), lido no começo do jornal;
 - esporte(): Sariema Esportes, com resultados e próximos jogos (placar público da ESPN) e manchetes de tênis, basquete, vôlei e ciclismo (RSS do ge);
 - radar(): Radar BR-365, com os dados do painel do movimento (www.movimentobr365.com.br);
@@ -215,7 +215,8 @@ def humor():
     pasta = R.FONTE / "humor"
     pasta.mkdir(parents=True, exist_ok=True)
     cama, ass = R.ler(R.FONTE / "cama.mp3"), R.ler(R.FONTE / "vinhetas" / "assinatura-2.mp3")
-    pop = R.nivel(R.ler(R.AQUI.parent / "motor" / "trilhas" / "sfx" / "pop.mp3"), -24)
+    _pop = R.AQUI.parent / "motor" / "trilhas" / "sfx" / "pop.mp3"
+    pop = R.nivel(R.ler(_pop), -24) if _pop.exists() else R.silencio(0.12)  # no GitHub não tem o efeito: fica uma pausa
     L = []
     with tempfile.TemporaryDirectory() as tmp:
         for i, causo in enumerate(CAUSOS):

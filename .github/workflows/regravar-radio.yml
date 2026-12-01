@@ -6,12 +6,12 @@ on:
   workflow_dispatch:
     inputs:
       relogio:
-        description: 'Regravar também a hora certa de todos os minutos (uns 10 min)'
+        description: 'Regravar também a Hora do Riso'
         type: boolean
         default: false
   push:
     branches: [main]
-    paths: ['.github/workflows/regravar-radio.yml', 'radio.py']
+    paths: ['.github/workflows/regravar-radio.yml']
 
 permissions:
   contents: write
@@ -30,15 +30,15 @@ jobs:
         run: |
           command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
           pip install --disable-pip-version-check -q edge-tts numpy
-      - name: Regravar as chamadas
+      - name: Regravar a hora certa e as chamadas
         env:
           PYTHONIOENCODING: utf-8
-        run: python radio.py chamadas
-      - name: Regravar a hora certa
+        run: python radio.py preparar --so-horas
+      - name: Regravar a Hora do Riso
         if: inputs.relogio
         env:
           PYTHONIOENCODING: utf-8
-        run: python radio.py relogio
+        run: python radio.py preparar --so-humor
       - name: Guardar
         run: |
           git config user.name "Sariema Notícias (robô)"

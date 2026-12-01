@@ -21,6 +21,7 @@ SR = 44100
 VOZ = "pt-BR-AntonioNeural"
 VOZ2 = "pt-BR-FranciscaNeural"  # locutora: voz nativa do português do Brasil (a multilíngue puxava sotaque espanhol)
 TOM = dict(rate="+12%", pitch="+1Hz", volume="+10%")  # explicação: firme e clara (a pessoa achou o tom grave "cansado")
+HORA_TOM = dict(rate="+14%", pitch="-6Hz", volume="+20%")  # hora certa: voz mais grave e com peso, mas animada
 MANCHETE = dict(rate="+18%", pitch="+4Hz", volume="+15%")  # manchete: ritmo e força de rádio jornalística
 BR = timezone(timedelta(hours=-3))
 SITE = "https://sariema.com.br"
@@ -268,12 +269,12 @@ async def _lote(itens, voz_, tom, n=8):
 
 def relogio():
     """Hora certa de cada minuto do dia: 24 arquivos (um por hora) com 60 falas e silêncio entre elas.
-    O player toca o trecho do minuto certo. Ex.: "Dez e vinte e sete, em Coromandel!"."""
+    O player toca o trecho do minuto certo. Ex.: "Em Coromandel... dez e vinte e sete!"."""
     R = {}
     with tempfile.TemporaryDirectory() as tmp:
         for h in range(24):
-            itens = [(f"{hora_falada(h, m)}, em Coromandel!", Path(tmp) / f"{h}-{m}.mp3") for m in range(60)]
-            asyncio.run(_lote(itens, (VOZ, VOZ2)[h % 2], MANCHETE))
+            itens = [(f"Em Coromandel... {hora_falada(h, m)[0].lower() + hora_falada(h, m)[1:]}!", Path(tmp) / f"{h}-{m}.mp3") for m in range(60)]
+            asyncio.run(_lote(itens, VOZ, HORA_TOM))  # voz grave, com peso e pra cima, estilo radiojornal
             pedacos, marcas, t = [], [], 0.0
             for _, arq in itens:
                 x = nivel(aparar(ler(arq)), -16)
@@ -502,6 +503,81 @@ def nuvem(saida):
     print("rádio do painel:", len(out["musicas"]), "músicas,", len(out["comerciais"]), "comerciais, grade", out["grade"])
 
 
+# ---------- músicas novas (no GitHub) ----------
+NOVAS = AQUI / "radio-novas"
+MINIMO_PARA_TIRAR_INSTRUMENTAIS = 12
+
+
+# Masterização de rádio para cada arquivo que entra: corta o grave que só embola, dá corpo ao grave,
+# brilho e presença na voz, compressão suave, volume padronizado (-14 LUFS) e limitador para não estourar.
+MASTER = ("highpass=f=32,equalizer=f=90:t=q:w=1.0:g=1.5,equalizer=f=300:t=q:w=1.2:g=-1.5,"
+          "equalizer=f=3200:t=q:w=1.4:g=1.8,equalizer=f=11000:t=h:w=3000:g=2,"
+          "acompressor=threshold=-20dB:ratio=2.5:attack=15:release=220:makeup=2,"
+          "loudnorm=I=-14:TP=-1.2:LRA=8,alimiter=limit=0.9:level=disabled")
+
+
+def masterizar(arq):
+    """Áudio tratado (equalização, compressão, volume padrão), em float32 estéreo 44,1 kHz."""
+    cmd = [ffmpeg(), "-v", "error", "-i", str(arq), "-af", MASTER, "-f", "f32le", "-ac", "2", "-ar", str(SR), "-"]
+    b = subprocess.run(cmd, capture_output=True, check=True).stdout
+    return np.frombuffer(b, np.float32).reshape(-1, 2).copy()
+
+
+AUDIO = (".mp3", ".m4a", ".ogg", ".wav", ".flac", ".aac", ".opus")
+
+
+def _importar(pasta, destino, kbps=128):
+    """Masteriza os arquivos de uma pasta de entrada e devolve [(nome do arquivo sem extensão, caminho relativo, duração)]."""
+    out = []
+    for arq in sorted(pasta.glob("*")):
+        if arq.suffix.lower() not in AUDIO:
+            continue
+        nome = arq.stem.replace("_", " ").strip()
+        try:
+            x = rampa(aparar(masterizar(arq)), 0.03, 0.8)
+        except Exception as e:
+            print("não consegui ler", arq.name, e)
+            continue
+        f = f"{destino}/{slug(nome)}.mp3"
+        d = gravar(x, FONTE / f, kbps)  # 128 kbps: som de rádio sem pesar o site
+        arq.unlink()
+        out.append((nome, f, d))
+        print(destino, nome, d, "s")
+    return out
+
+
+def importar_musicas():
+    """Coloca na programação o que foi subido em radio-novas/ (pelo Painel da Rádio ou pelo GitHub):
+    radio-novas/*.mp3 = músicas ("Artista - Título.mp3"); radio-novas/propagandas/ = anúncios ("Anunciante.mp3");
+    radio-novas/vinhetas/ = vinhetas próprias. As instrumentais antigas saem quando houver 12 músicas novas."""
+    meta = json.loads((FONTE / "radio.json").read_text("utf-8"))
+    musicas = meta.get("musicas", [])
+    for nome, f, d in _importar(NOVAS, "musicas"):
+        artista, titulo = (x.strip() for x in nome.split(" - ", 1)) if " - " in nome else ("", nome)
+        if re.fullmatch(r"\d{1,3}", artista):  # "01 - Título": número da faixa, não artista
+            artista = ""
+        titulo = re.sub(r"^\d{1,3}\s*[-.]\s*", "", titulo).strip() or titulo
+        musicas = [m for m in musicas if m["f"] != f] + [dict(f=f, t=titulo, a=artista or "Rádio Sariema", d=d, nova=True)]
+    for nome, f, d in _importar(NOVAS / "propagandas", "propagandas", 128):
+        meta["propagandas"] = [x for x in meta.get("propagandas", []) if x["f"] != f] + [dict(f=f, t="Publicidade", a=nome, d=d)]
+    for nome, f, d in _importar(NOVAS / "vinhetas", "extras", 128):
+        meta["extras"] = [x for x in meta.get("extras", []) if x["f"] != f] + [dict(f=f, t="Rádio Sariema", a=nome, d=d)]
+    for lixo in NOVAS.rglob("*"):  # capas e outros arquivos que não são áudio
+        if lixo.is_file() and lixo.suffix.lower() not in AUDIO and lixo.name != "LEIA-ME.md":
+            lixo.unlink()
+    novas = [m for m in musicas if m.get("a") != "Kevin MacLeod"]
+    if len(novas) >= MINIMO_PARA_TIRAR_INSTRUMENTAIS and len(novas) < len(musicas):
+        for m in musicas:
+            if m.get("a") == "Kevin MacLeod":
+                (FONTE / m["f"]).unlink(missing_ok=True)
+        musicas = novas
+        meta["credito"] = re.sub(r"Músicas: Kevin MacLeod[^.]*\. ", "", meta.get("credito", ""))
+        print("instrumentais retiradas")
+    meta["musicas"] = musicas
+    (FONTE / "radio.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), "utf-8")
+    print(len(musicas), "músicas,", len(meta.get("propagandas", [])), "propagandas,", len(meta.get("extras", [])), "vinhetas próprias")
+
+
 def html_texto(t):
     import html
     t = re.sub(r"<!\[CDATA\[(.*?)\]\]>", r"\1", t, flags=re.S)
@@ -518,6 +594,8 @@ if __name__ == "__main__":
             (FONTE / "radio.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), "utf-8")
         else:
             preparar("--so-horas" in a, "--so-musicas" in a)
+    elif a[:1] == ["musicas"]:  # o que foi subido em radio-novas/ (Painel da Rádio ou GitHub) entra na programação
+        importar_musicas()
     elif a[:1] == ["nuvem"]:
         nuvem(a[1] if len(a) > 1 else AQUI / "publico" / "radio")
     elif a[:1] == ["boletim"]:
