@@ -8,6 +8,13 @@
 
   // data, menu e tempo
   const dt = $("#data"); if (dt) { const s = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }); dt.textContent = s[0].toUpperCase() + s.slice(1); }
+  // horário vivo, como nos grandes portais: "há 12 min", "há 3 h"; a notícia da última hora ganha o ponto vermelho
+  const relogio = () => $$("main time[datetime]").forEach(t => {
+    if (t.closest(".datas,.hmv")) return; const d = new Date(t.getAttribute("datetime") + (t.getAttribute("datetime").length <= 16 ? ":00-03:00" : "")), m = (Date.now() - d) / 6e4;
+    if (!t.dataset.orig) t.dataset.orig = t.textContent; if (!(m >= 0)) return;
+    t.textContent = m < 1 ? "agora" : m < 60 ? `há ${Math.floor(m)} min` : m < 1440 ? `há ${Math.floor(m / 60)} h` : t.dataset.orig; t.title = t.dataset.orig; t.classList.toggle("agora", m < 60);
+  });
+  relogio(); setInterval(relogio, 60000);
   const ab = $(".abre"); ab && ab.addEventListener("click", () => ab.setAttribute("aria-expanded", $(".topo").classList.toggle("aberto")));
   // compartilhar a matéria
   $$(".compart").forEach(c => {
