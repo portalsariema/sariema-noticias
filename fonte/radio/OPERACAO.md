@@ -70,3 +70,27 @@ O GitHub Pages hospeda arquivos estáticos; não executa um processo de áudio c
 ## Próximo teste técnico
 
 Executar o gerador manual com um texto curto, ouvir o MP3 e validar a pronúncia de nomes de cidades, siglas, datas e números. Depois, confirmar no painel CentovaCast se há opção de conexão de fonte externa/Live DJ e obter os parâmetros de conexão. Não publicar credenciais no GitHub.
+
+
+## Caminho alternativo sem Google Cloud Billing: Gemini API / AI Studio
+
+O Google mantém uma faixa gratuita para modelos selecionados da Gemini Developer API. A tabela oficial atualmente lista o **Gemini 3.8 Flash TTS** com entrada e saída sem custo na faixa gratuita. Essa modalidade é diferente da API Cloud Text-to-Speech/Vertex AI, que exige faturamento. Os limites de uso gratuito podem variar e não equivalem a uma garantia de disponibilidade 24/7.
+
+**Privacidade:** na faixa gratuita, o Google informa que o conteúdo enviado pode ser usado para melhorar os produtos. Enviar somente textos jornalísticos públicos e já aprovados; nunca enviar dados pessoais, informações confidenciais, material embargado ou conteúdo de fontes privadas.
+
+### Gerar um WAV com a voz Algenib
+
+1. Abra https://aistudio.google.com/api-keys e crie uma chave Gemini API no nível gratuito, se a conta oferecer essa opção sem cadastrar pagamento.
+2. Guarde a chave em local privado. Não a envie pelo chat, não a coloque no GitHub e não a inclua em arquivos do site.
+3. Defina a variável de ambiente `GEMINI_API_KEY` no computador/servidor que executará o gerador.
+4. Instale as dependências: `python -m pip install -r fonte/radio/requirements.txt`.
+5. Gere um teste: `python fonte/radio/gerar_audio_gemini.py --input boletim.txt --output teste-algenib.wav`.
+
+O script usa o modelo `gemini-3.8-flash-tts`, voz masculina `Algenib`, e grava WAV. A voz Algenib do Gemini é uma voz predefinida da família Gemini; não é tecnicamente a mesma voz/implementação `pt-BR-Chirp3-HD-Algenib` do Cloud Text-to-Speech. A semelhança precisa ser avaliada por audição antes de aprovar a substituição técnica.
+
+A faixa gratuita tem limites de taxa/uso, pode estar sujeita a disponibilidade regional e pode mudar. O script não liga a rádio, não lê notícias sozinho e não transmite o arquivo.
+
+Referências oficiais:
+- Preços e faixa gratuita: https://ai.google.dev/gemini-api/docs/pricing
+- Guia de geração de fala: https://ai.google.dev/gemini-api/docs/speech-generation
+- Criação de chave: https://aistudio.google.com/api-keys
