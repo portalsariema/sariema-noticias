@@ -136,3 +136,5 @@ body:has(.vaga-rodape:not([hidden])) .radiof{bottom:96px}
 .com-moldura body>*:not(.moldura):not(.radiof){display:none!important}
 .com-moldura body{overflow:hidden}
 .na-moldura .radiof{display:none!important}
+.rcel{display:none}
+@media (max-width:760px){.rtopo{display:none}.rcel{display:block;background:linear-gradient(160deg,var(--heroi),var(--mata));color:#fff;padding:14px 0;border-bottom:3px solid var(--sol)}.rcel .caixa{display:flex;align-items:center;gap:12px}.rcel .rp{width:54px;height:54px;box-shadow:0 0 0 4px #f6c91533}.rcel .rp svg{width:28px;height:28px}.rcel-txt{flex:1;min-width:0;display:grid;gap:2px}.rcel-txt b{font:800 1rem var(--t);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rcel-txt .aovivo{display:inline-block;vertical-align:middle;margin-right:6px}.rcel-txt em{display:none}.rcel-txt span{font:.8rem var(--t);opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rcel .rjornal{border:0;cursor:pointer;border-radius:30px;background:#ffffff1f;color:#fff;font:700 .78rem var(--t);padding:8px 12px;white-space:nowrap}}
