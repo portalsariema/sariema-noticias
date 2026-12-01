@@ -3,23 +3,46 @@
 ## O que existe neste protótipo
 
 - `index.html`: pesquisa o catálogo público do Internet Archive.
-- Exibe apenas itens cujos metadados declaram domínio público, CC0, CC BY ou CC BY-SA.
+- Exibe itens cujos metadados declaram domínio público, CC0, CC BY ou CC BY-SA.
 - Reproduz um MP3 no navegador do visitante.
-- Mostra a página do item para conferência da licença.
+- `gerar_audio_google.py`: gerador inicial de MP3 usando a voz aprovada `pt-BR-Chirp3-HD-Algenib`.
+- `requirements.txt`: dependência opcional do Google Cloud Text-to-Speech.
+
+## Gerar o primeiro boletim com a voz Algenib
+
+A geração é executada manualmente em um computador ou servidor com Python e acesso ao Google Cloud. Ela ainda não está conectada ao portal nem à transmissão.
+
+1. No Google Cloud Console, crie ou selecione um projeto e habilite a API **Cloud Text-to-Speech**.
+2. Configure uma conta de serviço com permissão mínima para usar a API e baixe a chave JSON. Guarde-a fora do repositório.
+3. Configure a variável de ambiente `GOOGLE_APPLICATION_CREDENTIALS` apontando para o arquivo JSON. Não envie a chave pelo chat, não a publique no GitHub e não a coloque no site.
+4. Instale a dependência: `python -m pip install -r fonte/radio/requirements.txt`.
+5. Gere o áudio de teste:
+   `python fonte/radio/gerar_audio_google.py --text "Está no ar o Sariema Informa. Informação com responsabilidade, direto da nossa região para você." --output teste-algenib.mp3`
+6. Ou use um arquivo de texto UTF-8:
+   `python fonte/radio/gerar_audio_google.py --input boletim.txt --output boletim-sariema.mp3`
+
+O gerador usa MP3 e a voz masculina aprovada. Por segurança, limita cada solicitação a 4.500 caracteres. Ele não publica nem transmite o arquivo automaticamente.
+
+## Custos e proteção contra cobrança
+
+A tabela oficial do Google Cloud informa franquia mensal de até **1 milhão de caracteres para Chirp 3 HD**; depois da franquia, o preço publicado é **US$ 30 por milhão de caracteres**. Preços e franquias podem mudar. A conta precisa estar configurada conforme as exigências de faturamento do Google Cloud. Antes de produção, configurar alertas de orçamento, acompanhar o consumo no painel de faturamento e fazer um teste pequeno. Alertas de orçamento não são, por si só, um bloqueio rígido de gastos.
+
+Referência: https://cloud.google.com/text-to-speech/pricing?hl=pt-BR
 
 ## O que ainda NÃO existe
 
 - Não há transmissão contínua 24/7.
 - Não há conexão automática com o CentovaCast.
 - Não há robô de programação em servidor permanente.
-- Não há boletins de notícias com voz gerados automaticamente.
+- Não há geração automática a partir das notícias do portal.
+- O gerador de áudio é manual e requer credenciais Google Cloud configuradas no ambiente.
 - O player de demonstração no navegador não é o sinal de rádio da emissora.
 
 ## Arquitetura de transmissão prevista
 
 1. Um serviço de automação permanente (Liquidsoap ou AzuraCast) pesquisa e mantém uma fila de fontes de áudio autorizadas.
 2. O serviço valida os metadados e registra a origem, a licença e a atribuição de cada faixa.
-3. A automação gera a programação, insere vinhetas e boletins editoriais e mantém o fluxo contínuo.
+3. A automação prepara boletins editoriais, gera o áudio com a voz Algenib e coloca os arquivos na programação após revisão editorial.
 4. O fluxo é enviado como fonte ao servidor SHOUTcast/CentovaCast, usando host, porta, mount (se aplicável), usuário e senha fornecidos pelo painel.
 5. O portal incorpora somente a URL pública do stream, nunca a senha de transmissão.
 
@@ -34,15 +57,16 @@
 
 ## Segredos e infraestrutura necessários para colocar no ar
 
+- Credencial de serviço do Google Cloud com acesso à API Text-to-Speech (guardar fora do repositório).
 - Host, porta, mountpoint e credencial de fonte do CentovaCast (guardar em secrets, nunca no repositório ou no HTML).
 - Um servidor de execução contínua com rede e política que permita streaming de áudio.
 - URL HTTPS pública do stream.
 - Uma rotina de monitoramento, reconexão e registro de falhas.
 
-## Importante sobre custo
+## Importante sobre infraestrutura
 
 O GitHub Pages hospeda arquivos estáticos; não executa um processo de áudio contínuo. GitHub Actions também não deve ser usado como transmissor 24/7. Para operação permanente é necessário um serviço de rádio hospedado que inclua AutoDJ compatível ou um servidor próprio/VPS. A conta gratuita do CentovaCast já aberta deve ser avaliada para verificar se aceita uma fonte externa e quais são os limites do plano.
 
 ## Próximo teste técnico
 
-Antes de conectar a transmissão, testar a pesquisa do catálogo em navegador e revisar manualmente cada gravação candidata. Depois, confirmar no painel CentovaCast se há opção de conexão de fonte externa/Live DJ e obter os parâmetros de conexão. Não publicar credenciais no GitHub.
+Executar o gerador manual com um texto curto, ouvir o MP3 e validar a pronúncia de nomes de cidades, siglas, datas e números. Depois, confirmar no painel CentovaCast se há opção de conexão de fonte externa/Live DJ e obter os parâmetros de conexão. Não publicar credenciais no GitHub.
