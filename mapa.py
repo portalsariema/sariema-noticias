@@ -112,12 +112,12 @@ for n, p in mapa:
         if op:
             x, y = min(op, key=lambda q: math.hypot(q[0] - x, q[1] - y))
     fs = max(fs, 10)  # nenhuma cidade fica sem nome
-    t = "".join(f'<tspan x="{x:.1f}" y="{y + (i - (len(L) - 1) / 2) * fs * 1.02 + fs * .34:.1f}">{l}</tspan>' for i, l in enumerate(L))
+    t = "".join(f'<tspan x="{x:.1f}" dy="{1.02 if i else .34 - (len(L) - 1) * .51:.2f}em">{l}</tspan>' for i, l in enumerate(L))
     pin = f'<g class="pin" transform="translate({x:.1f} {y - 18:.1f}) scale(1.15)"><ellipse cx="0" cy="0" rx="9" ry="3"/><path d="M0 0C-5-12-17-20-17-33a17 17 0 1 1 34 0C17-20 5-12 0 0z"/><circle cx="0" cy="-33" r="6.500"/></g>' if sede else ""
     cl = "sede" if sede else "pri" if n in PRINCIPAIS else "sec"
     corpo += f'<a href="cidade/{slug(n)}/" class="mu {cl} r-{slug(REG[n])}" aria-label="{n}"><title>{n}</title><path d="{d(p)}"/></a>'
     ROT[n] = [round(x, 1), round(y - len(L) * fs * .51 - 2, 1), slug(n)]  # ponta do pino: logo acima do nome
-    letras += f'<g class="{cl}{"" if fs >= 13 else " mini"}" data-c="{slug(n)}"><text font-size="{fs}">{t}</text>{pin}</g>'
+    letras += f'<g class="{cl}{"" if fs >= 13 else " mini"}" data-c="{slug(n)}"><text y="{y:.1f}" font-size="{fs}">{t}</text>{pin}</g>'
 svg = f'<svg class="mapa" viewBox="-8 -8 1016 {alt + 34:.0f}" role="group" aria-label="Mapa dos municípios do Alto Paranaíba, Triângulo Mineiro e Noroeste de Minas"><g class="fundo" transform="translate(0 16)">{base}</g>{corpo}<g class="nm" aria-hidden="true">{letras}</g></svg>'
 (AQUI / "dados" / "mapa.svg").write_text(svg, "utf-8")
 (AQUI / "dados" / "mapa_pinos.json").write_text(json.dumps(ROT, ensure_ascii=False), "utf-8")

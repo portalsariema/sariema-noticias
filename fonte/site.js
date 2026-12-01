@@ -12,16 +12,23 @@
   const lida = location.pathname.match(/\/noticia\/([^/]+)\//); if (lida) try { const v = JSON.parse(localStorage.getItem("vistas") || "[]"); localStorage.setItem("vistas", JSON.stringify([lida[1], ...v.filter(x => x !== lida[1])].slice(0, 300))); } catch {}
   // mapa: aproximar, arrastar e pino da sariema em notícia nova
   const mz = $(".mz"); if (mz) {
-    const sv = $("svg", mz), bs = $$(".mzb button"), NZ = [1, 1.8, 3, 4.6]; let z = 0;
-    const centro = () => { const p = $(".pnovo", sv) || $(".nm .sede", sv), r = p.getBoundingClientRect(), m = mz.getBoundingClientRect(); mz.scrollLeft += r.left + r.width / 2 - m.left - m.width / 2; mz.scrollTop += r.top + r.height / 2 - m.top - m.height / 2; };
-    bs.forEach(b => b.onclick = () => {
-      const a = z, v = z ? [(mz.scrollLeft + mz.clientWidth / 2) / mz.scrollWidth, (mz.scrollTop + mz.clientHeight / 2) / mz.scrollHeight] : null;
-      if (!a) mz.style.height = mz.offsetHeight + "px"; z = Math.max(0, Math.min(3, z + Number(b.dataset.z)));
-      mz.classList.toggle("z", z > 0); $(".hmapa").classList.toggle("perto", z > 0); mz.style.setProperty("--z", NZ[z]); if (!z) mz.style.height = ""; bs[0].disabled = z === 3; bs[1].disabled = z === 0;
-      if (z && v) { mz.scrollLeft = v[0] * mz.scrollWidth - mz.clientWidth / 2; mz.scrollTop = v[1] * mz.scrollHeight - mz.clientHeight / 2; } else if (z) centro();
-    });
+    const sv = $("svg", mz), bs = $$(".mzb button"), MAX = 5; let z = 1;
+    // leva o mapa para o zoom pedido, mantendo no lugar o ponto da tela (cx, cy)
+    const aplica = (nz, cx, cy) => {
+      nz = Math.max(1, Math.min(MAX, nz)); if (nz < 1.06) nz = 1; if (nz === z) return; const r = mz.getBoundingClientRect(), px = cx === undefined ? mz.clientWidth / 2 : cx - r.left, py = cy === undefined ? mz.clientHeight / 2 : cy - r.top, s = sv.getBoundingClientRect(), fx = (r.left + px - s.left) / s.width, fy = (r.top + py - s.top) / s.height;
+      if (z === 1) mz.style.height = mz.offsetHeight + "px"; z = nz; mz.classList.toggle("z", z > 1); $(".hmapa").classList.toggle("perto", z > 1); mz.style.setProperty("--z", z); if (z === 1) mz.style.height = ""; bs[0].disabled = z >= MAX; bs[1].disabled = z === 1;
+      if (z > 1) { const n = sv.getBoundingClientRect(); mz.scrollLeft += n.left + fx * n.width - (r.left + px); mz.scrollTop += n.top + fy * n.height - (r.top + py); }
+    };
+    bs.forEach(b => b.onclick = () => { const p = z === 1 ? $(".pnovo", sv) || $('.mu.sede', sv) : null, q = p && p.getBoundingClientRect(); aplica(b.dataset.z > 0 ? z * 1.7 : z / 1.7, q ? q.left + q.width / 2 : undefined, q ? q.top + q.height / 2 : undefined); });
+    // pinça com dois dedos
+    let pin = null; const dois = e => { const [a, b] = e.touches; return [Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2]; };
+    mz.addEventListener("touchstart", e => { if (e.touches.length === 2) { pin = [dois(e)[0], z]; e.preventDefault(); } }, { passive: false });
+    mz.addEventListener("touchmove", e => { if (pin && e.touches.length === 2) { e.preventDefault(); const [d, cx, cy] = dois(e); aplica(pin[1] * d / pin[0], cx, cy); } }, { passive: false });
+    ["touchend", "touchcancel"].forEach(t => mz.addEventListener(t, e => { if (e.touches.length < 2) pin = null; }));
+    ["gesturestart", "gesturechange"].forEach(t => mz.addEventListener(t, e => e.preventDefault())); // iPhone
+    mz.addEventListener("wheel", e => { if (e.ctrlKey) { e.preventDefault(); aplica(z * (e.deltaY < 0 ? 1.15 : .87), e.clientX, e.clientY); } }, { passive: false });
     let ini = null, andou = false;
-    mz.addEventListener("pointerdown", e => { if (e.pointerType === "mouse" && z) { ini = [e.clientX, e.clientY, mz.scrollLeft, mz.scrollTop]; andou = false; } });
+    mz.addEventListener("pointerdown", e => { if (e.pointerType === "mouse" && z > 1) { ini = [e.clientX, e.clientY, mz.scrollLeft, mz.scrollTop]; andou = false; } });
     addEventListener("pointermove", e => { if (!ini) return; const dx = e.clientX - ini[0], dy = e.clientY - ini[1]; if (Math.abs(dx) + Math.abs(dy) > 5) andou = true; mz.scrollLeft = ini[2] - dx; mz.scrollTop = ini[3] - dy; });
     addEventListener("pointerup", () => ini = null); mz.addEventListener("dragstart", e => e.preventDefault());
     mz.addEventListener("click", e => { if (andou) { e.preventDefault(); andou = false; } }, true);
@@ -35,7 +42,7 @@
     };
     limpa(); addEventListener("pageshow", limpa);
     document.addEventListener("sariema-pino", ev => {
-      const { c, s, t } = ev.detail, g = $(`.nm [data-c="${CSS.escape(c)}"]`, sv), tp = $("#pinot"); if (!g || !tp) return;
+      const { c, s, t } = ev.detail, g = $(`.nm [data-c="${CSS.escape(c)}"]`, sv), tp = $("#pinot"); if (!g || !tp) return; g.setAttribute("data-on", "");
       $(`.pnovo[data-c="${CSS.escape(c)}"]`, sv)?.remove(); const bb = $("text", g).getBBox(), a = document.createElementNS("http://www.w3.org/2000/svg", "a");
       a.setAttribute("class", "pnovo chega"); a.setAttribute("data-c", c); a.setAttribute("href", `${raiz}noticia/${encodeURIComponent(s)}/`); a.setAttribute("aria-label", "Notícia nova: " + t); a.setAttribute("transform", `translate(${bb.x + bb.width / 2} ${bb.y - 1})`);
       a.dataset.l = JSON.stringify([[s, t]]); a.dataset.n = $("text", g).textContent; a.append(tp.content.querySelector(".pz").cloneNode(true)); $(".pnovos", sv).append(a); limpa();
