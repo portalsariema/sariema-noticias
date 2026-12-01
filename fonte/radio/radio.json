@@ -1272,33 +1272,57 @@
  "chamadas": [
   {
    "f": "chamadas/1.mp3",
-   "d": 13.85,
+   "d": 14.44,
    "t": "Sariema Notícias",
    "a": "Siga a Sariema Notícias no Instagram"
   },
   {
    "f": "chamadas/2.mp3",
-   "d": 13.64,
+   "d": 14.22,
    "t": "Sariema Notícias",
    "a": "Curta a página da Sariema Notícias no Facebook, e compartilhe com quem é daqui. Notícia boa é notícia que corre"
   },
   {
    "f": "chamadas/3.mp3",
-   "d": 16.47,
+   "d": 17.31,
    "t": "Sariema Notícias",
    "a": "Viu alguma coisa acontecendo na sua cidade? Grava, fotografa e manda pelo WhatsApp da Sariema"
   },
   {
    "f": "chamadas/4.mp3",
-   "d": 14.5,
+   "d": 15.15,
    "t": "Sariema Notícias",
    "a": "Notícia de Coromandel e região, a qualquer hora"
   },
   {
    "f": "chamadas/5.mp3",
-   "d": 13.93,
+   "d": 14.53,
    "t": "Sariema Notícias",
    "a": "Quer anunciar a sua empresa para toda a região? Fale com a Sariema Notícias"
+  },
+  {
+   "f": "chamadas/6.mp3",
+   "d": 21.37,
+   "t": "Sariema Notícias",
+   "a": "Sua loja merece ser ouvida"
+  },
+  {
+   "f": "chamadas/7.mp3",
+   "d": 17.82,
+   "t": "Sariema Notícias",
+   "a": "Atenção, comerciante"
+  },
+  {
+   "f": "chamadas/8.mp3",
+   "d": 22.1,
+   "t": "Sariema Notícias",
+   "a": "Promoção, inauguração, liquidação? Conte pra cidade inteira"
+  },
+  {
+   "f": "chamadas/9.mp3",
+   "d": 13.66,
+   "t": "Sariema Notícias",
+   "a": "Cantou na Sariema, vendeu"
   }
  ],
  "relogio": {
@@ -7385,5 +7409,63 @@
    "t": "As Presepadas do Doutor Pequi",
    "a": "Pronto atendimento, boa tarde!"
   }
- ]
+ ],
+ "fe": {
+  "manha": [
+   {
+    "f": "fe/manha-1.mp3",
+    "d": 64.7,
+    "t": "Bom Dia com Fé",
+    "a": "Reflexão de segunda"
+   },
+   {
+    "f": "fe/manha-2.mp3",
+    "d": 63.27,
+    "t": "Bom Dia com Fé",
+    "a": "Reflexão de terça"
+   },
+   {
+    "f": "fe/manha-3.mp3",
+    "d": 62.73,
+    "t": "Bom Dia com Fé",
+    "a": "Reflexão de quarta"
+   },
+   {
+    "f": "fe/manha-4.mp3",
+    "d": 64.84,
+    "t": "Bom Dia com Fé",
+    "a": "Reflexão de quinta"
+   },
+   {
+    "f": "fe/manha-5.mp3",
+    "d": 61.42,
+    "t": "Bom Dia com Fé",
+    "a": "Reflexão de sexta"
+   },
+   {
+    "f": "fe/manha-6.mp3",
+    "d": 63.11,
+    "t": "Bom Dia com Fé",
+    "a": "Reflexão de sábado"
+   },
+   {
+    "f": "fe/manha-7.mp3",
+    "d": 63.11,
+    "t": "Bom Dia com Fé",
+    "a": "Reflexão de domingo"
+   }
+  ],
+  "angelus": {
+   "f": "fe/angelus.mp3",
+   "d": 41.1,
+   "t": "Momento do Ângelus",
+   "a": "Oração do meio-dia"
+  },
+  "ave": {
+   "f": "fe/ave-maria.mp3",
+   "d": 92.67,
+   "t": "Hora da Ave Maria",
+   "a": "Oração das 18 horas"
+  }
+ }
 }

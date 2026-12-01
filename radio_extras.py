@@ -469,3 +469,85 @@ def pequi():
             print("esquete", i + 1, d)
     return L
 
+
+
+# ---------- Momento de Fé (6h, 12h e 18h): reflexões próprias e orações tradicionais (domínio público) ----------
+FE_VOZ = {"A": ("pt-BR-AntonioNeural", dict(rate="-6%", pitch="-2Hz", volume="+12%")),
+          "F": ("pt-BR-FranciscaNeural", dict(rate="-6%", pitch="+0Hz", volume="+10%"))}
+PAI_NOSSO = ("Pai nosso, que estais nos céus, santificado seja o vosso nome. Venha a nós o vosso reino. Seja feita a vossa vontade, assim na terra como no céu. "
+             "O pão nosso de cada dia nos dai hoje. Perdoai as nossas ofensas, assim como nós perdoamos a quem nos tem ofendido. "
+             "E não nos deixeis cair em tentação, mas livrai-nos do mal. Amém.")
+AVE_MARIA = ("Ave Maria, cheia de graça, o Senhor é convosco. Bendita sois vós entre as mulheres, e bendito é o fruto do vosso ventre, Jesus. "
+             "Santa Maria, Mãe de Deus, rogai por nós, pecadores, agora e na hora da nossa morte. Amém.")
+SAO_FRANCISCO = ("Senhor, fazei de mim um instrumento da vossa paz. Onde houver ódio, que eu leve o amor. Onde houver ofensa, que eu leve o perdão. "
+                 "Onde houver discórdia, que eu leve a união. Onde houver dúvida, que eu leve a fé. Onde houver erro, que eu leve a verdade. "
+                 "Onde houver desespero, que eu leve a esperança. Onde houver tristeza, que eu leve a alegria. Onde houver trevas, que eu leve a luz. "
+                 "Ó Mestre, fazei que eu procure mais consolar que ser consolado, compreender que ser compreendido, amar que ser amado. "
+                 "Pois é dando que se recebe, é perdoando que se é perdoado, e é morrendo que se vive para a vida eterna. Amém.")
+REFLEXOES = [  # uma para cada dia da semana (segunda a domingo); textos próprios da Rádio Sariema
+    "Segunda-feira é recomeço. Antes de olhar a lista de tarefas, agradeça pelo ar que você respira e pelas mãos que vão trabalhar hoje. Quem começa a semana agradecendo, carrega menos peso e enxerga mais caminhos.",
+    "Ninguém colhe o que não plantou. Hoje, plante uma palavra boa em alguém: no vizinho, no colega, em quem te atende na padaria. Gentileza é semente pequena que vira sombra grande.",
+    "Na correria do dia, pare um minuto. Respire fundo. Deus não fala só no barulho dos grandes acontecimentos; muitas vezes, ele fala no silêncio de um coração que se aquieta.",
+    "Quinta-feira, meio da caminhada. Se o cansaço bater, lembre: a sariema do Cerrado anda léguas no chão quente e não desiste. Fé é isso: continuar andando, mesmo quando o horizonte ainda não aparece.",
+    "Perdoar não é esquecer, é decidir não carregar mais a pedra. Hoje, solte uma mágoa. O coração mais leve dorme melhor, trabalha melhor e ama melhor.",
+    "Sábado é dia de família, de mesa cheia, de visita. Ligue para quem você não vê há tempos. Às vezes, uma voz conhecida do outro lado da linha é a oração que alguém estava esperando.",
+    "Domingo é dia de descanso e gratidão. Olhe para trás e veja quantas vezes você achou que não ia dar conta, e deu. A mão que te sustentou até aqui vai continuar com você na próxima semana.",
+]
+
+
+def trilha_fe(seg=60.0):
+    """Música de fundo suave (acordes longos, tipo órgão/piano), feita em código."""
+    sr = R.SR
+    t = np.arange(int(sr * seg)) / sr
+    acordes = [(196.0, 246.94, 293.66), (174.61, 220.0, 261.63), (164.81, 196.0, 246.94), (174.61, 220.0, 293.66)]
+    x = np.zeros_like(t)
+    dur = 6.0
+    for k in range(int(seg / dur) + 1):
+        a, b = int(k * dur * sr), int(min(seg, (k + 1) * dur + 1.5) * sr)
+        if a >= len(t):
+            break
+        tt = t[a:b] - t[a]
+        env = np.minimum(1, tt / 1.5) * np.exp(-np.maximum(0, tt - dur) * 2)
+        x[a:b] += sum(np.sin(2 * np.pi * f * tt) * 0.6 + 0.2 * np.sin(4 * np.pi * f * tt) for f in acordes[k % len(acordes)]) * env * 0.08
+    x = np.stack([x, x], 1).astype(np.float32)
+    return R.rampa(R.nivel(x, -22), 1.0, 2.5)
+
+
+def momento_fe():
+    """Grava os programetes de fé em fonte/radio/fe/: 7 de manhã (um por dia da semana), Ângelus e Ave Maria."""
+    pasta = R.FONTE / "fe"
+    shutil.rmtree(pasta, ignore_errors=True)
+    pasta.mkdir(parents=True, exist_ok=True)
+    sino = _sino(523.25, 3.0, R.SR) * 0.3 + _sino(392.0, 3.0, R.SR) * 0.2
+    sino = R.nivel(np.stack([sino, sino], 1).astype(np.float32), -20)
+    def monta(falas, nome, tmp):
+        voz = []
+        for quem, txt in falas:
+            v, tom = FE_VOZ[quem]
+            voz += [R.voz(txt, tmp, v, tom), R.silencio(0.7)]
+        voz = R.nivel(np.concatenate(voz), -15)
+        cama = trilha_fe(len(voz) / R.SR + 6)
+        x = cama.copy()
+        ini = int(R.SR * 3.0)
+        x[ini:ini + len(voz)] += voz[: len(x) - ini]
+        out = np.concatenate([sino, x])
+        return R.gravar(R.rampa(out, 0, 2.0), pasta / nome, 112)
+    M, L = {}, []
+    with tempfile.TemporaryDirectory() as tmp:
+        dias = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
+        for i, ref in enumerate(REFLEXOES):
+            d = monta([("F", "Bom dia! Começa agora o Bom Dia com Fé, na Rádio Sariema."), ("A", ref), ("F", "Vamos rezar juntos o Pai Nosso."), ("A", PAI_NOSSO),
+                       ("F", "Que Deus abençoe o seu dia, a sua família e a nossa Coromandel. Bom dia com Fé, na Rádio Sariema.")], f"manha-{i + 1}.mp3", tmp)
+            L.append(dict(f=f"fe/manha-{i + 1}.mp3", d=d, t="Bom Dia com Fé", a="Reflexão de " + dias[i]))
+            print("fé manhã", i + 1, d)
+        M["manha"] = L
+        d = monta([("A", "Meio-dia na Rádio Sariema. É o Momento do Ângelus: uma pausa para agradecer."), ("F", AVE_MARIA),
+                   ("A", "Obrigado, Senhor, pela metade do dia que já passou. Abençoe o alimento da nossa mesa e o trabalho da tarde. Amém.")], "angelus.mp3", tmp)
+        M["angelus"] = dict(f="fe/angelus.mp3", d=d, t="Momento do Ângelus", a="Oração do meio-dia")
+        print("ângelus", d)
+        d = monta([("F", "Seis horas da tarde. É a Hora da Ave Maria, na Rádio Sariema."), ("A", AVE_MARIA), ("F", "E agora, a oração de São Francisco."), ("A", SAO_FRANCISCO),
+                   ("F", "Boa noite, e que a paz esteja em cada lar de Coromandel e região. Hora da Ave Maria, na Rádio Sariema.")], "ave-maria.mp3", tmp)
+        M["ave"] = dict(f="fe/ave-maria.mp3", d=d, t="Hora da Ave Maria", a="Oração das 18 horas")
+        print("ave maria", d)
+    return M
+

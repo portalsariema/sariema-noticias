@@ -293,6 +293,10 @@ CHAMADAS = [
     "Viu alguma coisa acontecendo na sua cidade? Grava, fotografa e manda pelo WhatsApp da Sariema: trinta e quatro... nove... vinte, zero quatro... trinta e sete, dezessete!",
     "Notícia de Coromandel e região, a qualquer hora: sariema ponto com ponto bê érre. Entra lá, e baixa o aplicativo!",
     "Quer anunciar a sua empresa para toda a região? Fale com a Sariema Notícias: sariema ponto com ponto bê érre, na página Anuncie.",
+    "Sua loja merece ser ouvida! Anuncie na Rádio Sariema: a rádio que toca o dia todo em Coromandel e região. Chama no WhatsApp da Sariema: trinta e quatro... nove... vinte, zero quatro... trinta e sete, dezessete!",
+    "Atenção, comerciante! Enquanto você lê isso, tem gente ouvindo a Rádio Sariema. Que tal o nome da sua empresa aqui, entre uma música e outra? Rádio Sariema: anúncio que vira cliente.",
+    "Promoção, inauguração, liquidação? Conte pra cidade inteira! Comercial na Rádio Sariema e no portal Sariema Notícias, num pacote só. Fale com a gente: sariema ponto com ponto bê érre, página Anuncie.",
+    "Cantou na Sariema, vendeu! Anuncie na Rádio Sariema e coloque a sua marca na boca do povo de Coromandel e região.",
 ]
 
 
@@ -613,7 +617,12 @@ def html_texto(t):
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a[:1] == ["preparar"]:
-        if "--so-pequi" in a:
+        if "--so-fe" in a:
+            import radio_extras
+            meta = json.loads((FONTE / "radio.json").read_text("utf-8"))
+            meta["fe"] = radio_extras.momento_fe()
+            (FONTE / "radio.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), "utf-8")
+        elif "--so-pequi" in a:
             import radio_extras
             meta = json.loads((FONTE / "radio.json").read_text("utf-8"))
             meta["humor"] = radio_extras.pequi()

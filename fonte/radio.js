@@ -86,7 +86,7 @@
     return programa(dia).filter(x => x.s + x.d > seg && x.s < seg + ate).map(x => ({ ...x, pos: 0, fim: x.d, quando: new Date(dia.getTime() + x.s * 1000) }));
   }
 
-  const NOMES = { jornal: "📰", humor: "😂", esporte: "⚽", radar: "🛣️", musica: "🎵" };
+  const NOMES = { jornal: "📰", humor: "😂", esporte: "⚽", radar: "🛣️", musica: "🎵", fe: "🙏" };
   const rotulo = x => x.k === "musica" ? x.t + " · " + x.a : x.t;
   const hm = d => dois(d.getHours()) + ":" + dois(d.getMinutes());
 
@@ -115,6 +115,8 @@
     const por = x => { if (x) { L.push({ ...x, ini: t }); t += x.d; } };
     por({ k: "sinal", f: META.bipes.f, d: META.bipes.d, t: "Rádio Sariema", a: "Hora certa" });
     por(hora(new Date(ini.getTime() + t * 1000)));
+    const FE = META.fe, h0 = ini.getHours(); // Programa de Fé: 6h Bom Dia com Fé (um por dia da semana), 12h Ângelus, 18h Hora da Ave Maria
+    if (FE && ini.getMinutes() < 25) { const x = h0 === 6 ? FE.manha && FE.manha[(ini.getDay() + 6) % 7] : h0 === 12 ? FE.angelus : h0 === 18 ? FE.ave : null; if (x) por({ k: "fe", f: x.f, d: x.d, t: x.t, a: x.a }); }
     const j = JORNAL && (JORNAL[c % 2 ? "b" : "a"] || JORNAL.a);
     if (j) por({ k: "jornal", f: j.f + "?v=" + encodeURIComponent(JORNAL.gerado), d: j.d, t: "Jornal da Sariema", a: "Notícias de Coromandel e região" });
     if (ini.getMonth() === 11 && c % 6 === 0 && META.vinhetas.natal) por({ k: "vinheta", ...META.vinhetas.natal, t: "Sariema Notícias", a: "Vinheta de Natal" });
