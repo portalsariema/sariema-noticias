@@ -4,6 +4,11 @@ name: Regravar chamadas da rádio
 # Rodar pelo botão "Run workflow" quando mudar o texto das chamadas em radio.py.
 on:
   workflow_dispatch:
+    inputs:
+      relogio:
+        description: 'Regravar também a hora certa de todos os minutos (uns 10 min)'
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths: ['.github/workflows/regravar-radio.yml', 'radio.py']
@@ -14,7 +19,7 @@ permissions:
 jobs:
   regravar:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Preparar
@@ -25,6 +30,11 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: python radio.py chamadas
+      - name: Regravar a hora certa
+        if: inputs.relogio
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python radio.py relogio
       - name: Guardar
         run: |
           git config user.name "Sariema Notícias (robô)"

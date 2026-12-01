@@ -21,6 +21,7 @@ SR = 44100
 VOZ = "pt-BR-AntonioNeural"
 VOZ2 = "pt-BR-ThalitaMultilingualNeural"  # dupla de locutores: alternar deixa menos robótico
 TOM = dict(rate="+12%", pitch="+1Hz", volume="+10%")  # explicação: firme e clara (a pessoa achou o tom grave "cansado")
+HORA_TOM = dict(rate="+14%", pitch="-6Hz", volume="+20%")  # hora certa: voz mais grave e com peso, mas animada
 MANCHETE = dict(rate="+18%", pitch="+4Hz", volume="+15%")  # manchete: ritmo e força de rádio jornalística
 BR = timezone(timedelta(hours=-3))
 SITE = "https://sariema.com.br"
@@ -245,12 +246,12 @@ async def _lote(itens, voz_, tom, n=8):
 
 def relogio():
     """Hora certa de cada minuto do dia: 24 arquivos (um por hora) com 60 falas e silêncio entre elas.
-    O player toca o trecho do minuto certo. Ex.: "Dez e vinte e sete, em Coromandel!"."""
+    O player toca o trecho do minuto certo. Ex.: "Em Coromandel... dez e vinte e sete!" (voz grave, pra cima, estilo radiojornal)."""
     R = {}
     with tempfile.TemporaryDirectory() as tmp:
         for h in range(24):
-            itens = [(f"{hora_falada(h, m)}, em Coromandel!", Path(tmp) / f"{h}-{m}.mp3") for m in range(60)]
-            asyncio.run(_lote(itens, (VOZ, VOZ2)[h % 2], MANCHETE))
+            itens = [(f"Em Coromandel... {hora_falada(h, m)[0].lower() + hora_falada(h, m)[1:]}!", Path(tmp) / f"{h}-{m}.mp3") for m in range(60)]
+            asyncio.run(_lote(itens, VOZ, HORA_TOM))
             pedacos, marcas, t = [], [], 0.0
             for _, arq in itens:
                 x = nivel(aparar(ler(arq)), -16)
@@ -683,6 +684,10 @@ if __name__ == "__main__":
         meta = json.loads((FONTE / "radio.json").read_text("utf-8"))
         meta["chamadas"] = chamadas()
         meta["comerciais"] = comerciais()
+        (FONTE / "radio.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), "utf-8")
+    elif a[:1] == ["relogio"]:  # regrava a hora certa de todos os minutos (roda no GitHub, uns 10 min)
+        meta = json.loads((FONTE / "radio.json").read_text("utf-8"))
+        meta["relogio"] = relogio()
         (FONTE / "radio.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), "utf-8")
     elif a[:1] == ["locais"]:
         locais(a[a.index("--saida") + 1] if "--saida" in a else AQUI / "publico" / "radio")
