@@ -7115,7 +7115,58 @@
   "f": "bipes.mp3",
   "d": 5.1
  },
- "humor": [
+ "humor": [],
+ "natal": [
+  {
+   "f": "vinhetas/natal/1.mp3",
+   "d": 8.46,
+   "t": "Rádio Sariema",
+   "a": "Neste Natal... a Rádio Sariema toca com você!"
+  },
+  {
+   "f": "vinhetas/natal/2.mp3",
+   "d": 8.4,
+   "t": "Rádio Sariema",
+   "a": "Rádio Sariema! Boas festas, Coromandel!"
+  },
+  {
+   "f": "vinhetas/natal/3.mp3",
+   "d": 9.36,
+   "t": "Rádio Sariema",
+   "a": "É Natal na Rádio Sariema: música, notícia e muita alegria!"
+  },
+  {
+   "f": "vinhetas/natal/4.mp3",
+   "d": 9.37,
+   "t": "Rádio Sariema",
+   "a": "Cantou na Sariema, virou notícia... e neste Natal, virou festa!"
+  },
+  {
+   "f": "vinhetas/natal/5.mp3",
+   "d": 10.34,
+   "t": "Rádio Sariema",
+   "a": "Ho, ho, ho! Até o Papai Noel tá ouvindo a Rádio Sariema!"
+  },
+  {
+   "f": "vinhetas/natal/6.mp3",
+   "d": 10.15,
+   "t": "Rádio Sariema",
+   "a": "Rádio Sariema. A sua companhia nas festas, em Coromandel e em toda a r"
+  },
+  {
+   "f": "vinhetas/natal/7.mp3",
+   "d": 9.72,
+   "t": "Rádio Sariema",
+   "a": "Feliz Natal e um Ano Novo cheio de boas notícias! Rádio Sariema!"
+  },
+  {
+   "f": "vinhetas/natal/8.mp3",
+   "d": 8.58,
+   "t": "Rádio Sariema",
+   "a": "Rádio Sariema: a trilha sonora do seu fim de ano!"
+  }
+ ],
+ "humor_guardado": [
   {
    "f": "humor/01.mp3",
    "d": 21.55,
@@ -7259,56 +7310,6 @@
    "d": 25.59,
    "t": "Hora do Riso da Sariema",
    "a": "O cachorro do vizinho late a noite inteira."
-  }
- ],
- "natal": [
-  {
-   "f": "vinhetas/natal/1.mp3",
-   "d": 8.46,
-   "t": "Rádio Sariema",
-   "a": "Neste Natal... a Rádio Sariema toca com você!"
-  },
-  {
-   "f": "vinhetas/natal/2.mp3",
-   "d": 8.4,
-   "t": "Rádio Sariema",
-   "a": "Rádio Sariema! Boas festas, Coromandel!"
-  },
-  {
-   "f": "vinhetas/natal/3.mp3",
-   "d": 9.36,
-   "t": "Rádio Sariema",
-   "a": "É Natal na Rádio Sariema: música, notícia e muita alegria!"
-  },
-  {
-   "f": "vinhetas/natal/4.mp3",
-   "d": 9.37,
-   "t": "Rádio Sariema",
-   "a": "Cantou na Sariema, virou notícia... e neste Natal, virou festa!"
-  },
-  {
-   "f": "vinhetas/natal/5.mp3",
-   "d": 10.34,
-   "t": "Rádio Sariema",
-   "a": "Ho, ho, ho! Até o Papai Noel tá ouvindo a Rádio Sariema!"
-  },
-  {
-   "f": "vinhetas/natal/6.mp3",
-   "d": 10.15,
-   "t": "Rádio Sariema",
-   "a": "Rádio Sariema. A sua companhia nas festas, em Coromandel e em toda a r"
-  },
-  {
-   "f": "vinhetas/natal/7.mp3",
-   "d": 9.72,
-   "t": "Rádio Sariema",
-   "a": "Feliz Natal e um Ano Novo cheio de boas notícias! Rádio Sariema!"
-  },
-  {
-   "f": "vinhetas/natal/8.mp3",
-   "d": 8.58,
-   "t": "Rádio Sariema",
-   "a": "Rádio Sariema: a trilha sonora do seu fim de ano!"
   }
  ]
 }

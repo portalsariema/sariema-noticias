@@ -58,10 +58,18 @@
     return null;
   }
 
-  let cache = null;
+  let cache = null, FQ = { L: [], D: null, i: 0 };
+  function filaSlot(T) { // próxima música da fila programada do painel, para o espaço de música que começa em T (segundos)
+    if (!FQ.D || T < FQ.D || FQ.i >= FQ.L.length) return null;
+    const x = FQ.L[FQ.i]; return { ...x, qi: FQ.i++ };
+  }
   function programa(dia) { // a programação do dia inteiro, montada uma vez: nenhuma música é cortada, o bloco termina quando a música acaba
-    const chave = dia.getTime() + "|" + (JORNAL && JORNAL.gerado) + "|" + META.musicas.length;
+    const chave = dia.getTime() + "|" + (JORNAL && JORNAL.gerado) + "|" + META.musicas.length + "|" + (AOVIVO && AOVIVO.versao);
     if (cache && cache.chave === chave) return cache.L;
+    const D = AOVIVO && AOVIVO.desde ? Date.parse(AOVIVO.desde) / 1000 : null, meia = dia.getTime() / 1000;
+    let qi0 = 0;
+    if (D && D < meia) qi0 = D >= meia - 86400 ? programa(new Date(dia.getTime() - 86400000)).filter(x => x.fila).length : 1e9;
+    FQ = { L: (AOVIVO && AOVIVO.fila) || [], D, i: qi0 };
     const ordem = ordemDoDia(dia), L = [];
     let cursor = 0, base = 0;
     for (let c = 0; base < 86400; c++) {
@@ -112,8 +120,8 @@
     if (ini.getMonth() === 11 && c % 6 === 0 && META.vinhetas.natal) por({ k: "vinheta", ...META.vinhetas.natal, t: "Sariema Notícias", a: "Vinheta de Natal" });
     let n = 0;
     while (t < CICLO - 60) {
-      const m = ordem[cursor % ordem.length]; cursor++;
-      por({ k: "musica", f: m.f, d: m.d, t: m.t, a: m.a });
+      const fq = filaSlot(dia.getTime() / 1000 + base + t), m = fq || ordem[cursor % ordem.length]; if (!fq) cursor++;
+      por({ k: "musica", f: m.f, d: m.d, t: m.t, a: m.a, ...(fq ? { fila: 1, qi: fq.qi } : {}) }); // música da fila do painel entra no espaço de música
       if (t >= CICLO - 60) break; // a música toca até o fim; o próximo jornal entra logo depois
       if (n % 2 === 1) por(hora(new Date(ini.getTime() + t * 1000))); // hora certa a cada duas músicas (uns 7 a 8 minutos), não depois de toda música
       const ch = META.chamadas || [], v = META.vinhetas, esp = especial(c, n, ini), CO = META.comerciais || [], nc = Math.min((META.grade || {}).c || 0, CO.length);
@@ -133,14 +141,14 @@
   // fila ao vivo do painel: o que a redação mandou tocar agora, para todo mundo; quando acaba, volta ao automático
   let AOVIVO = null;
   async function buscaAoVivo() {
-    const api = H.dataset.api || ""; if (!api) return;
-    try { const j = await fetch(api + "/publico/radio", { cache: "no-store" }).then(r => r.ok ? r.json() : null); if (j) AOVIVO = j; } catch (e) {}
+    const pega = u => fetch(u, { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null);
+    const j = await pega("https://fxhweyshnyzozubbtglu.supabase.co/storage/v1/object/public/sariema-media/radio/ao-vivo.json?t=" + Math.floor(Date.now() / 5000)) || (H.dataset.api ? await pega(H.dataset.api + "/publico/radio") : null);
+    if (j && (!AOVIVO || j.versao !== AOVIVO.versao)) AOVIVO = j;
   }
   function doPainel(seg) { // item da fila ao vivo neste instante (seg = agora em ms)
-    if (!AOVIVO || !AOVIVO.inicio || !(AOVIVO.fila || []).length) return null;
-    let t = (seg - Date.parse(AOVIVO.inicio)) / 1000; if (t < 0) return null;
-    for (const [i, x] of AOVIVO.fila.entries()) { if (t < x.d) return { k: "musica", f: x.f, d: x.d, t: x.t, a: x.a || "Rádio Sariema", pos: t, fim: x.d, id: "ao-vivo-" + AOVIVO.versao + "-" + i, s: 0 }; t -= x.d; }
-    return null;
+    const x = AOVIVO && AOVIVO.agora; if (!x || !x.inicio) return null;
+    const t = (seg - Date.parse(x.inicio)) / 1000;
+    return t >= 0 && t < x.d ? { k: "musica", f: x.f, d: x.d, t: x.t, a: x.a || "Rádio Sariema", pos: t, fim: x.d, id: "ao-vivo-" + AOVIVO.versao, s: 0 } : null;
   }
 
   function agora() {
@@ -250,7 +258,7 @@
     vigiar();
     clearInterval(timer); timer = setInterval(vigiar, 250);
     clearInterval(ligar.lista); ligar.lista = setInterval(async () => { if (!ligado) return; const velho = META; META = null; if (!(await carregar())) META = velho; ruins.clear(); }, 1800000); // lista sempre atualizada
-    buscaAoVivo(); clearInterval(ligar.av); ligar.av = setInterval(() => { if (ligado) buscaAoVivo(); }, 30000);
+    buscaAoVivo(); clearInterval(ligar.av); ligar.av = setInterval(() => { if (ligado) buscaAoVivo(); }, 10000);
     abrirMoldura();
   }
 
@@ -356,7 +364,7 @@
   window.SariemaRadio = {
     ligar, desligar, volume, alternar: () => (ligado ? desligar() : ligar(false)),
     // para o estúdio do painel: a mesma grade que os ouvintes escutam
-    carregar, linha, aoVivo: () => AOVIVO, buscaAoVivo, item: () => (META ? agora() : null), tocando: () => (ligado ? atual : null), audio: () => el[ativo], meta: () => ({ META, JORNAL }),
+    carregar, linha, programa, aoVivo: () => AOVIVO, setAoVivo: j => { AOVIVO = j; }, buscaAoVivo, item: () => (META ? agora() : null), tocando: () => (ligado ? atual : null), audio: () => el[ativo], meta: () => ({ META, JORNAL }),
     pagina(w) { // a página de dentro mudou: atualiza o endereço e o título de fora
       try { history.replaceState(null, "", w.location.href); D.title = w.document.title; } catch (e) {}
       mostrar();

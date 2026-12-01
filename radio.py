@@ -621,7 +621,7 @@ if __name__ == "__main__":
         elif "--so-humor" in a:
             import radio_extras
             meta = json.loads((FONTE / "radio.json").read_text("utf-8"))
-            meta["humor"] = radio_extras.humor()
+            meta["humor_guardado"] = radio_extras.humor()  # fora do ar até a versão nova (pedido de 01/12)
             (FONTE / "radio.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), "utf-8")
         else:
             preparar("--so-horas" in a, "--so-musicas" in a)
