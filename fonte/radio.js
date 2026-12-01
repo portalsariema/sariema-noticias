@@ -123,6 +123,7 @@
       }
       else if (esp) por(esp);
       else if (n % 2 && ch.length) { const x = ch[(c * 3 + n) % ch.length]; por({ k: "chamada", f: x.f, d: x.d, t: "Sariema Notícias", a: x.a }); }
+      else if (META.natal && META.natal.length && (ini.getMonth() === 11 || (ini.getMonth() === 0 && ini.getDate() <= 6))) { const x = META.natal[(ini.getDate() * 3 + c * 2 + n) % META.natal.length]; por({ k: "vinheta", f: x.f, d: x.d, t: "Rádio Sariema", a: "Boas festas!" }); } // Natal: vinhetas temáticas até 6/1
       else por({ k: "vinheta", f: (n % 4 ? v["assinatura-2"] || v.assinatura : v.assinatura).f, d: (n % 4 ? v["assinatura-2"] || v.assinatura : v.assinatura).d, t: "Rádio Sariema", a: "Cantou na Sariema, virou notícia" });
       n++;
     }
@@ -166,7 +167,7 @@
   function vigiar() {
     if (!ligado) return;
     const a = el[ativo];
-    if (sobDemanda && (a.ended || a.currentTime >= sobDemanda.d - 0.2)) { sobDemanda = null; atual = null; }
+    if (sobDemanda && atual && atual.id === sobDemanda.id && (a.ended || a.currentTime >= (sobDemanda.seek || 0) + sobDemanda.d - 0.2)) { sobDemanda = null; atual = null; } // acabou o áudio escolhido: volta ao ao vivo
     let q = agora();
     if (!q) return;
     if (atual && !sobDemanda && q.id === atual.id && a.ended && q.d - q.pos > 0.3) { atraso -= q.d - q.pos; q = agora(); } // acabou antes: emenda já a próxima, sem buraco

@@ -20,8 +20,10 @@ ORIG = AQUI / "radio-fonte"
 SR = 44100
 VOZ = "pt-BR-AntonioNeural"
 VOZ2 = "pt-BR-FranciscaNeural"  # dupla de locutores: alternar deixa menos robótico
-TOM = dict(rate="+12%", pitch="+1Hz", volume="+10%")  # explicação: firme e clara (a pessoa achou o tom grave "cansado")
-MANCHETE = dict(rate="+18%", pitch="+4Hz", volume="+15%")  # manchete: ritmo e força de rádio jornalística
+TOM = dict(rate="+3%", pitch="+2Hz", volume="+10%")  # ritmo de FM adulta (Antena 1, Alpha FM): calmo, sorridente, com credibilidade; pedido de 01/12: "muito corrido"
+#  # explicação: firme e clara (a pessoa achou o tom grave "cansado")
+MANCHETE = dict(rate="+8%", pitch="+4Hz", volume="+15%")  # manchete com energia, sem correria
+#  # manchete: ritmo e força de rádio jornalística
 BR = timezone(timedelta(hours=-3))
 SITE = "https://sariema.com.br"
 
@@ -92,7 +94,7 @@ def slug(t):
 DIG = lambda n: " ".join("zero um dois três quatro cinco meia sete oito nove".split()[int(c)] for c in n)  # rodovia: dígito por dígito (BR três, cinco, dois; o 6 é "meia": BR três, meia, cinco)
 TROCAS = [
     (r"\bCoromandel\b", "Koromandéu"), (r"\bDER-MG\b", "dê é érre, eme gê"), (r"\bDER\b", "dê é érre"),
-    (r"\bDNIT\b", "Dênite"), (r"\bPRF\b", "pê érre éfe"), (r"\bPM\b", "pê eme"), (r"\bMPMG\b", "Ministério Público de Minas"),
+    (r"\bDNIT\b", "Dênite"), (r"\bEMATER\b|\bEmater\b", "Émáter"), (r"sariema\.com\.br", "sariema ponto com ponto bê érre"), (r"-MG\b", " eme gê"), (r"\bPRF\b", "pê érre éfe"), (r"\bPM\b", "pê eme"), (r"\bMPMG\b", "Ministério Público de Minas"),
     (r"\bEPR\b", "é pê érre"), (r"\bAneel\b", "Aneéu"), (r"\bCemig\b", "Cemíg"), (r"\bCopasa\b", "Copása"), (r"\bBR-?\s?(\d+)", lambda m: "BR " + DIG(m[1])), (r"\bLMG-?\s?(\d+)", lambda m: "éle eme gê " + DIG(m[1])), (r"\bMG-?\s?(\d+)", lambda m: "eme gê " + DIG(m[1])),
     (r"\bkm\b", "quilômetro"), (r"\bn[º°]\s*", "número "), (r"\bR\$\s*([\d.,]+)\s*mi\b", r"\1 milhões de reais"),
     (r"\bSariema\b", "Sariêma"), (r"\bZapCor[oó]\b", "Zapikoró"), (r"\(|\)", ", "), (r"\s*[–—]\s*", ", "), (r"\s+", " "),
@@ -442,7 +444,7 @@ def mixar(partes):
     for tipo, v in partes:
         fala.append(v if tipo == "voz" else sting if tipo == "sting" else silencio(v))
         if tipo == "voz":
-            fala.append(silencio(0.18))
+            fala.append(silencio(0.32))  # respiro entre as frases
     fala = nivel(np.concatenate(fala), -15)  # voz sempre na frente, bem clara
     cama = ler(FONTE / "cama.mp3")
     cama = np.concatenate([cama] * int(np.ceil((len(fala) + SR * 3) / len(cama))))[: len(fala) + SR * 3]
@@ -611,7 +613,12 @@ def html_texto(t):
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a[:1] == ["preparar"]:
-        if "--so-humor" in a:
+        if "--so-natal" in a:
+            import radio_extras
+            meta = json.loads((FONTE / "radio.json").read_text("utf-8"))
+            meta["natal"] = radio_extras.vinhetas_natal()
+            (FONTE / "radio.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), "utf-8")
+        elif "--so-humor" in a:
             import radio_extras
             meta = json.loads((FONTE / "radio.json").read_text("utf-8"))
             meta["humor"] = radio_extras.humor()

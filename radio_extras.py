@@ -322,3 +322,84 @@ def humor():
             L.append(dict(f=f"humor/{i + 1:02d}.mp3", d=d, t="Hora do Riso da Sariema", a=causo[0][1][:60] if causo[0][0] != "fx" else causo[1][1][:60]))
             print("causo", i + 1, d)
     return L
+
+
+# ---------- Vinhetas de Natal (gravadas uma vez; python radio.py preparar --so-natal) ----------
+NATAL_FALAS = [
+    [("N", "Neste Natal..."), ("V", "a Rádio Sariema toca com você!")],
+    [("V", "Rádio Sariema!"), ("N", "Boas festas, Coromandel!")],
+    [("N", "É Natal na Rádio Sariema:"), ("V", "música, notícia e muita alegria!")],
+    [("V", "Cantou na Sariema, virou notícia..."), ("N", "e neste Natal, virou festa!")],
+    [("P", "Ho, ho, ho!"), ("P", "Até o Papai Noel tá ouvindo a Rádio Sariema!")],
+    [("N", "Rádio Sariema."), ("V", "A sua companhia nas festas, em Coromandel e em toda a região!")],
+    [("V", "Feliz Natal"), ("N", "e um Ano Novo cheio de boas notícias!"), ("V", "Rádio Sariema!")],
+    [("N", "Rádio Sariema:"), ("V", "a trilha sonora do seu fim de ano!")],
+]
+NATAL_VOZ = {"V": ("pt-BR-AntonioNeural", dict(rate="+10%", pitch="+3Hz", volume="+20%")),
+             "N": ("pt-BR-FranciscaNeural", dict(rate="+8%", pitch="+3Hz", volume="+18%")),
+             "P": ("pt-BR-AntonioNeural", dict(rate="-6%", pitch="-16Hz", volume="+20%"))}
+
+
+def _sino(f, dur, sr):
+    t = np.arange(int(sr * dur)) / sr
+    return sum(a * np.sin(2 * np.pi * f * k * t) * np.exp(-t * d) for k, a, d in ((1, 1, 3.5), (2.76, 0.45, 6), (5.4, 0.25, 9), (8.9, 0.12, 14)))
+
+
+def trilha_natal(seg=8.0, tom=0):
+    """Carrilhão tocando o refrão de 'Jingle Bells' (J. L. Pierpont, 1857, domínio público) + guizos de trenó + acorde de fundo."""
+    sr = R.SR
+    n = int(sr * seg)
+    x = np.zeros(n)
+    rng = np.random.default_rng(11 + tom)
+    semi = lambda s: 659.25 * 2 ** ((s + tom) / 12)  # Mi5 de base
+    # Jingle bells, jingle bells, jingle all the way (E E E | E E E | E G C D E)
+    notas = [(0, .25), (0, .25), (0, .5), (0, .25), (0, .25), (0, .5), (0, .25), (3, .25), (-4, .375), (-2, .125), (0, 1.0)]
+    t0 = 0.25
+    for s, d in notas:
+        i = int(sr * t0)
+        b = _sino(semi(s), 1.6, sr) * 0.5
+        x[i:i + len(b)] += b[: max(0, n - i)]
+        t0 += d * 0.62
+    # guizos: ruído agudo em colcheias
+    for k in range(int(seg / 0.155)):
+        i = int(sr * (0.25 + k * 0.155))
+        m = min(int(sr * 0.06), n - i)
+        if m > 0:
+            r = rng.standard_normal(m)
+            r = r - np.convolve(r, np.ones(6) / 6, "same")
+            x[i:i + m] += r * np.exp(-np.arange(m) / sr * 60) * (0.22 if k % 2 else 0.14)
+    # acorde de fundo (Dó maior, suave)
+    t = np.arange(n) / sr
+    x += sum(np.sin(2 * np.pi * f * t) for f in (130.81, 196.0, 261.63, 329.63)) * 0.05 * np.minimum(1, t / 0.8) * np.minimum(1, (seg - t) / 1.2)
+    x = np.stack([x, x], 1).astype(np.float32)
+    return R.rampa(R.nivel(x, -17), 0.05, 1.0)
+
+
+def vinhetas_natal():
+    pasta = R.FONTE / "vinhetas" / "natal"
+    shutil.rmtree(pasta, ignore_errors=True)
+    pasta.mkdir(parents=True, exist_ok=True)
+    sfx = R.AQUI.parent / "motor" / "trilhas" / "sfx"
+    whoosh, brilho = R.nivel(R.ler(sfx / "whoosh.mp3"), -20), R.nivel(R.ler(sfx / "brilho.mp3"), -21)
+    eco = lambda v: v + 0.35 * np.pad(v, ((int(R.SR * 0.14), 0), (0, 0)))[: len(v)] + 0.18 * np.pad(v, ((int(R.SR * 0.28), 0), (0, 0)))[: len(v)]
+    L = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for i, falas in enumerate(NATAL_FALAS):
+            voz = []
+            for quem, txt in falas:
+                v, tom = NATAL_VOZ[quem]
+                voz += [R.voz(txt, tmp, v, tom), R.silencio(0.12)]
+            voz = eco(R.nivel(np.concatenate(voz), -14))
+            cama = trilha_natal(max(6.0, len(voz) / R.SR + 3.2), tom=(0, 2, -3, 5)[i % 4])
+            x = cama * 0.55
+            ini = int(R.SR * 1.1)
+            fim = min(len(x), ini + len(voz))
+            x[ini:fim] += voz[: fim - ini]
+            x[ini:fim] *= 1.0  # voz por cima
+            cab = np.concatenate([R.sariema(0.8) * 0.8, whoosh[: int(R.SR * 0.6)]])
+            out = np.concatenate([cab, x, brilho[: int(R.SR * 1.2)]])
+            d = R.gravar(R.rampa(np.tanh(out * 1.1) / np.tanh(1.1), 0, 0.5), pasta / f"{i + 1}.mp3", 128)
+            L.append(dict(f=f"vinhetas/natal/{i + 1}.mp3", d=d, t="Rádio Sariema", a=" ".join(t for _, t in falas)[:70]))
+            print("vinheta de Natal", i + 1, d)
+    return L
+
