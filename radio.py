@@ -316,6 +316,46 @@ def comerciais():
     return C
 
 
+# ---------- músicas novas (no GitHub) ----------
+NOVAS = AQUI / "radio-novas"
+MINIMO_PARA_TIRAR_INSTRUMENTAIS = 12
+
+
+def importar_musicas():
+    """Coloca na programação os arquivos de áudio subidos em radio-novas/.
+    Nome do arquivo: "Artista - Título.mp3". As instrumentais antigas saem quando houver pelo menos 12 músicas novas."""
+    meta = json.loads((FONTE / "radio.json").read_text("utf-8"))
+    musicas = meta.get("musicas", [])
+    feitos = 0
+    for arq in sorted(NOVAS.glob("*")):
+        if arq.suffix.lower() not in (".mp3", ".m4a", ".ogg", ".wav", ".flac", ".aac", ".opus"):
+            continue
+        nome = arq.stem.replace("_", " ").strip()
+        artista, titulo = (x.strip() for x in nome.split(" - ", 1)) if " - " in nome else ("", nome)
+        try:
+            x = rampa(nivel(aparar(ler(arq)), -18), 0.05, 1.5)
+        except Exception as e:
+            print("não consegui ler", arq.name, e)
+            continue
+        f = "musicas/" + slug(f"{artista} {titulo}") + ".mp3"
+        d = gravar(x, FONTE / f, 128)
+        musicas = [m for m in musicas if m["f"] != f] + [dict(f=f, t=titulo, a=artista or "Rádio Sariema", d=d, nova=True)]
+        arq.unlink()
+        feitos += 1
+        print("música nova:", artista, "-", titulo, d, "s")
+    novas = [m for m in musicas if m.get("a") != "Kevin MacLeod"]
+    if len(novas) >= MINIMO_PARA_TIRAR_INSTRUMENTAIS and len(novas) < len(musicas):
+        for m in musicas:
+            if m.get("a") == "Kevin MacLeod":
+                (FONTE / m["f"]).unlink(missing_ok=True)
+        musicas = novas
+        meta["credito"] = re.sub(r"Músicas: Kevin MacLeod[^.]*\. ", "", meta.get("credito", ""))
+        print("instrumentais retiradas")
+    meta["musicas"] = musicas
+    (FONTE / "radio.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), "utf-8")
+    print(feitos, "música(s) importada(s);", len(musicas), "na programação")
+
+
 # ---------- boletim (no GitHub) ----------
 def curta_fonte(f):
     f = re.split(r"[;(–—]| - |, e | e apuração", str(f or ""))[0].strip(" .,")
@@ -591,6 +631,8 @@ if __name__ == "__main__":
         meta["chamadas"] = chamadas()
         meta["comerciais"] = comerciais()
         (FONTE / "radio.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), "utf-8")
+    elif a[:1] == ["musicas"]:
+        importar_musicas()
     elif a[:1] == ["boletim"]:
         boletim(a[a.index("--saida") + 1] if "--saida" in a else AQUI / "publico" / "radio", a[a.index("--rss") + 1] if "--rss" in a else None)
     else:

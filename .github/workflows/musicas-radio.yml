@@ -1,0 +1,42 @@
+name: Músicas novas da rádio
+
+# Quando alguém sobe música em radio-novas/, ajusta o volume, coloca na programação e publica.
+on:
+  push:
+    branches: [main]
+    paths: ['radio-novas/**', '.github/workflows/musicas-radio.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: musicas
+  cancel-in-progress: false
+
+jobs:
+  importar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar
+        run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          pip install --disable-pip-version-check -q numpy
+      - name: Colocar as músicas na programação
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python radio.py musicas
+      - name: Guardar e publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "Sariema Notícias (robô)"
+          git config user.email "robo@sariema.com.br"
+          git add -A fonte/radio radio-novas
+          if git diff --cached --quiet; then echo "nada novo"; exit 0; fi
+          git commit -m "Rádio: músicas novas na programação"
+          git pull --rebase -q && git push
+          gh workflow run deploy-pages.yml --ref main
