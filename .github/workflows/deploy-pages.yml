@@ -15,6 +15,7 @@ on:
       - 'modulos.py'
       - 'capas.py'
       - 'radio.py'
+      - 'radio_extras.py'
       - 'cloud/exportar_nuvem.py'
       - '.github/workflows/deploy-pages.yml'
   schedule:
@@ -45,7 +46,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
       - name: Baixar código
         uses: actions/checkout@v4
@@ -81,12 +82,11 @@ jobs:
         run: |
           python - <<'PY'
           import hashlib, os, urllib.request
-          from datetime import datetime
+          from datetime import date
           from pathlib import Path
           sim = os.environ["EVENTO"] != "schedule"
           if sim or os.environ["LIGADA"] == "sim":
-              # a hora entra na conta: assim o jornal da rádio é refeito toda hora, só com notícia que ainda não foi ao ar
-              h = hashlib.sha256((os.environ["GITHUB_SHA"] + datetime.now().strftime("%Y-%m-%d %H")).encode())
+              h = hashlib.sha256((os.environ["GITHUB_SHA"] + str(date.today())).encode())
               for f in sorted([*Path("dados").glob("*.json"), Path("config.json")]):
                   h.update(f.name.encode() + f.read_bytes())
               v = h.hexdigest()
@@ -97,22 +97,25 @@ jobs:
                   except Exception:
                       no_ar = ""
                   sim = no_ar != v
+          if not sim and Path("radio.py").exists():  # rádio: jornal, tempo, esporte e radar sempre do dia (refaz a cada hora, mesmo sem matéria nova)
+              import json
+              from datetime import datetime, timedelta, timezone
+              try:
+                  g = json.loads(urllib.request.urlopen("https://sariema.com.br/radio/boletim.json", timeout=20).read())["gerado"]
+                  sim = datetime.now(timezone.utc) - datetime.fromisoformat(g) > timedelta(minutes=55)
+              except Exception:
+                  sim = True
           print("mudou" if sim else "nada mudou")
           open(os.environ["GITHUB_OUTPUT"], "a").write("sim=" + ("1" if sim else "0") + "\n")
           PY
       - name: Montar o Jornal da Sariema (rádio)
         if: steps.mudou.outputs.sim == '1' && hashFiles('radio.py') != ''
         continue-on-error: true
-        timeout-minutes: 12
+        timeout-minutes: 6
         run: |
           command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
           pip install --disable-pip-version-check -q edge-tts numpy
-          python radio.py boletim || { echo "::warning::Jornal não montado; mantendo o que está no ar."; curl -fsS -o publico/radio/boletim.mp3 https://sariema.com.br/radio/boletim.mp3 && curl -fsS -o publico/radio/boletim.json https://sariema.com.br/radio/boletim.json; curl -fsS -o publico/radio/boletim2.mp3 https://sariema.com.br/radio/boletim2.mp3 || true; curl -fsS -o publico/radio/historico.json https://sariema.com.br/radio/historico.json || true; }
-      - name: Hora certa local (temperatura de cada cidade)
-        if: steps.mudou.outputs.sim == '1' && hashFiles('radio.py') != ''
-        continue-on-error: true
-        timeout-minutes: 8
-        run: python radio.py locais || echo "::warning::Informação local não gerada nesta hora."
+          python radio.py boletim || { echo "::warning::Jornal não montado; mantendo o que está no ar."; python -c "import json,urllib.request as u;b='https://sariema.com.br/radio/';j=json.loads(u.urlopen(b+'boletim.json',timeout=30).read());open('publico/radio/boletim.json','w').write(json.dumps(j));[open('publico/radio/'+v['f'],'wb').write(u.urlopen(b+v['f'],timeout=60).read()) for k,v in j.items() if isinstance(v,dict) and 'f' in v]"; }
       - name: Preparar site estático
         if: steps.mudou.outputs.sim == '1'
         uses: actions/upload-pages-artifact@v3
