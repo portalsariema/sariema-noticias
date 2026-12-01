@@ -1,4 +1,4 @@
-﻿"""Programetes da Rádio Sariema que o robô do GitHub monta sozinho, sem IA:
+"""Programetes da Rádio Sariema que o robô do GitHub monta sozinho, sem IA:
 - tempo(): tempo e temperatura em Coromandel (Open-Meteo, grátis, sem chave), lido no começo do jornal;
 - esporte(): Sariema Esportes, com resultados e próximos jogos (placar público da ESPN) e manchetes de tênis, basquete, vôlei e ciclismo (RSS do ge);
 - radar(): Radar BR-365, com os dados do painel do movimento (www.movimentobr365.com.br);

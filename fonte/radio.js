@@ -1,4 +1,4 @@
-﻿// Rádio Sariema. A grade segue o relógio, então todo mundo ouve a mesma coisa ao mesmo tempo:
+// Rádio Sariema. A grade segue o relógio, então todo mundo ouve a mesma coisa ao mesmo tempo:
 // blocos de 25 min desde a meia-noite = sinal + hora certa + Jornal da Sariema (uns 5 min) + uns 20 min de música.
 // Entre as músicas: hora certa do minuto e assinatura da rádio (ou uma chamada da casa).
 // As músicas seguem uma ordem embaralhada do dia: nenhuma repete antes de todas tocarem.

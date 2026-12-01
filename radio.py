@@ -1,4 +1,4 @@
-﻿"""Rádio Sariema: uma hora de música e, na virada da hora, o Jornal da Sariema com as matérias do portal.
+"""Rádio Sariema: uma hora de música e, na virada da hora, o Jornal da Sariema com as matérias do portal.
 
 python radio.py preparar          (uma vez, neste PC) músicas, vinhetas, cama do jornal e hora certa em fonte/radio/
 python radio.py boletim [--rss URL] [--saida pasta]
