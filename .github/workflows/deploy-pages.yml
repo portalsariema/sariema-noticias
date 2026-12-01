@@ -14,6 +14,7 @@ on:
       - 'marcas.py'
       - 'modulos.py'
       - 'capas.py'
+      - 'radio.py'
       - 'cloud/exportar_nuvem.py'
       - '.github/workflows/deploy-pages.yml'
   schedule:
@@ -98,6 +99,14 @@ jobs:
           print("mudou" if sim else "nada mudou")
           open(os.environ["GITHUB_OUTPUT"], "a").write("sim=" + ("1" if sim else "0") + "\n")
           PY
+      - name: Montar o Jornal da Sariema (rádio)
+        if: steps.mudou.outputs.sim == '1' && hashFiles('radio.py') != ''
+        continue-on-error: true
+        timeout-minutes: 6
+        run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          pip install --disable-pip-version-check -q edge-tts numpy
+          python radio.py boletim || { echo "::warning::Jornal não montado; mantendo o que está no ar."; curl -fsS -o publico/radio/boletim.mp3 https://sariema.com.br/radio/boletim.mp3 && curl -fsS -o publico/radio/boletim.json https://sariema.com.br/radio/boletim.json; }
       - name: Preparar site estático
         if: steps.mudou.outputs.sim == '1'
         uses: actions/upload-pages-artifact@v3

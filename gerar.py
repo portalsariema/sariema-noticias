@@ -160,6 +160,10 @@ API = str(CFG.get("api") or "https://sariema-noticias-api.portalsariema.workers.
 _audio = WC("radio", "audio", CFG.get("radio", ""))
 _vid = re.search(r"(?:v=|youtu\.be/|live/|embed/)([\w-]{11})", WC("radio", "video"))
 RADIO = f'<div class="radio"><b>{e(WC("radio", "titulo", "Rádio ao vivo"))}</b><audio controls preload="none" src="{e(_audio)}"></audio></div>' if W("radio") and _audio and not WC("radio", "modo").startswith("Capa") else ""
+TEM_RADIO = (AQUI / "fonte" / "radio" / "radio.json").exists()
+_PLAY = '<svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.500v13l10.500-6.500z"/></svg><svg class="i-pausa" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/></svg>'
+RADIO_BARRA = lambda raiz: f'<div class="radiof" role="region" aria-label="Rádio Sariema"><button type="button" class="rp" data-radio-play aria-pressed="false" aria-label="Ouvir a Rádio Sariema ao vivo">{_PLAY}</button><a href="{raiz}radio/"><b><i class="aovivo" aria-hidden="true"></i>Rádio Sariema</b><small data-radio-estado>Música e notícia o dia todo</small></a></div><script src="{raiz}radio.js?v={VERSAO}" defer></script>' if TEM_RADIO else ""
+RADIO_TOPO = lambda raiz: f'<div class="rtopo"><div class="caixa"><button type="button" class="rlive" data-radio-play aria-pressed="false" aria-label="Ouvir a Rádio Sariema ao vivo">{_PLAY}<span><i class="aovivo" aria-hidden="true"></i>Rádio Sariema <em>ao vivo</em></span></button><span class="restado" data-radio-estado aria-live="polite">Música e notícia o dia todo</span><button type="button" class="rjornal" data-radio-jornal><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H4zM17 14h3v6h-3z"/></svg>Ouvir as últimas notícias</button><a class="rmais" href="{raiz}radio/">Programação</a></div></div>' if TEM_RADIO else ""
 AOVIVO = f'<section class="sec vid"><div class="caixa"><div class="cab"><h2>{e(WC("radio", "titulo", "Ao vivo"))}</h2></div><div class="yt" data-yt="{_vid[1]}"><button type="button">Assistir ao vivo</button><small>Ao tocar, o YouTube recebe dados do seu acesso.</small></div></div></section>' if W("radio") and _vid and WC("radio", "modo").startswith("Capa") else ""
 APURA = f'<a class="urgente apura" href="{e(WC("eleicoes", "link"))}" target="_blank" rel="noopener"><span class="caixa"><b>Eleições</b>{e(WC("eleicoes", "titulo", "Acompanhe a apuração"))}</span></a>' if W("eleicoes") and WC("eleicoes", "link") else ""
 TRAD = '<span class="trad">' + "".join(f'<a data-tr="{k}" href="https://translate.google.com/" target="_blank" rel="noopener" lang="{k}">{v}</a>' for k, v in (("en", "English"), ("es", "Español"))) + "</span>" if W("tradutor") else ""
@@ -185,18 +189,18 @@ def pagina(destino, titulo, miolo, desc="", raiz="", img="", extra="", classe=""
 <link rel="icon" href="{raiz}icone.svg"><link rel="apple-touch-icon" href="{raiz}icone-180.png"><meta name="apple-mobile-web-app-title" content="{NOME} {SOBRE}">{f'<link rel="manifest" href="{raiz}manifest.json">' if W("app") else ""}<link rel="alternate" type="application/rss+xml" title="{NOME} {SOBRE}" href="{raiz}rss.xml"><link rel="preload" as="font" type="font/woff2" href="{raiz}fontes/archivo.woff2" crossorigin>
 <link rel="stylesheet" href="{raiz}estilo.css?v={VERSAO}">{extra}</head><body class="{classe}" data-v="{VISITA(destino)}" data-oi="{1 if W("grito_entrada") else 0}">
 <a class="pular" href="#miolo">Ir para o conteúdo</a>
-<header class="topo"><div class="linha caixa"><span id="data"></span>{f'<a class="clima" id="clima" data-c="{_tc}" data-la="{_la}" data-lo="{_lo}" href="{raiz}editoria/tempo/">{_tc}</a><span class="pat" data-patrocinio="clima"></span>' if W("tempo") else ""}
+{"" if destino == "radio/index.html" else RADIO_TOPO(raiz)}<header class="topo"><div class="linha caixa"><span id="data"></span>{f'<a class="clima" id="clima" data-c="{_tc}" data-la="{_la}" data-lo="{_lo}" href="{raiz}editoria/tempo/">{_tc}</a><span class="pat" data-patrocinio="clima"></span>' if W("tempo") else ""}
 {TR_TOPO}<span class="redes">{f'<button type="button" id="grito" aria-pressed="false">{IC["sino"]}<span>Gritar notícia nova</span></button>' if W("grito_novo") else ""}<a href="https://www.instagram.com/{CFG['instagram']}/" target="_blank" rel="noopener">{IC['ig']}@{CFG['instagram']}</a><a href="{zap('Olá! Tenho uma notícia para mandar.')}" target="_blank" rel="noopener">{IC['zap']}Mandar notícia</a><a class="red" href="{raiz}redacao/" rel="nofollow">Painel</a></span></div>
 <div class="marca caixa"><a class="logo" href="{raiz}index.html" aria-label="{NOME} {SOBRE}, início">{AVE}<span><b>{NOME}{TM}</b><em>{SOBRE}</em></span></a><p class="lema">{CFG["lema"]}.</p>
 <form class="busca" role="search" action="{raiz}busca/"><label class="so-leitor" for="q">Buscar notícia</label><input id="q" name="q" type="search" placeholder="Buscar notícia"><button aria-label="Buscar">{IC['busca']}</button></form>
 <a class="bt anun" href="{raiz}anuncie/">Anuncie</a><button class="abre" aria-expanded="false" aria-controls="menu">Menu</button></div>
-<nav id="menu" class="menu" aria-label="Editorias"><div class="caixa">{menu}<a href="{raiz}guia/">Guia comercial</a><a href="{raiz}servicos/">Utilidades</a>{f'<a href="{raiz}app/">Baixe o app</a>' if W("app") else ""}{"".join(f'<a href="{e(u)}" target="_blank" rel="noopener">{e(t)}</a>' for t, u in EXTRA_MENU)}<a class="radar-l" href="{CFG['radar']}" target="_blank" rel="noopener">Radar BR-365</a></div></nav>
+<nav id="menu" class="menu" aria-label="Editorias"><div class="caixa">{menu}<a href="{raiz}guia/">Guia comercial</a><a href="{raiz}servicos/">Utilidades</a>{f'<a href="{raiz}radio/">Rádio ao vivo</a>' if TEM_RADIO else ""}{f'<a href="{raiz}app/">Baixe o app</a>' if W("app") else ""}{"".join(f'<a href="{e(u)}" target="_blank" rel="noopener">{e(t)}</a>' for t, u in EXTRA_MENU)}<a class="radar-l" href="{CFG['radar']}" target="_blank" rel="noopener">Radar BR-365</a></div></nav>
 <div class="cidades" aria-label="Cidades"><div class="caixa"><span>Sua região</span>{"".join(f'<a class="rg" href="{raiz}regiao/{slugar(r)}/">{r}</a>' for r in REGIOES)}<span>Sua cidade</span>{cid}</div></div></header>{URG(raiz)}{APURA}
 <main id="miolo">{miolo}</main>
 <footer class="pe"><div class="caixa"><div><span class="logo claro">{AVE}<span><b>{NOME}{TM}</b><em>{SOBRE}</em></span></span><p class="slogan">{CFG["lema"]}.</p><p>Jornalismo do Cerrado mineiro, feito em Coromandel.</p></div>
 <div><h2>Editorias</h2>{menu}</div><div><h2>Conecte-se</h2><a href="https://www.instagram.com/{CFG['instagram']}/">Instagram @{CFG['instagram']}</a><a href="{zap('Olá!')}">WhatsApp {CFG['whatsapp_mostra']}</a>{"".join(f'<a href="{e(u)}" target="_blank" rel="noopener">{r}</a>' for r, u in (("Facebook", CFG.get("facebook")), ("YouTube", CFG.get("youtube")), ("TikTok @" + CFG.get("tiktok", ""), "https://www.tiktok.com/@" + CFG["tiktok"] if CFG.get("tiktok") else "")) if u)}<a href="{CFG['radar']}">Radar BR-365</a><a href="{raiz}links/">Todos os canais</a><a href="{raiz}rss.xml">RSS</a><a href="{raiz}leve/">Leve para o seu site</a></div>
 <div><h2>Sua empresa</h2><a href="{raiz}anuncie/">Anuncie no portal</a><a href="{raiz}guia/">Guia comercial</a>{f'<a href="{raiz}participe/">Participe</a>' if W("leitor_painel") else ""}{f'<a href="{raiz}app/">Baixe o app</a>' if W("app") else ""}<a href="{raiz}sobre/">Quem somos</a><a href="{raiz}privacidade/">Privacidade e LGPD</a><a href="{raiz}termos/">Termos de uso</a>{'<button type="button" id="mudo">Tirar o grito da entrada</button>' if W("grito_entrada") else ""}</div></div>{SINO}{"" if TR_TOPO else TRAD}<p class="caixa cred">Canto da sariema: <a href="https://commons.wikimedia.org/wiki/File:Cariama_cristata_call.flac">gravação de Zyoute</a>, trechos editados, licença <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br">CC BY-SA 4.0</a>. Mapa: IBGE. Tempo: <a href="https://open-meteo.com/">Open-Meteo</a>.</p><p class="caixa dir">© {datetime.now().year} {TITULAR}{", " + CFG["documento"] if CFG.get("documento") else ""}. Todos os direitos reservados. {NOME} {SOBRE}{CFG.get("simbolo", "")} e a logo da sariema são marcas do portal. É proibido copiar matérias, fotos e artes sem autorização; para citar, use um trecho curto com o link. Fotos e textos de terceiros pertencem aos seus autores e são creditados.</p></footer>
-{'<aside class="vaga vaga-rodape" data-vaga="rodape" aria-label="Publicidade" hidden></aside>' if W("rodape_anuncio") else ""}{BT_ZAP}{RADIO}{BLOQ}
+{'<aside class="vaga vaga-rodape" data-vaga="rodape" aria-label="Publicidade" hidden></aside>' if W("rodape_anuncio") else ""}{BT_ZAP}{RADIO}{"" if destino == "radio/index.html" else RADIO_BARRA(raiz)}{BLOQ}
 {'<aside id="nova" role="status" hidden></aside>' if W("grito_novo") else ""}<script src="{raiz}site.js?v={VERSAO}" defer></script><script src="{raiz}som.js?v={VERSAO}" defer></script></body></html>'''
     p = PUB / destino
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -685,6 +689,24 @@ def tv():
     (PUB / "tv" / "index.html").write_text(f'<!doctype html><html lang="pt-BR" data-raiz="../" data-api="{API}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta http-equiv="Content-Security-Policy" content="default-src \'self\'; connect-src \'self\' {API}; style-src \'self\' \'unsafe-inline\'; img-src \'self\' data:"><title>{NOME} na TV</title><link rel="stylesheet" href="../estilo.css?v={VERSAO}"></head><body class="tvb"><div id="tv"></div><footer><span class="logo claro">{AVE}<span><b>{NOME}{TM}</b><em>{SOBRE}</em></span></span><strong>{CFG["lema"]}.</strong><time id="hora"></time></footer><script src="../tv.js?v={VERSAO}" defer></script></body></html>', "utf-8")
 
 
+def radio():
+    """Rádio Sariema: página do player. A programação e o jornal vêm de radio.py."""
+    shutil.rmtree(PUB / "radio" / "musicas", ignore_errors=True)
+    if not TEM_RADIO:
+        return
+    shutil.copytree(AQUI / "fonte" / "radio", PUB / "radio", dirs_exist_ok=True)
+    shutil.copy(AQUI / "fonte" / "radio.js", PUB / "radio.js")
+    meta = json.loads((AQUI / "fonte" / "radio" / "radio.json").read_text("utf-8"))
+    miolo = f'''<section class="radiop"><div class="caixa"><div class="palco">
+<p class="selo"><i class="aovivo" aria-hidden="true"></i>Ao vivo</p><h1>Rádio Sariema</h1><p class="sub">Música o dia todo e, na virada de cada hora, o Jornal da Sariema com as notícias de Coromandel e região.</p>
+<div class="controle"><button type="button" class="rp grande" data-radio-play aria-pressed="false" aria-label="Ouvir a Rádio Sariema ao vivo">{_PLAY}</button><div><small>Tocando agora</small><b data-radio-estado>Música e notícia o dia todo</b><span data-radio-proximo></span></div></div>
+<button type="button" class="bt jornal" data-radio-jornal>Ouvir o último jornal agora</button></div>
+<div class="rgrade"><h2>No último jornal</h2><p class="gerado" data-radio-gerado></p><ol data-radio-manchetes></ol>
+<h2>Como funciona</h2><ul class="como"><li>A rádio segue o relógio: todo mundo ouve a mesma coisa ao mesmo tempo.</li><li>Na hora cheia entra a hora certa e o jornal. Ele se atualiza sozinho quando sai matéria nova no portal.</li><li>Dá para trocar de página do portal: a rádio continua de onde está.</li><li>No celular, toca com a tela bloqueada.</li></ul>
+<p class="cred">{e(meta.get("credito", ""))} Licença das músicas: <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" rel="noopener">CC BY 4.0</a>.</p></div></div></section>'''
+    pagina("radio/index.html", "Rádio Sariema ao vivo", miolo, "Ouça a Rádio Sariema: música o dia todo e o Jornal da Sariema na virada de cada hora.", "../", extra=f'<script src="../radio.js?v={VERSAO}" defer></script>')
+
+
 def fixas():
     """Quem somos, privacidade e página de erro."""
     tx = lambda tit, corpo: f'<section class="sec"><div class="caixa"><div class="cab grande"><h1>{tit}</h1></div><div class="texto">{corpo}</div></div></section>'
@@ -759,7 +781,7 @@ def main():
         lista(f"regiao/{slugar(r)}/index.html", r, [n for n in N if any(REGIAO.get(c) == r for c in n["cidades"])], "")
         pr = PUB / "regiao" / slugar(r) / "index.html"
         pr.write_text(pr.read_text("utf-8").replace("</main>", f'<section class="sec clara"><div class="caixa"><div class="cab"><h2>Municípios</h2></div><div class="muns">{li}</div></div></section></main>', 1), "utf-8")
-    redes(); anuncie(); app(); participe(); paginas_modulos(); tv(); links(); busca(); fixas(); alcance()
+    redes(); anuncie(); app(); participe(); paginas_modulos(); tv(); links(); busca(); fixas(); alcance(); radio()
     shutil.rmtree(PUB / "gestor", ignore_errors=True)
     if CFG.get("dominio"):
         (PUB / "CNAME").write_text(CFG["dominio"], "utf-8")

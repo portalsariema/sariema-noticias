@@ -1,0 +1,214 @@
+{
+ "musicas": [
+  {
+   "f": "musicas/newer-wave.mp3",
+   "t": "Newer Wave",
+   "a": "Kevin MacLeod",
+   "d": 171.69
+  },
+  {
+   "f": "musicas/realizer.mp3",
+   "t": "Realizer",
+   "a": "Kevin MacLeod",
+   "d": 308.23
+  },
+  {
+   "f": "musicas/fantasia-fantasia.mp3",
+   "t": "Fantasia Fantasia",
+   "a": "Kevin MacLeod",
+   "d": 147.64
+  },
+  {
+   "f": "musicas/loopster.mp3",
+   "t": "Loopster",
+   "a": "Kevin MacLeod",
+   "d": 181.67
+  },
+  {
+   "f": "musicas/miami-nights-extended-theme.mp3",
+   "t": "Miami Nights - Extended Theme",
+   "a": "Kevin MacLeod",
+   "d": 197.14
+  },
+  {
+   "f": "musicas/wepa.mp3",
+   "t": "Wepa",
+   "a": "Kevin MacLeod",
+   "d": 192.8
+  },
+  {
+   "f": "musicas/pookatori-and-friends.mp3",
+   "t": "Pookatori and Friends",
+   "a": "Kevin MacLeod",
+   "d": 247.78
+  },
+  {
+   "f": "musicas/super-power-cool-dude.mp3",
+   "t": "Super Power Cool Dude",
+   "a": "Kevin MacLeod",
+   "d": 230.52
+  },
+  {
+   "f": "musicas/funky-chunk.mp3",
+   "t": "Funky Chunk",
+   "a": "Kevin MacLeod",
+   "d": 235.71
+  },
+  {
+   "f": "musicas/montauk-point.mp3",
+   "t": "Montauk Point",
+   "a": "Kevin MacLeod",
+   "d": 214.05
+  },
+  {
+   "f": "musicas/happy-bee.mp3",
+   "t": "Happy Bee",
+   "a": "Kevin MacLeod",
+   "d": 300.14
+  },
+  {
+   "f": "musicas/disco-con-tutti.mp3",
+   "t": "Disco con Tutti",
+   "a": "Kevin MacLeod",
+   "d": 234.81
+  },
+  {
+   "f": "musicas/electrodoodle.mp3",
+   "t": "Electrodoodle",
+   "a": "Kevin MacLeod",
+   "d": 165.65
+  },
+  {
+   "f": "musicas/beachfront-celebration.mp3",
+   "t": "Beachfront Celebration",
+   "a": "Kevin MacLeod",
+   "d": 184.84
+  },
+  {
+   "f": "musicas/got-funk.mp3",
+   "t": "Got Funk",
+   "a": "Kevin MacLeod",
+   "d": 278.13
+  },
+  {
+   "f": "musicas/overcast.mp3",
+   "t": "Overcast",
+   "a": "Kevin MacLeod",
+   "d": 224.02
+  },
+  {
+   "f": "musicas/presenterator.mp3",
+   "t": "Presenterator",
+   "a": "Kevin MacLeod",
+   "d": 252.42
+  },
+  {
+   "f": "musicas/i-feel-you.mp3",
+   "t": "I Feel You",
+   "a": "Kevin MacLeod",
+   "d": 184.74
+  },
+  {
+   "f": "musicas/motivator.mp3",
+   "t": "Motivator",
+   "a": "Kevin MacLeod",
+   "d": 235.84
+  },
+  {
+   "f": "musicas/funkorama.mp3",
+   "t": "Funkorama",
+   "a": "Kevin MacLeod",
+   "d": 198.92
+  },
+  {
+   "f": "musicas/enter-the-party.mp3",
+   "t": "Enter the Party",
+   "a": "Kevin MacLeod",
+   "d": 183.77
+  },
+  {
+   "f": "musicas/verano-sensual.mp3",
+   "t": "Verano Sensual",
+   "a": "Kevin MacLeod",
+   "d": 298.68
+  },
+  {
+   "f": "musicas/paradise-found.mp3",
+   "t": "Paradise Found",
+   "a": "Kevin MacLeod",
+   "d": 184.18
+  },
+  {
+   "f": "musicas/island-meet-and-greet.mp3",
+   "t": "Island Meet and Greet",
+   "a": "Kevin MacLeod",
+   "d": 212.07
+  },
+  {
+   "f": "musicas/welcome-to-the-show.mp3",
+   "t": "Welcome to the Show",
+   "a": "Kevin MacLeod",
+   "d": 278.16
+  },
+  {
+   "f": "musicas/electro-cabello.mp3",
+   "t": "Electro Cabello",
+   "a": "Kevin MacLeod",
+   "d": 188.25
+  }
+ ],
+ "vinhetas": {
+  "abertura": {
+   "f": "vinhetas/abertura.mp3",
+   "d": 4.9,
+   "t": "As melhores notícias da nossa região, com credibilidade e informação"
+  },
+  "assinatura": {
+   "f": "vinhetas/assinatura.mp3",
+   "d": 5.55,
+   "t": "Cantou na Sariema, virou notícia"
+  },
+  "assinatura-2": {
+   "f": "vinhetas/assinatura-2.mp3",
+   "d": 4.75,
+   "t": "Cantou na Sariema, virou notícia"
+  },
+  "natal": {
+   "f": "vinhetas/natal.mp3",
+   "d": 37.45,
+   "t": "Neste Natal, a informação aproxima pessoas"
+  },
+  "natal-longa": {
+   "f": "vinhetas/natal-longa.mp3",
+   "d": 51.6,
+   "t": "Neste Natal, a informação aproxima pessoas (com contatos)"
+  }
+ },
+ "horas": {
+  "00": 7.05,
+  "01": 6.98,
+  "02": 7.36,
+  "03": 7.33,
+  "04": 7.38,
+  "05": 7.35,
+  "06": 7.39,
+  "07": 7.32,
+  "08": 7.27,
+  "09": 7.37,
+  "10": 7.28,
+  "11": 7.33,
+  "12": 7.01,
+  "13": 7.36,
+  "14": 7.51,
+  "15": 7.38,
+  "16": 7.53,
+  "17": 7.57,
+  "18": 7.43,
+  "19": 7.49,
+  "20": 7.32,
+  "21": 7.53,
+  "22": 7.57,
+  "23": 7.56
+ },
+ "credito": "Músicas: Kevin MacLeod (incompetech.com), licença CC BY 4.0. Vinhetas: \"Cantou na Sariema\". Voz automática."
+}
