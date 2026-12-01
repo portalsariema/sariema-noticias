@@ -1,0 +1,33 @@
+name: Regravar chamadas da rádio
+
+# Refaz as chamadas da casa com a voz automática (edge-tts) e guarda no repositório.
+# Rodar pelo botão "Run workflow" quando mudar o texto das chamadas em radio.py.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/regravar-radio.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  regravar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar
+        run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          pip install --disable-pip-version-check -q edge-tts numpy
+      - name: Regravar as chamadas
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python radio.py chamadas
+      - name: Guardar
+        run: |
+          git config user.name "Sariema Notícias (robô)"
+          git config user.email "robo@sariema.com.br"
+          git add fonte/radio
+          git diff --cached --quiet && echo "nada mudou" || (git commit -m "Rádio: chamadas regravadas" && git pull --rebase -q && git push)

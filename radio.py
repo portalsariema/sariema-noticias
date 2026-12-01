@@ -97,7 +97,7 @@ TROCAS = [
     (r"\bkm/h\b", "quilômetros por hora"), (r"\bkm\b", "quilômetro"), (r"\bn[º°]\s*", "número "), (r"\bR\$\s*([\d.,]+)\s*mi\b", r"\1 milhões de reais"),
     (r"\bR\$\s*([\d.,]*\d)\s*mil\b", r"\1 mil reais"), (r"\bR\$\s*([\d.,]*\d)\s*(milhões|milhão|bilhões|bilhão)\b", r"\1 \2 de reais"),
     (r"\bR\$\s*([\d.]+),00\b", r"\1 reais"), (r"\bR\$\s*([\d.,]*\d)", r"\1 reais"), (r"(\d)\s*%", r"\1 por cento"), (r"\b(\d{1,2})h(\d{2})\b", r"\1 e \2"), (r"\b(\d{1,2})h\b", r"\1 horas"),
-    (r"\bSariema\b", "Sariêma"), (r"\bZapCor[oó]\b", "Zapikoró"), (r"\(|\)", ", "), (r"\s*[–—]\s*", ", "), (r"\s+", " "),
+    (r"(?:www\.)?sariema\.com\.br", "www.sariêma.com.br"), (r"\bSariema\b", "Sariêma"), (r"\bZapCor[oó]\b", "Zapikoró"), (r"\(|\)", ", "), (r"\s*[–—]\s*", ", "), (r"\s+", " "),
 ]
 
 
@@ -266,9 +266,9 @@ def relogio():
 CHAMADAS = [
     "Siga a Sariema Notícias no Instagram: arroba sariema notícias! É lá que as notícias de Coromandel e da região chegam primeiro.",
     "Curta a página da Sariema Notícias no Facebook, e compartilhe com quem é daqui. Notícia boa é notícia que corre!",
-    "Viu alguma coisa acontecendo na sua cidade? Grava, fotografa e manda pelo WhatsApp da Sariema: trinta e quatro... nove... vinte, zero quatro... trinta e sete, dezessete!",
-    "Notícia de Coromandel e região, a qualquer hora: sariema ponto com ponto bê érre. Entra lá, e baixa o aplicativo!",
-    "Quer anunciar a sua empresa para toda a região? Fale com a Sariema Notícias: sariema ponto com ponto bê érre, na página Anuncie.",
+    "Viu alguma coisa acontecendo na sua cidade? Grava, fotografa e manda pelo WhatsApp da Sariema: trinta e quatro, nove vinte zero quatro, trinta e sete dezessete!",
+    "Notícia de Coromandel e região, a qualquer hora: www.sariema.com.br. Entra lá e baixa o nosso aplicativo!",
+    "Quer anunciar a sua empresa para toda a região? Fale com a Sariema Notícias: www.sariema.com.br, na página Anuncie.",
 ]
 
 
@@ -474,8 +474,8 @@ def jornal(sel, tmp, completo=True, troca=False, servico=()):
         for quem, txt in servico:
             partes.append(("voz", voz(txt, tmp, A if quem == "A" else B)))
     partes.append(("sting", None))
-    partes.append(("voz", voz("A matéria completa está em sariema ponto com ponto bê érre. E siga a Sariema Notícias no Instagram e no Facebook!", tmp, B, MANCHETE)))
-    partes.append(("voz", voz("Viu alguma coisa acontecendo na sua cidade? Manda pro WhatsApp da Sariema: trinta e quatro... nove... vinte, zero quatro... trinta e sete, dezessete.", tmp, B)))
+    partes.append(("voz", voz("A matéria completa tá em www.sariema.com.br. Baixa o nosso aplicativo, e siga a Sariema Notícias no Instagram e no Facebook!", tmp, B, MANCHETE)))
+    partes.append(("voz", voz("Viu alguma coisa acontecendo na sua cidade? Manda pro WhatsApp da Sariema: trinta e quatro, nove vinte zero quatro, trinta e sete dezessete.", tmp, B)))
     partes.append(("pausa", 0.1))
     partes.append(("voz", voz("Sariema Notícias. Você bem informado, o tempo todo. Daqui a pouco, tem mais!", tmp, A, MANCHETE)))
     return partes
@@ -558,6 +558,10 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if a[:1] == ["preparar"]:
         preparar("--so-horas" in a)
+    elif a[:1] == ["chamadas"]:  # regrava só as chamadas da casa (roda no GitHub)
+        meta = json.loads((FONTE / "radio.json").read_text("utf-8"))
+        meta["chamadas"] = chamadas()
+        (FONTE / "radio.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), "utf-8")
     elif a[:1] == ["boletim"]:
         boletim(a[a.index("--saida") + 1] if "--saida" in a else AQUI / "publico" / "radio", a[a.index("--rss") + 1] if "--rss" in a else None)
     else:
