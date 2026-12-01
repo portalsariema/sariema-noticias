@@ -23,7 +23,7 @@
   const BASE = (H.dataset.raiz || "") + "radio/";
   const $$ = s => [...D.querySelectorAll(s)];
   const CICLO = 1500;
-  let META = null, JORNAL = null, ligado = false, sobDemanda = null, atual = null, timer = 0, moldura = null;
+  let META = null, JORNAL = null, ligado = false, sobDemanda = null, fila = [], atual = null, timer = 0, moldura = null;
   const el = [new Audio(), new Audio()];
   el.forEach(a => { a.preload = "auto"; });
   let ativo = 0;
@@ -49,8 +49,8 @@
     const por = x => { if (x) { L.push({ ...x, ini: t }); t += x.d; } };
     por({ k: "sinal", f: META.bipes.f, d: META.bipes.d, t: "Rádio Sariema", a: "Hora certa" });
     por(hora(new Date(ini.getTime() + t * 1000)));
-    const j = JORNAL && (JORNAL[c % 2 ? "b" : "a"] || JORNAL.a);
-    if (j) por({ k: "jornal", f: j.f + "?v=" + encodeURIComponent(JORNAL.gerado), d: j.d, t: "Jornal da Sariema", a: "Notícias de Coromandel e região" });
+    const kj = JORNAL && (c % 2 && JORNAL.b ? "b" : "a"), j = JORNAL && JORNAL[kj];
+    if (j) por({ k: "jornal", jid: JORNAL.gerado + ":" + kj, f: j.f + "?v=" + encodeURIComponent(JORNAL.gerado), d: j.d, t: "Jornal da Sariema", a: "Notícias de Coromandel e região" });
     if (ini.getMonth() === 11 && c % 6 === 0 && META.vinhetas.natal) por({ k: "vinheta", ...META.vinhetas.natal, t: "Sariema Notícias", a: "Vinheta de Natal" });
     let n = 0;
     while (t < CICLO) {
@@ -73,9 +73,28 @@
     for (let i = 0; i <= c; i++) { b = bloco(i, dia, ordem, cursor); cursor = b.cursor; }
     const t = seg - c * CICLO;
     for (const x of b.L) if (t < x.ini + x.d && x.ini < CICLO) {
+      if (x.k === "jornal" && ouviu(x.jid)) return troca(x, t - x.ini, ordem, b.cursor + 5, dia.getTime() + ":" + c + ":" + x.ini);
       const fim = Math.min(x.d, CICLO - x.ini);
       return { ...x, pos: t - x.ini, fim, id: dia.getTime() + ":" + c + ":" + x.ini };
     }
+    return null;
+  }
+
+  // ---- cada ouvinte não ouve o mesmo jornal duas vezes (fica guardado só neste aparelho) ----
+  const OUV = "sariema-jornais-ouvidos";
+  const ouvidos = () => { try { return JSON.parse(localStorage.getItem(OUV) || "[]"); } catch (e) { return []; } };
+  const ouviu = jid => !!jid && ouvidos().includes(jid);
+  function marcar(jid) {
+    if (!jid || ouviu(jid)) return;
+    try { localStorage.setItem(OUV, JSON.stringify(ouvidos().concat(jid).slice(-20))); } catch (e) {}
+  }
+  function troca(x, pos, ordem, cursor, base) { // no lugar do jornal já ouvido: o outro jornal, se for novidade, e música
+    const L = [];
+    let t = 0;
+    const outro = JORNAL && ["a", "b"].map(k => JORNAL[k] && { k: "jornal", jid: JORNAL.gerado + ":" + k, f: JORNAL[k].f + "?v=" + encodeURIComponent(JORNAL.gerado), d: JORNAL[k].d, t: "Jornal da Sariema", a: "Notícias de Coromandel e região" }).find(j => j && !ouviu(j.jid));
+    if (outro && outro.d <= x.d + 60) { L.push({ ...outro, ini: 0 }); t = outro.d; }
+    while (t < x.d) { const m = ordem[cursor++ % ordem.length]; L.push({ k: "musica", f: m.f, d: m.d, t: m.t, a: m.a, ini: t }); t += m.d; }
+    for (const y of L) if (pos < y.ini + y.d) return { ...y, pos: pos - y.ini, fim: Math.min(y.d, x.d - y.ini), id: base + ":t" + y.ini };
     return null;
   }
 
@@ -104,7 +123,8 @@
   function vigiar() {
     if (!ligado) return;
     const a = el[ativo];
-    if (sobDemanda && (a.ended || a.currentTime >= sobDemanda.d - 0.2)) { sobDemanda = null; atual = null; }
+    if (atual && atual.k === "jornal" && !a.paused && a.currentTime - (atual.seek || 0) > atual.d * 0.6) marcar(atual.jid);
+    if (sobDemanda && (a.ended || a.currentTime >= (sobDemanda.seek || 0) + sobDemanda.d - 0.2)) { if (sobDemanda.k === "jornal") marcar(sobDemanda.jid); sobDemanda = fila.shift() || null; atual = null; }
     const q = agora();
     if (!q) return;
     if (!atual || q.id !== atual.id) return tocar(q);
@@ -137,7 +157,15 @@
     if (!(await carregar())) return;
     ligado = true;
     try { sessionStorage.setItem("radio", "1"); } catch (e) {}
-    if (jornal && JORNAL) { const j = JORNAL.a; sobDemanda = { k: "jornal", f: j.f + "?v=" + encodeURIComponent(JORNAL.gerado), d: j.d, t: "Jornal da Sariema", a: "Últimas notícias", pos: 0, fim: j.d, id: "jornal-" + Date.now() }; }
+    const id = "abre-" + Date.now(), v = META.vinhetas || {};
+    fila = [{ k: "sinal", f: META.bipes.f, d: META.bipes.d, t: "Rádio Sariema", a: "Hora certa" }, hora(new Date(Date.now() + META.bipes.d * 1000)),
+      v.abertura && { k: "vinheta", f: v.abertura.f, d: v.abertura.d, t: "Rádio Sariema", a: "Cantou na Sariema, virou notícia" }].filter(Boolean)
+      .map((x, i) => ({ ...x, pos: 0, fim: x.d, id: id + ":" + i }));
+    if (jornal && JORNAL) { // "Últimas notícias": o jornal que este ouvinte ainda não ouviu
+      const k = ["a", "b"].find(k => JORNAL[k] && !ouviu(JORNAL.gerado + ":" + k)) || "a", j = JORNAL[k];
+      fila = [{ k: "jornal", jid: JORNAL.gerado + ":" + k, f: j.f + "?v=" + encodeURIComponent(JORNAL.gerado), d: j.d, t: "Jornal da Sariema", a: "Últimas notícias", pos: 0, fim: j.d, id: "jornal-" + Date.now() }];
+    }
+    sobDemanda = fila.shift() || null;
     atual = null;
     vigiar();
     clearInterval(timer); timer = setInterval(vigiar, 250);
@@ -145,7 +173,7 @@
   }
 
   function desligar() {
-    ligado = false; sobDemanda = null; atual = null;
+    ligado = false; sobDemanda = null; fila = []; atual = null;
     try { sessionStorage.removeItem("radio"); } catch (e) {}
     clearInterval(timer);
     el.forEach(a => fade(a, a.volume, 0, 300, () => a.pause()));

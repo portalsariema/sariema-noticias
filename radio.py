@@ -89,10 +89,10 @@ def slug(t):
 
 
 # ---------- voz ----------
-DIG = lambda n: ", ".join("zero um dois três quatro cinco seis sete oito nove".split()[int(c)] for c in n)  # rodovia: dígito por dígito (BR três, cinco, dois)
+DIG = lambda n: " ".join("zero um dois três quatro cinco seis sete oito nove".split()[int(c)] for c in n)  # rodovia: dígito por dígito, de uma vez só (BR três cinco dois), sem pausa entre os números
 TROCAS = [
     (r"\bCoromandel\b", "Koromandéu"), (r"\bDER-MG\b", "dê é érre, eme gê"), (r"\bDER\b", "dê é érre"),
-    (r"\bDNIT\b", "Dênit"), (r"\bPRF\b", "pê érre éfe"), (r"\bPM\b", "pê eme"), (r"\bMPMG\b", "Ministério Público de Minas"),
+    (r"\bDNIT\b", "Denít"), (r"\bPRF\b", "pê érre éfe"), (r"\bPM\b", "pê eme"), (r"\bMPMG\b", "Ministério Público de Minas"),
     (r"\bEPR\b", "é pê érre"), (r"\bAneel\b", "Aneéu"), (r"\bCemig\b", "Cemíg"), (r"\bCopasa\b", "Copása"), (r"\bBR-?\s?(\d+)", lambda m: "BR " + DIG(m[1])), (r"\bLMG-?\s?(\d+)", lambda m: "éle eme gê " + DIG(m[1])), (r"\bMG-?\s?(\d+)", lambda m: "eme gê " + DIG(m[1])),
     (r"\bkm/h\b", "quilômetros por hora"), (r"\bkm\b", "quilômetro"), (r"\bn[º°]\s*", "número "), (r"\bR\$\s*([\d.,]+)\s*mi\b", r"\1 milhões de reais"),
     (r"\bR\$\s*([\d.,]*\d)\s*mil\b", r"\1 mil reais"), (r"\bR\$\s*([\d.,]*\d)\s*(milhões|milhão|bilhões|bilhão)\b", r"\1 \2 de reais"),
@@ -467,7 +467,7 @@ def jornal(sel, tmp, completo=True, troca=False, servico=()):
         partes.append(("sting", None))
         partes.append(("voz", voz(gancho + t + ("!" if coro else "."), tmp, v, MANCHETE)))
         if corpo:
-            partes.append(("pausa", 0.15))
+            partes.append(("pausa", 0.05))
             partes.append(("voz", voz(corpo, tmp, v)))
     if servico:
         partes.append(("sting", None))
@@ -476,7 +476,7 @@ def jornal(sel, tmp, completo=True, troca=False, servico=()):
     partes.append(("sting", None))
     partes.append(("voz", voz("A matéria completa está em sariema ponto com ponto bê érre. E siga a Sariema Notícias no Instagram e no Facebook!", tmp, B, MANCHETE)))
     partes.append(("voz", voz("Viu alguma coisa acontecendo na sua cidade? Manda pro WhatsApp da Sariema: trinta e quatro... nove... vinte, zero quatro... trinta e sete, dezessete.", tmp, B)))
-    partes.append(("pausa", 0.2))
+    partes.append(("pausa", 0.1))
     partes.append(("voz", voz("Sariema Notícias. Você bem informado, o tempo todo. Daqui a pouco, tem mais!", tmp, A, MANCHETE)))
     return partes
 
@@ -489,7 +489,7 @@ def mixar(partes):
     for tipo, v in partes:
         fala.append(v if tipo == "voz" else sting if tipo == "sting" else silencio(v))
         if tipo == "voz":
-            fala.append(silencio(0.18))
+            fala.append(silencio(0.07))  # respiro curto: conversa corrida, não leitura
     fala = np.concatenate(fala)
     cama = ler(FONTE / "cama.mp3")
     cama = np.concatenate([cama] * int(np.ceil((len(fala) + SR * 3) / len(cama))))[: len(fala) + SR * 3]
