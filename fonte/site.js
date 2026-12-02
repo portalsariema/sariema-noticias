@@ -19,6 +19,7 @@
   // compartilhar a matéria
   $$(".compart").forEach(c => {
     const st = $("[role=status]", c), link = c.dataset.link, titulo = c.dataset.titulo, diz = t => { st.textContent = t; setTimeout(() => st.textContent = "", 4000); };
+    c.addEventListener("click", e => { const b = e.target.closest("a,button"), k = b && (b.className.match(/\br-(wa|fb|ig|lk|x|tg|mais)\b/) || [])[1]; if (k) visita("pagina:partilha/" + { wa: "whatsapp", fb: "facebook", ig: "instagram", lk: "link", x: "x", tg: "telegram", mais: "mais" }[k]); }); // conta compartilhamentos
     const mais = $(".r-mais", c); if (navigator.share) { mais.hidden = false; mais.onclick = () => navigator.share({ title: titulo, text: titulo, url: link }).catch(() => {}); }
     $(".r-lk", c).onclick = async () => { try { await navigator.clipboard.writeText(link); } catch { const i = el("input", { value: link }); c.append(i); i.select(); try { document.execCommand("copy"); } catch {} i.remove(); } diz("Link copiado. É só colar."); };
     const ig = $(".r-ig", c); if (ig) ig.onclick = async () => {
@@ -127,6 +128,9 @@
   $$("form.recado").forEach(f => f.onsubmit = async e => { e.preventDefault(); const b = $("button", f), p = $("[role=status]", f); b.disabled = true; try { await manda("/publico/recado", { tipo: f.dataset.tipo, materia: f.dataset.mat, nome: f.nome.value, contato: f.contato.value, texto: f.texto ? f.texto.value : "", site: f.site.value, aceite: f.aceite.checked }); f.reset(); p.textContent = "Recebido. A redação vai ler."; } catch (x) { p.textContent = x.message; } b.disabled = false; });
 
   // contagem de visitas: só o nome da página, sem cookie e sem identificar o leitor
+  const origem = () => { const u = (new URLSearchParams(location.search).get("utm_source") || "").toLowerCase(); let r = ""; try { r = document.referrer ? new URL(document.referrer).hostname.toLowerCase() : ""; } catch (e) {} const t = u + " " + r;
+    if (/instagram|^ig\b/.test(t)) return "instagram"; if (/facebook|fb\.|\bfb\b/.test(t)) return "facebook"; if (/whatsapp|wa\.me/.test(t)) return "whatsapp"; if (/google|bing|yahoo|duckduckgo/.test(t)) return "google"; if (/tiktok/.test(t)) return "tiktok"; if (/youtube|youtu\.be/.test(t)) return "youtube";
+    return !r || r === location.hostname ? "direto" : "outro"; }; // de onde a pessoa veio (só a categoria)
   const visita = p => { if (p && api && !/bot|crawl|spider|lighthouse|headless/i.test(navigator.userAgent) && navigator.doNotTrack !== "1" && location.protocol === "https:") fetch(api + "/publico/visita", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ p }), keepalive: true }).catch(() => {}); };
   visita(document.body.dataset.v);
   // capa sempre do dia: se a página ficou aberta e o site mudou, recarrega sozinha (a rádio, que fica fora da página, continua tocando)
@@ -140,7 +144,7 @@
     document.addEventListener("visibilitychange", () => { if (!document.hidden) confere(); });
   }
   // audiência para o painel: pessoas por dia (cada aparelho conta 1 vez no dia) e visitas (cada vez que alguém entra); sem dado pessoal
-  try { const d = new Date().toLocaleDateString("sv-SE"); if (localStorage.getItem("vd") !== d) { localStorage.setItem("vd", d); visita("pagina:pessoa"); } if (!sessionStorage.getItem("vs")) { sessionStorage.setItem("vs", "1"); visita("pagina:sessao"); } } catch (e) {}
+  try { const d = new Date().toLocaleDateString("sv-SE"); if (localStorage.getItem("vd") !== d) { localStorage.setItem("vd", d); visita("pagina:pessoa"); } if (!sessionStorage.getItem("vs")) { sessionStorage.setItem("vs", "1"); visita("pagina:sessao"); visita("pagina:veio/" + origem()); } } catch (e) {}
   addEventListener("click", ev => { const x = ev.target.closest && ev.target.closest("[data-ad]"); if (x && document.body.dataset.v) visita("anuncio:" + x.dataset.ad); });
 
   // app pelo navegador
