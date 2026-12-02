@@ -69,20 +69,58 @@ def marcar(pid, estado):
     gravar(PAU, P)
 
 
-def foto_oficial(pag, link):
-    """Foto de divulgação só de órgão público, com crédito. Foto de imprensa nunca é usada."""
-    m = re.search(r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)', pag) or re.search(r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image', pag)
-    u = urljoin(link, html.unescape(m[1])) if m else ""
-    if not u or re.search(r"logo|brasao|bras%C3%A3o|default|padrao|favicon", u, re.I) or urlsplit(u).scheme not in ("http", "https"):
-        return None
-    try:
-        with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"}), timeout=25) as r:
-            from PIL import Image
+def foto_fonte(pag, link):
+    """Localiza a fotografia real da matéria na própria fonte; nunca cria uma capa substituta."""
+    candidatos = []
+
+    # Primeiro, a imagem destacada declarada pelo próprio veículo.
+    for tag in re.findall(r"(?is)<meta\b[^>]*>", pag):
+        attrs = dict((k.lower(), html.unescape(v)) for k, _, v in re.findall(r"""([\w:-]+)\s*=\s*(['"])(.*?)\2""", tag))
+        chave = (attrs.get("property") or attrs.get("name") or "").lower()
+        if chave in ("og:image", "og:image:url", "twitter:image", "twitter:image:src") and attrs.get("content"):
+            candidatos.append(attrs["content"])
+
+    # Se não houver metadado aproveitável, procura imagens no corpo editorial.
+    artigo = re.search(r"(?is)<article\b.*?</article>", pag) or re.search(r"(?is)<main\b.*?</main>", pag)
+    area = artigo.group(0) if artigo else pag
+    for tag in re.findall(r"(?is)<img\b[^>]*>", area):
+        attrs = dict((k.lower(), html.unescape(v)) for k, _, v in re.findall(r"""([\w:-]+)\s*=\s*(['"])(.*?)\2""", tag))
+        src = attrs.get("src") or attrs.get("data-src") or attrs.get("data-lazy-src") or attrs.get("data-original")
+        if not src and attrs.get("srcset"):
+            src = attrs["srcset"].split(",")[-1].strip().split()[0]
+        if src:
+            candidatos.append(src)
+
+    vistos = set()
+    for bruto in candidatos:
+        u = urljoin(link, bruto.strip())
+        if u in vistos:
+            continue
+        vistos.add(u)
+        if urlsplit(u).scheme not in ("http", "https") or re.search(
+            r"logo|brasao|favicon|avatar|placeholder|default|sprite|banner|icone|icon\b|pixel|\.svg(?:$|\?)",
+            u, re.I
+        ):
+            continue
+        try:
             import io
-            im = Image.open(io.BytesIO(r.read(12_000_000))).convert("RGB")
-        return im if im.width >= 700 and im.width > im.height else None
-    except Exception:
-        return None
+            from PIL import Image
+            req = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0 (compatible; SariemaNoticias/1.0)"})
+            with urllib.request.urlopen(req, timeout=20) as r:
+                tipo = r.headers.get("Content-Type", "").lower()
+                if tipo and not tipo.startswith("image/"):
+                    continue
+                dados = r.read(12_000_001)
+            if len(dados) > 12_000_000:
+                continue
+            im = Image.open(io.BytesIO(dados))
+            im.load()
+            im = im.convert("RGB")
+            if im.width >= 700 and im.height >= 350 and 1.15 <= im.width / im.height <= 3.5:
+                return im
+        except Exception:
+            continue
+    return None
 
 
 def parecido(a, b):
@@ -202,7 +240,14 @@ def criar(m, rascunho=False):
     with painel.TRAVA:
         L = ler(NOT, [])
         x = next(q for q in L if q["slug"] == n["slug"])
-        im = foto_oficial(paginas.get(p["link"], ""), p["link"]) if p["tipo"] == "oficial" else None
+        # Use a fotografia real da página consultada, seja fonte oficial ou veículo jornalístico.
+        # Se a fonte não oferecer foto editorial válida, publique sem imagem em vez de inventar uma.
+        im, link_foto = None, ""
+        for l in links:
+            im = foto_fonte(paginas.get(l, ""), l)
+            if im:
+                link_foto = l
+                break
         nome = f"{x['slug']}-r"
         if im:
             from PIL import Image
@@ -210,11 +255,9 @@ def criar(m, rascunho=False):
                 c = im.copy()
                 c.thumbnail((larg, larg * 2), Image.LANCZOS)
                 c.save(painel.PUB / "img" / "noticias" / f"{nome}{suf}.webp", quality=82)
-            x.update(capa=nome, credito=f"Divulgação/{p['fonte']}")
+            x.update(capa=nome, credito=f"Foto: {p['fonte']}", foto_origem=link_foto)
         else:
-            import capas
-            capas.capa(x["slug"], x["editoria"], x["cidades"], painel.PUB / "img" / "noticias" / nome)
-            x.update(capa=nome, credito="Arte: Sariema Notícias")
+            x.update(capa="", credito="")
         x.update(robo=True, links=links)
         if direto:
             x.update(status="publicado", data=agora())
