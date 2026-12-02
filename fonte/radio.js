@@ -131,6 +131,8 @@
     const j = J[h % 2 ? "b" : "a"] || J.a; if (j) por({ k: "jornal", f: j.f + v, d: j.d, t: "Jornal da Sariema", a: "Notícias de Coromandel e região" });
     por(vinhetaDa(ini, nv++));
     // ~5 min de comerciais (os do painel primeiro, depois as chamadas da casa)
+    const casa = (META.comerciais_casa || []).filter(x => !x.ate || ini <= new Date(x.ate + "T23:59:59")).map(x => ({ k: "comercial", f: x.f, d: x.d, t: x.t, a: "Comercial" })); // campanhas da casa, com data para sair do ar
+    if (casa.length) for (const x of casa) por(x);
     const CO = [...(META.comerciais || []).map(x => ({ k: "comercial", f: x.f, d: x.d, t: x.t, a: "Comercial" })), ...(META.chamadas || []).map(x => ({ k: "chamada", f: x.f, d: x.d, t: "Sariema Notícias", a: x.a }))];
     const minCom = (G.minCom || 5) * 60, ateCom = t + minCom;
     for (let k = 0; CO.length && t < ateCom - 10 && k < CO.length; k++) { const x = CO[(ini.getDate() * 7 + h * 3 + k) % CO.length]; if (t + x.d > ateCom + 15) break; por(x); }

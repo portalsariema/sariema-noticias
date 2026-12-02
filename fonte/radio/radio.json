@@ -7507,5 +7507,15 @@
    "t": "Oferecimento",
    "a": "Radar BR-365, ZapCoró e Sariema Notícias"
   }
+ ],
+ "comerciais_casa": [
+  {
+   "id": "natal-solidario",
+   "f": "comerciais-casa/natal-solidario.mp3",
+   "d": 34.78,
+   "t": "Natal Solidário de Santa Rosa",
+   "a": "Comercial",
+   "ate": "2026-12-10"
+  }
  ]
 }
