@@ -58,7 +58,7 @@
     return null;
   }
 
-  let cache = null, FQ = { L: [], D: null, i: 0 };
+  let cache = null, FQ = { L: [], D: null, i: 0 }, naFila = new Set();
   function filaVe(T) { // próxima música da fila programada do painel (sem tirar), para o espaço de música que começa em T (segundos)
     if (!FQ.D || T < FQ.D || FQ.i >= FQ.L.length) return null;
     return { ...FQ.L[FQ.i], qi: FQ.i };
@@ -70,6 +70,7 @@
     let qi0 = 0;
     if (D && D < meia) qi0 = D >= meia - 86400 ? programa(new Date(dia.getTime() - 86400000)).filter(x => x.fila).length : 1e9;
     FQ = { L: (AOVIVO && AOVIVO.fila) || [], D, i: qi0 };
+    naFila = new Set(FQ.L.map(x => x.f)); // escolhida no estúdio: não repete no automático
     const ordem = ordemDoDia(dia), L = [];
     let cursor = 0;
     for (let h = 0; h < 24; h++) { // a grade é por hora cheia (pedido de 01/12): 15 min de notícia/comercial/vinheta + 45 min de música
@@ -149,7 +150,7 @@
       let m = null, fq = filaVe(T);
       if (fq && fq.d <= resta) { m = { ...fq, fila: 1 }; FQ.i++; }
       else {
-        for (let k = 0; k < Math.min(60, ordem.length); k++) { const x = ordem[(cursor + k) % ordem.length]; if (x.d <= resta) { if (k) { const a = cursor % ordem.length, b = (cursor + k) % ordem.length; [ordem[a], ordem[b]] = [ordem[b], ordem[a]]; } m = ordem[cursor % ordem.length]; cursor++; break; } }
+        for (let k = 0; k < Math.min(60, ordem.length); k++) { const x = ordem[(cursor + k) % ordem.length]; if (x.d <= resta && !naFila.has(x.f)) { if (k) { const a = cursor % ordem.length, b = (cursor + k) % ordem.length; [ordem[a], ordem[b]] = [ordem[b], ordem[a]]; } m = ordem[cursor % ordem.length]; cursor++; break; } }
       }
       if (!m) { // nenhuma música cabe: completa com vinhetas curtas até a hora cheia
         const vt = vinhetaDa(ini, nv++); if (vt.d <= resta) { por(vt); continue; } break;
@@ -175,8 +176,16 @@
   }
 
   const aj = () => { const a = AOVIVO && AOVIVO.ajuste; return a && a.dia === meiaNoite(new Date()).getTime() ? a.seg * 1000 : 0; }; // botão Pular do estúdio
+  function foraDoAr(ms) { // transmissão pausada no estúdio: vinheta de manutenção + música instrumental de espera, em repetição
+    const V = META.fora_do_ar, E = META.espera || []; if (!V) return null;
+    const seq = []; (E.length ? E : [null]).forEach(e => { seq.push({ k: "vinheta", ...V }); if (e) seq.push({ k: "musica", ...e }); });
+    const tot = seq.reduce((s, x) => s + x.d, 0), dec = Math.max(0, (ms - (AOVIVO.versao || ms)) / 1000), volta = Math.floor(dec / tot); let t = dec % tot;
+    for (const [i, x] of seq.entries()) { if (t < x.d) return { ...x, pos: t, fim: x.d, id: "off-" + AOVIVO.versao + "-" + volta + "-" + i, s: 0 }; t -= x.d; }
+    return null;
+  }
   function agora() {
     if (sobDemanda) return sobDemanda;
+    if (AOVIVO && AOVIVO.off && META.fora_do_ar) return foraDoAr(Date.now());
     const mp = doPainel(Date.now() - atraso * 1000); if (mp) return mp;
     const d = new Date(Date.now() - atraso * 1000 + aj()), dia = meiaNoite(d), seg = (d - dia) / 1000;
     for (const x of programa(dia)) if (seg < x.s + x.d) return seg < x.s ? null : { ...x, pos: seg - x.s, fim: x.d };
