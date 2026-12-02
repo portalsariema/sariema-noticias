@@ -17,3 +17,14 @@
   }
   passo();
 })();
+// tela cheia como apresentação: botão grande ao abrir pelo painel (?cheia=1), tecla F ou dois cliques; o navegador só permite depois de um toque
+(() => {
+  const d = document, cheia = () => d.fullscreenElement || d.webkitFullscreenElement, entra = () => { const e = d.documentElement; (e.requestFullscreen || e.webkitRequestFullscreen || (() => {})).call(e); };
+  const b = Object.assign(d.createElement("button"), { type: "button", className: "tvcheia", textContent: "⛶ Tela cheia" }); b.setAttribute("aria-label", "Abrir a TV em tela cheia");
+  b.onclick = () => { entra(); b.hidden = true; }; d.body.append(b);
+  if (new URLSearchParams(location.search).get("cheia") === "1") b.classList.add("grande");
+  const ve = () => { b.hidden = !!cheia(); }; d.addEventListener("fullscreenchange", ve); d.addEventListener("webkitfullscreenchange", ve);
+  d.addEventListener("dblclick", () => cheia() ? (d.exitFullscreen || d.webkitExitFullscreen).call(d) : entra());
+  d.addEventListener("keydown", e => { if (e.key === "f" || e.key === "F") cheia() ? (d.exitFullscreen || d.webkitExitFullscreen).call(d) : entra(); });
+  let t; d.addEventListener("mousemove", () => { if (cheia()) return; b.classList.add("ve"); clearTimeout(t); t = setTimeout(() => b.classList.remove("ve"), 4000); });
+})();
