@@ -239,11 +239,21 @@ def pagina(destino, titulo, miolo, desc="", raiz="", img="", extra="", classe=""
     p.write_text(doc, "utf-8")
 
 
+def url_capa(n, raiz="", pequena=False):
+    """Aceita foto local do portal ou URL de fotografia real da fonte."""
+    c = str(n.get("capa") or "")
+    if not c:
+        return ""
+    if re.match(r"^https?://", c, re.I):
+        return c
+    return f'{raiz}img/noticias/{c}{"-p" if pequena else ""}.webp'
+
+
 def capa(n, raiz, g=False, cedo=False):
     if not n["capa"]:
         return '<span class="semcapa">' + AVE + "</span>"
-    s = f'{raiz}img/noticias/{n["capa"]}'
-    return f'<img src="{s}{"" if g else "-p"}.webp" alt="" width="1280" height="720" {"fetchpriority=high" if cedo else "loading=lazy"}>'
+    s = url_capa(n, raiz, not g)
+    return f'<img src="{e(s)}" alt="" width="1280" height="720" {"fetchpriority=high" if cedo else "loading=lazy"}>'
 
 
 def chapeu(n):
@@ -420,7 +430,7 @@ def materia(n):
 {f'<p class="marca-pat">Conteúdo pago por {e(n["patrocinado"])}</p>' if n.get("patrocinado") else ""}<figure>{capa(n, raiz, True, True)}{"<figcaption>Imagem ilustrativa feita por IA</figcaption>" if n.get("ia") else f'<figcaption>{e(n["credito"])}</figcaption>' if n.get("credito") else ""}</figure><div class="grade"><div class="texto">{"".join(blocos)}
 {selo}{compartilhar(n, link, raiz, True)}{CONVITE}<a class="cta" href="{zap("Sobre a matéria: " + n["titulo"])}" target="_blank" rel="noopener">{IC["zap"]}<span><b>Sabe mais sobre este assunto?</b>Fale com a redação: {CFG["whatsapp_mostra"]}</span></a>{comentarios(n)}</div>
 <div class="lado">{vaga("lateral", "300 × 250", "Quadro lateral", serio=serio)}{MAIS_LIDAS(raiz, n["slug"])}<div class="cab"><h2>Leia também</h2></div><div class="lista curta">{"".join(card(x, raiz, "deitado") for x in par)}</div></div></div></article>'''
-    pagina(f"noticia/{n['slug']}/index.html", n["titulo"], m, n["linha"], raiz, f'img/noticias/{n["capa"]}.webp' if n["capa"] else "", ld(n), "serio" if serio else "")
+    pagina(f"noticia/{n['slug']}/index.html", n["titulo"], m, n["linha"], raiz, url_capa(n, raiz), ld(n), "serio" if serio else "")
 
 
 def MAIS_LIDAS(raiz, fora=""):
@@ -520,7 +530,7 @@ def ld(n):
     if URL:
         d["mainEntityOfPage"] = f"{URL}/noticia/{n['slug']}/"
         if n["capa"]:
-            d["image"] = [f"{URL}/img/noticias/{n['capa']}.webp"]
+            d["image"] = [url_capa(n, URL + "/")]
     return '<script type="application/ld+json">' + json.dumps(d, ensure_ascii=False).replace("<", "\\u003c") + "</script>"
 
 
