@@ -388,6 +388,9 @@ export async function boletimClassificados(env, forcar = false) {
   if (cf.widgets?.autoshare && s.automatico) for (const k of ["facebook", "instagram", "story", "story_fb", "reels", "reels_fb"].filter(k => s[k])) { const t = legendaAuto(c, titulo); await db("sariema_fila?on_conflict=materia,canal", "POST", { materia: n.id, canal: k, texto: k.startsWith("story") ? "" : k.endsWith("_fb") || k === "facebook" ? t.replace(/\n*Matéria completa no link da bio\.\n*/, "\n\n") : t, arte: "", quem: "robô" }, "resolution=ignore-duplicates,return=minimal"); }
   await db("sariema_historico", "POST", { quem: "robô", acao: "publicou o boletim dos classificados", alvo: titulo.slice(0, 200) }, "return=minimal").catch(() => {}); await dispara(env); return n.id;
 }
+// ---------- aviso no celular (app gratuito ntfy): o tópico é secreto, derivado da chave do banco
+export async function topicoAviso(env) { const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.SUPABASE_SERVICE_ROLE_KEY), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]); return "sariema-" + [...new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode("ntfy-avisos")))].slice(0, 9).map(b => b.toString(16).padStart(2, "0")).join(""); }
+export async function avisoCelular(env, titulo, texto) { const t = await topicoAviso(env); return fetch("https://ntfy.sh/" + t, { method: "POST", headers: { Title: titulo.normalize("NFD").replace(/[\u0300-\u036f]/g, ""), Tags: "moneybag", Click: "https://sariema-painel.pages.dev/" }, body: texto }); }
 // ---------- faxina (1 vez por hora): pauta do robô parada há mais de 7 dias vai para a lixeira (dá para recuperar; nada é apagado de vez)
 export async function faxina(env) {
   const raiz = env.SUPABASE_URL.replace(/\/$/, ""), H = { apikey: env.SUPABASE_SERVICE_ROLE_KEY, authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY, "content-type": "application/json", prefer: "return=representation" };
@@ -462,8 +465,9 @@ async function publico(request, env, url, json) {
       await db("sariema_arquivos", "POST", { id, caminho: nome, nome: "classificado", tipo: tp[0], tamanho: bytes.length, quem: "leitor" }, "return=minimal"); foto = "nuvem-" + id; }
     const ate = new Date(Date.now() + 15 * 864e5 - 3 * 36e5).toISOString().slice(0, 10);
     const negocio = ["Vendo", "Alugo", "Compro", "Troco", "Precisa-se", "Ofereço serviço"].includes(b.negocio) ? b.negocio : "";
-    const d = { titulo: exige(b.titulo, 80, "Escreva o que você está anunciando."), tipo: b.tipo, negocio, preco: limpo(b.preco, 40), cidade: b.cidade, texto: exige(b.texto, 800, "Descreva o anúncio (até 800 letras)."), zap, foto, ate, pendente: true, anunciante: exige(b.nome, 80, "Escreva o seu nome."), origem: "site", quem, aceite: new Date().toISOString() };
+    const d = { titulo: exige(b.titulo, 80, "Escreva o que você está anunciando."), tipo: b.tipo, negocio, preco: limpo(b.preco, 40), cidade: b.cidade, texto: exige(b.texto, 800, "Descreva o anúncio (até 800 letras)."), zap, foto, ate, pendente: true, anunciante: exige(b.nome, 80, "Escreva o seu nome."), origem: "site", quem, aceite: new Date().toISOString(), txid: String(b.txid || "").replace(/[^A-Z0-9]/g, "").slice(0, 25), valor: 5, pago: false };
     await db("sariema_itens", "POST", { modulo: "classificados", dados: d }, "return=minimal");
+    await avisoCelular(env, "Novo anúncio nos classificados", `${d.titulo} (${d.cidade}) — ${d.preco || "sem preço"}. Código ${d.txid}. Confira o Pix e aprove no painel.`).catch(() => {});
     if (b.novidades === true) await db("sariema_leitor", "POST", { tipo: "assinante", dados: { nome: d.anunciante, contato: zap, texto: "", aceite: d.aceite, origem: "classificados" }, quem }, "return=minimal").catch(() => {}); // lista de novidades só com o "sim" da pessoa
     return json({ ok: true, ate: hoje }, 201);
   }
@@ -484,7 +488,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...cab(origem), "access-control-max-age": "86400" } });
     if (!["GET", "POST", "PATCH"].includes(request.method)) return json({ error: "Método não permitido." }, 405);
     const R = request.method, P = url.pathname.replace(/\/+$/, "") || "/";
-    if (P === "/health" && R === "GET") return json({ ok: true, service: "sariema-api", versao: 42 });
+    if (P === "/health" && R === "GET") return json({ ok: true, service: "sariema-api", versao: 43 });
     if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY || !env.SUPABASE_SERVICE_ROLE_KEY || !env.ADMIN_EMAIL) return json({ error: "API ainda não configurada pelo administrador." }, 503);
     const raiz = env.SUPABASE_URL.replace(/\/$/, "");
     if (P === "/entrada" && R === "GET") return json({ url: raiz, anon: env.SUPABASE_ANON_KEY }); // dados públicos para a tela de login
@@ -585,7 +589,7 @@ export default {
         if (R === "PATCH" && mo[2]) {
           if (!UUID.test(mo[2])) throw new Aviso("Item não encontrado.", 404);
           const [x] = await db(`sariema_itens?id=eq.${mo[2]}&modulo=eq.${m}&select=*&limit=1`); if (!x) throw new Aviso("Item não encontrado.", 404);
-          const u = b.ativo === false ? { ativo: false } : b.aprovar === true ? { dados: { ...x.dados, pendente: false, suspenso: false, aprovado: new Date().toISOString() } } : b.reprovar === true ? { ativo: false, dados: { ...x.dados, pendente: false, reprovado: new Date().toISOString() } } : typeof b.suspender === "boolean" ? { dados: { ...x.dados, suspenso: b.suspender } } : { dados: itemModulo(m, b, x.dados, (await cfg()).mcats) }; // aprovar: anúncio enviado pelo site vai ao ar
+          const u = b.ativo === false ? { ativo: false } : b.aprovar === true ? { dados: { ...x.dados, pendente: false, suspenso: false, aprovado: new Date().toISOString(), pago: true, pago_em: x.dados.pago_em || new Date().toISOString() } } : typeof b.pago === "boolean" ? { dados: { ...x.dados, pago: b.pago, pago_em: b.pago ? new Date().toISOString() : "" } } : b.reprovar === true ? { ativo: false, dados: { ...x.dados, pendente: false, reprovado: new Date().toISOString() } } : typeof b.suspender === "boolean" ? { dados: { ...x.dados, suspenso: b.suspender } } : { dados: itemModulo(m, b, x.dados, (await cfg()).mcats) }; // aprovar: anúncio enviado pelo site vai ao ar
           const [n] = await db(`sariema_itens?id=eq.${mo[2]}`, "PATCH", { ...u, atualizado_em: new Date().toISOString() }); await anota((b.ativo === false ? "tirou de " : "mudou em ") + DEF.modulos[m].nome, x.dados[tit]); return json({ ...n.dados, id: n.id });
         }
       }
@@ -708,6 +712,8 @@ export default {
       if (mf && R === "PATCH") { const b = await corpo(); if (!UUID.test(mf[1]) || !["pendente", "cancelado", "enviado"].includes(b.status)) throw new Aviso("Pedido inválido."); const [f] = await db(`sariema_fila?id=eq.${mf[1]}&select=*&limit=1`); if (!f) throw new Aviso("Não está na fila.", 404); const repost = b.repostar === true && b.status === "pendente" && f.status === "enviado" && f.canal !== "whatsapp"; if (repost) soDono(); // repostar (ex.: troca da foto da capa): só o dono, depois de apagar o post antigo
         if (!repost && (f.status === "enviado" || f.status === "enviando")) throw new Aviso("Já foi enviado."); if (b.status === "enviado" && f.canal !== "whatsapp") throw new Aviso("Só o WhatsApp é marcado à mão."); const [r] = await db(`sariema_fila?id=eq.${f.id}`, "PATCH", { status: b.status, aviso: repost ? "Repostado; o post anterior era " + f.resultado : "", ...(repost ? { resultado: "" } : {}), tentativas: 0, atualizado_em: new Date().toISOString() }); await anota(repost ? "repostou nas redes" : "fila: " + b.status, f.canal); return json(r); }
       if (P === "/api/atualizar" && R === "POST") { soDono(); if (!env.GITHUB_DISPARO) throw new Aviso("Falta o segredo GITHUB_DISPARO no Worker. Sem ele, o site se atualiza sozinho de tempos em tempos.", 503); if (!await dispara(env)) throw new Aviso("O GitHub recusou o pedido.", 502); await anota("atualizou o site"); return json({ ok: true }); }
+      if (P === "/api/aviso-celular" && R === "GET") { soDono(); const t = await topicoAviso(env); return json({ topico: t, link: "https://ntfy.sh/" + t }); }
+      if (P === "/api/aviso-celular" && R === "POST") { soDono(); await avisoCelular(env, "Teste da Sariema", "Os avisos dos classificados vão chegar aqui."); return json({ ok: true }); }
       if (P === "/api/programacao" && R === "GET") { // o que o robô vai publicar e quando (previsão), Coromandel primeiro
         const r = await publicaRelevante(env, agoraSP(), true); if (!r) return json({ itens: [] });
         const { ok, auto, w, agora } = r, passo = 12, das = w.das || "06:00", as = w.as || "22:30", limite = Math.min(48, Math.max(1, Number(w.por_dia) || 24));

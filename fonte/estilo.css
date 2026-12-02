@@ -276,3 +276,5 @@ body.skin-azul{--mata:#0d3f7f;--folha:#1460b8;--heroi:#081d3d;--fundo:#f0f3f8;--
 .cpix{display:grid;gap:8px;background:#e9f7ef;border:2px solid #1fa855;border-radius:14px;padding:16px;margin:12px 0}.cpix b{font-size:19px;color:#0f6b38}.cpix span{font:700 18px var(--t)}.cpix small{color:var(--mudo)}
 /* menu com respiro (02/12/2026): espaço fixo entre as opções; se não couber, desce para a 2ª linha centralizada */
 @media (min-width:900px){.menu .caixa{flex-wrap:wrap;justify-content:center;column-gap:26px;row-gap:0;padding:4px 0}.menu a,.menu a:first-child{padding:10px 0;font-size:15px;letter-spacing:.01em}.menu .radar-l{margin-left:0}}
+.cpixcod{width:100%;font:500 13px/1.4 ui-monospace,monospace;border:1px dashed #1fa855;border-radius:8px;padding:8px;background:#fff;word-break:break-all}
+.cqr{width:220px;height:220px;background:#fff;border-radius:10px;padding:6px;justify-self:center}
