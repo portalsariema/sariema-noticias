@@ -131,7 +131,11 @@ jobs:
           command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
           pip install --disable-pip-version-check -q edge-tts numpy pypdf
           python radio.py boletim || { echo "::warning::Jornal não montado; mantendo o que está no ar."; python -c "import json,urllib.request as u;b='https://sariema.com.br/radio/';j=json.loads(u.urlopen(b+'boletim.json',timeout=30).read());open('publico/radio/boletim.json','w').write(json.dumps(j));[open('publico/radio/'+v['f'],'wb').write(u.urlopen(b+v['f'],timeout=60).read()) for k,v in j.items() if isinstance(v,dict) and 'f' in v]"; }
-      - name: Preparar site estático
+      - name: Cotações do dia (dólar, euro e agro do Cepea)
+        if: steps.mudou.outputs.sim == '1' && hashFiles('cotacoes.py') != ''
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python cotacoes.py publico/dados || curl -fsS -o publico/dados/cotacoes.json https://sariema.com.br/dados/cotacoes.json || true      - name: Preparar site estático
         if: steps.mudou.outputs.sim == '1'
         uses: actions/upload-pages-artifact@v3
         with:

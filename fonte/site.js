@@ -162,3 +162,20 @@
       A.forEach(n => { const a = el("a", { href: `${raiz}noticia/${n.s}/` }), f = el("span", { className: "foto" }), t = el("span", { className: "txt" }); if (n.c) f.append(el("img", { src: `${raiz}img/noticias/${n.c}-p.webp`, alt: "", loading: "lazy" })); t.append(el("span", { className: "meta chapeu", textContent: n.e }), el("h3", { textContent: n.t }), el("time", { textContent: n.d })); a.append(f, t); res.append(el("article", { className: "card" }, a)); }); }); }
 
 })();
+
+// Faixa de cotações (dólar, euro e agro do Cepea/Esalq-USP), rolando abaixo do menu, como nos grandes portais. Dados em dados/cotacoes.json (o robô atualiza).
+(() => {
+  const menu = document.querySelector(".menu"); if (!menu) return;
+  const raiz = document.documentElement.dataset.raiz || "";
+  fetch(raiz + "dados/cotacoes.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : null).then(j => {
+    if (!j || !j.itens || !j.itens.length) return;
+    const br = (v, c) => v.toLocaleString("pt-BR", { minimumFractionDigits: c, maximumFractionDigits: c });
+    const item = i => { const s = document.createElement("span"), up = i.var > 0, dn = i.var < 0; s.className = "ct"; s.innerHTML = `<b></b> R$ ${br(i.v, 2)}${i.un ? "<small>/" + i.un + "</small>" : ""} <i class="${up ? "sobe" : dn ? "desce" : ""}">${up ? "▲" : dn ? "▼" : "•"} ${br(Math.abs(i.var), 2)}%</i>`; s.querySelector("b").textContent = i.n; return s; };
+    const faixa = document.createElement("div"), trilho = document.createElement("div");
+    faixa.className = "cotacoes"; faixa.setAttribute("aria-label", "Cotações do dia"); trilho.className = "trilho";
+    for (let k = 0; k < 2; k++) j.itens.forEach(i => trilho.append(item(i))); // duas vezes: rolagem sem emenda
+    const fonte = document.createElement("span"); fonte.className = "ctf"; fonte.textContent = "Fontes: Cepea/Esalq-USP e AwesomeAPI";
+    faixa.append(trilho, fonte);
+    menu.after(faixa);
+  }).catch(() => {});
+})();
