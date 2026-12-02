@@ -86,9 +86,17 @@ O Google mantém uma faixa gratuita para modelos selecionados da Gemini Develope
 4. Instale as dependências: `python -m pip install -r fonte/radio/requirements.txt`.
 5. Gere um teste: `python fonte/radio/gerar_audio_gemini.py --input boletim.txt --output teste-algenib.wav`.
 
-O script usa o modelo `gemini-3.8-flash-tts`, voz masculina `Algenib`, e grava WAV. A voz Algenib do Gemini é uma voz predefinida da família Gemini; não é tecnicamente a mesma voz/implementação `pt-BR-Chirp3-HD-Algenib` do Cloud Text-to-Speech. A semelhança precisa ser avaliada por audição antes de aprovar a substituição técnica.
+O script usa a API **Interactions** (`v1beta`) do modelo `gemini-3.8-flash-tts`, com a voz predefinida `Algenib`, e grava WAV após validar a resposta. A chamada segue o formato oficial `input` + anotação `speech_metadata` + `generation_config.speech_config`. A voz Algenib do Gemini não é tecnicamente a mesma implementação `pt-BR-Chirp3-HD-Algenib` do Cloud Text-to-Speech; a avaliação auditiva continua necessária.
 
-A faixa gratuita tem limites de taxa/uso, pode estar sujeita a disponibilidade regional e pode mudar. O script não liga a rádio, não lê notícias sozinho e não transmite o arquivo.
+A faixa gratuita tem limites de taxa/uso, pode estar sujeita à elegibilidade da conta e pode mudar. O script não liga a rádio, não lê notícias sozinho e não transmite o arquivo.
+
+### Testes locais do gerador
+
+Os testes unitários não usam chave nem fazem chamadas externas. Execute na raiz do repositório:
+
+`python -m unittest discover -s fonte/radio -p 'test_*.py' -v`
+
+Eles verificam validação do texto, montagem do pedido da API, seleção padrão Algenib e leitura/validação de WAV. Uma execução real ainda depende de uma chave válida em `GEMINI_API_KEY` e de disponibilidade/quota no Google AI Studio.
 
 Referências oficiais:
 - Preços e faixa gratuita: https://ai.google.dev/gemini-api/docs/pricing
