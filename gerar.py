@@ -630,7 +630,8 @@ def guia(pagos=()):
     if not ix.exists():
         return guia_vazio()
     I = json.loads(ix.read_text("utf-8")); R = I["ramos"]; mes = I["mes"][5:7] + "/" + I["mes"][:4]
-    ICO = {"Comer e beber": "🍽️", "Mercados e padarias": "🛒", "Saúde": "💊", "Campo e agro": "🌾", "Carro e moto": "🚗", "Casa e construção": "🏠", "Moda e beleza": "💇", "Lojas": "🛍️", "Educação": "🎓", "Hospedagem": "🛏️", "Lazer e cultura": "🎉", "Transporte": "🚚", "Imóveis": "🔑", "Bancos e finanças": "🏦", "Tecnologia": "💻", "Atacado e distribuição": "📦", "Indústria": "🏭", "Serviços": "🛠️", "Outros": "📍"}
+    ICO = {"Comer e beber": "prato", "Mercados e padarias": "carrinho", "Saúde": "remedio", "Campo e agro": "trigo", "Carro e moto": "carro", "Casa e construção": "casa", "Moda e beleza": "tesoura", "Lojas": "sacolas", "Educação": "formatura", "Hospedagem": "cama", "Lazer e cultura": "festa", "Transporte": "caminhao", "Imóveis": "chave", "Bancos e finanças": "banco", "Tecnologia": "notebook", "Atacado e distribuição": "pacote", "Indústria": "fabrica", "Serviços": "ferramentas", "Outros": "alfinete"}
+    ic = lambda nome, raiz="../../": f'<img src="{raiz}icones3d/{ICO.get(nome, "alfinete")}.webp" alt="" width="40" height="40" loading="lazy">'
     cads = zap("Olá! Quero cadastrar ou atualizar minha empresa no Guia Comercial da Sariema.\n\nNome da empresa:\nCidade:\nRamo:\nEndereço:\nWhatsApp:\nHorário:")
     fonte = f'<p class="regra">Empresas ativas no Cadastro Nacional da Pessoa Jurídica (Receita Federal, dados abertos de {mes}). Não listamos MEI nem empresário individual, para proteger o endereço e o nome das pessoas. Achou um erro ou é o dono? <a href="{cads}" target="_blank" rel="noopener">Atualize grátis pelo WhatsApp</a>. Quer aparecer em destaque? <a href="../anuncie/">Anuncie</a>.</p>'
     ordem = sorted(I["cidades"].items(), key=lambda kv: (kv[0] != "Coromandel", -kv[1]["n"]))
@@ -639,7 +640,7 @@ def guia(pagos=()):
             continue
         sl = slugar(cid); pasta = PUB / "guia" / sl; pasta.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(AQUI / "dados" / "guia" / f"{sl}.json", pasta / "dados.json")
-        chips = '<button type="button" class="on" data-r=""><i>🔎</i><span>Tudo</span><b>%d</b></button>' % v["n"] + "".join('<button type="button" data-r="%s"><i>%s</i><span>%s</span><b>%d</b></button>' % (k, ICO.get(R[int(k)], "📍"), e(R[int(k)]), n) for k, n in sorted(v["ramos"].items(), key=lambda kv: -kv[1]))
+        chips = '<button type="button" class="on" data-r=""><i><img src="../../icones3d/lupa.webp" alt="" width="40" height="40"></i><span>Tudo</span><b>%d</b></button>' % v["n"] + "".join('<button type="button" data-r="%s"><i>%s</i><span>%s</span><b>%d</b></button>' % (k, ic(R[int(k)]), e(R[int(k)]), n) for k, n in sorted(v["ramos"].items(), key=lambda kv: -kv[1]))
         dest = [i for i in pagos if i.get("cidade") == cid]
         topo = f'<h2 class="ctipo">Em destaque</h2><div class="fichas">{"".join(ficha("guia", i, "../../") for i in dest)}</div>' if dest else ""
         pagina(f"guia/{sl}/index.html", f"Guia comercial de {cid}",
@@ -730,22 +731,33 @@ NOMES_PAG = {m: M["nome"] for m, M in modulos.MODULOS.items()}
 
 
 def classificados(L):
-    """Sariema Classificados: anúncios da região por tipo; cada um sai do ar sozinho na data marcada (campo "ate")."""
+    """Sariema Classificados: busca, tipo e cidade sem recarregar; 3 passos para anunciar; cada anúncio sai do ar sozinho na data marcada."""
     tipos = [t for t in modulos.MODULOS["classificados"]["campos"][1][3].split("|")]
+    ICO = {"Imóveis": "casa", "Veículos": "carro", "Motos": "moto", "Máquinas e campo": "trator", "Animais": "vaca", "Serviços": "ferramentas", "Empregos": "maleta", "Celulares e eletrônicos": "celular", "Eletrodomésticos": "tv", "Móveis": "sofa", "Material de construção": "tijolo", "Empresas à venda": "predio", "Outros": "pacote"}
     modelo = zap("Olá! Quero anunciar grátis no Sariema Classificados.\n\nO que é:\nTipo (imóvel, veículo, máquina, animal, serviço ou outro):\nPreço:\nCidade:\nDescrição:\nWhatsApp para contato:\n(mande as fotos aqui na conversa)")
-    atalhos = "".join(f'<a href="#t-{slugar(t)}">{e(t)} <b>{sum(1 for i in L if i.get("tipo") == t)}</b></a>' for t in tipos)
-    blocos = "".join(f'<h2 id="t-{slugar(t)}" class="ctipo">{e(t)}</h2><div class="fichas">{"".join(ficha("classificados", i, "../") for i in L if i.get("tipo") == t)}</div>' for t in tipos if any(i.get("tipo") == t for i in L))
+    L = sorted(L, key=lambda i: str(i.get("aprovado") or i.get("criado_em") or ""), reverse=True)
+    pasta = PUB / "classificados"; pasta.mkdir(parents=True, exist_ok=True)
+    (pasta / "dados.json").write_text(json.dumps([{"id": i["id"], "t": i.get("titulo", ""), "tp": i.get("tipo", "Outros"), "p": i.get("preco", ""), "c": i.get("cidade", ""), "x": i.get("texto", ""), "f": ("../" + i["foto"]) if i.get("foto") else "",
+        "z": zlink(i["zap"], "Olá! Vi seu anúncio no Sariema Classificados: " + i.get("titulo", "")) if i.get("zap") else "", "a": i.get("ate", ""), "n": i.get("negocio", ""),
+        "d": br(str(i.get("aprovado") or i.get("criado_em") or "")[:10]) if (i.get("aprovado") or i.get("criado_em")) else "", "tel": ("(%s) %s-%s" % (i["zap"][:2], i["zap"][2:-4], i["zap"][-4:])) if i.get("zap") else ""} for i in L], ensure_ascii=False, separators=(",", ":")), "utf-8")
+    tiles = '<button type="button" class="on" data-t=""><i><img src="../icones3d/lupa.webp" alt="" width="44" height="44"></i><span>Todos</span><b>%d</b></button>' % len(L) + "".join('<button type="button" data-t="%s"><i><img src="../icones3d/%s.webp" alt="" width="44" height="44" loading="lazy"></i><span>%s</span><b>%d</b></button>' % (e(t), ICO.get(t, "pacote"), e(t), sum(1 for i in L if i.get("tipo") == t)) for t in tipos)
+    cids = sorted({i.get("cidade") for i in L if i.get("cidade")})
+    sel = '<select aria-label="Cidade"><option value="">Todas as cidades</option>' + "".join(f'<option>{e(c)}</option>' for c in cids) + "</select>"
+    fichas = "".join(ficha("classificados", i, "../") for i in L)
+    passos = ('<ol class="cpassos"><li><b>1</b><span>Toque em <strong>Anunciar grátis</strong></span></li><li><b>2</b><span>Conte o que vende, o preço e mande uma foto</span></li>'
+              '<li><b>3</b><span>A redação confere e seu anúncio fica <strong>30 dias no ar</strong></span></li></ol>')
     vazio = "" if L else '<p class="cvazio">Os primeiros anúncios estão chegando. Seja um deles: anunciar é grátis.</p>'
     miolo = (f'<section class="sec classif"><div class="caixa"><div class="cab grande"><h1>Sariema Classificados</h1>{pia("Classificados")}</div>'
-             f'<p class="clinha">Compre, venda e troque em Coromandel e região. Imóveis, veículos, máquinas do campo, animais e serviços, direto com quem anuncia.</p>'
-             f'<p><a class="bt cbt" href="anunciar/">Anunciar grátis agora</a> <a class="bt oco" href="{modelo}" target="_blank" rel="noopener">Prefiro pelo WhatsApp</a></p>'
-             f'<nav class="catalhos" aria-label="Tipos de anúncio">{atalhos}</nav>{vazio}{blocos}'
+             f'<div class="chero"><div><h2>Compre, venda e troque na região</h2><p>Imóveis, veículos, máquinas do campo, animais e serviços, direto com quem anuncia. <strong>Anunciar é grátis.</strong></p>{passos}'
+             f'<p><a class="bt cbt" href="anunciar/">Anunciar grátis agora</a> <a class="bt oco" href="{modelo}" target="_blank" rel="noopener">Prefiro pelo WhatsApp</a></p></div></div>'
+             f'<div id="classApp" data-src="dados.json" data-icones="{e(json.dumps(ICO, ensure_ascii=False))}"><div class="gbusca cbusca"><input type="search" placeholder="O que você procura? Ex.: casa, moto, novilha, trator" aria-label="Procurar nos classificados">{sel}</div>'
+             f'<nav class="gramos ctipos" aria-label="Tipos">{tiles}</nav><p class="gconta" role="status"></p>{vazio}<div class="cgrade">{fichas}</div><button type="button" class="bt oco gmais" hidden>Ver mais</button></div>'
              f'<p class="regra">O anúncio é de responsabilidade de quem anuncia e sai do ar sozinho na data combinada. A Sariema Notícias não intermedeia negócios: confira o produto e nunca pague adiantado a quem você não conhece.</p></div></section>')
     ops = "".join(f'<option>{e(t)}</option>' for t in tipos); cids = "".join(f'<option{" selected" if c == "Coromandel" else ""}>{e(c)}</option>' for c in sorted(NOMES_MAPA))
     form = (f'<section class="sec classif"><div class="caixa"><div class="cab grande"><h1>Anunciar grátis</h1>{pia("Classificados")}</div>'
             f'<p class="clinha">Preencha e mande. A redação confere e o anúncio entra no Sariema Classificados. Ele fica 30 dias no ar e sai sozinho.</p>'
             f'<form id="anuncioForm" class="cform" data-api="{API}"><label>O que você está anunciando*<input name="titulo" maxlength="80" required placeholder="Ex.: Casa 3 quartos no Centro, Hilux 2015, novilhas nelore"></label>'
-            f'<div class="duas"><label>Tipo*<select name="tipo" required>{ops}</select></label><label>Cidade*<select name="cidade" required>{cids}</select></label></div>'
+            f'<div class="duas"><label>Tipo*<select name="tipo" required>{ops}</select></label><label>Você quer*<select name="negocio" required><option>Vendo</option><option>Alugo</option><option>Compro</option><option>Troco</option><option>Precisa-se</option><option>Ofereço serviço</option></select></label></div><label>Cidade*<select name="cidade" required>{cids}</select></label>'
             f'<div class="duas"><label>Preço<input name="preco" maxlength="40" placeholder="Ex.: R$ 250 mil, a combinar"></label><label>Seu WhatsApp com DDD*<input name="zap" inputmode="tel" required placeholder="(34) 9 9999-9999"></label></div>'
             f'<label>Descrição*<textarea name="texto" rows="5" maxlength="800" required placeholder="Conte os detalhes: estado, tamanho, ano, o que acompanha..."></textarea></label>'
             f'<label>Foto (opcional)<input name="foto" type="file" accept="image/*"></label><img class="cprev" alt="" hidden>'
@@ -885,6 +897,7 @@ def main():
     for f in (AQUI / "fonte" / "icones").glob("*.png"):  # ícone do celular
         shutil.copy(f, PUB / f.name)
     (PUB / "img" / "destaques").mkdir(parents=True, exist_ok=True)
+    shutil.copytree(AQUI / "fonte" / "icones3d", PUB / "icones3d", dirs_exist_ok=True)  # ícones 3D (Fluent Emoji, Microsoft, licença MIT)
     for f in (AQUI / "fonte" / "destaques").glob("*.jpg"):
         shutil.copy(f, PUB / "img" / "destaques" / f.name)
     (PUB / "icone.svg").write_text(AVE.replace('class="ave"', 'xmlns="http://www.w3.org/2000/svg" color="#0b5233"').replace('class="bico"', 'fill="#e2432a"').replace('class="olhoazul"', 'fill="#2f9bd0"').replace("currentColor", "#0b5233").replace("var(--fundo-logo,#fff)", "#fff"), "utf-8")

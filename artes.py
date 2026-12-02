@@ -40,9 +40,20 @@ def arte(noticia, rotulo, destino, story=False):
     if noticia.get("capa") and cap.exists():
         f = Image.open(cap).convert("RGB")
         k = max(W / f.width, foto_h / f.height)
-        f = f.resize((round(f.width * k), round(f.height * k)), Image.LANCZOS)
-        x, y = (f.width - W) // 2, int((f.height - foto_h) * .12)
-        im.paste(f.crop((x, y, x + W, y + foto_h)), (0, 0))
+        corte = 1 - min(W / (f.width * k), foto_h / (f.height * k))  # quanto da foto ficaria de fora
+        if corte <= .12:  # cabe quase inteira: preenche o espaço
+            g = f.resize((round(f.width * k), round(f.height * k)), Image.LANCZOS)
+            x, y = (g.width - W) // 2, int((g.height - foto_h) * .12)
+            im.paste(g.crop((x, y, x + W, y + foto_h)), (0, 0))
+        else:  # foto inteira e centralizada, com fundo desfocado da própria foto (não corta ninguém)
+            from PIL import ImageFilter, ImageEnhance
+            g = f.resize((round(f.width * k), round(f.height * k)), Image.LANCZOS)
+            x, y = (g.width - W) // 2, (g.height - foto_h) // 2
+            bg = ImageEnhance.Brightness(g.crop((x, y, x + W, y + foto_h)).filter(ImageFilter.GaussianBlur(28))).enhance(.6)
+            c = min(W / f.width, foto_h / f.height)
+            h = f.resize((round(f.width * c), round(f.height * c)), Image.LANCZOS)
+            bg.paste(h, ((W - h.width) // 2, (foto_h - h.height) // 2))
+            im.paste(bg, (0, 0))
     d = ImageDraw.Draw(im)
     m, y = 70, foto_h
     d.rectangle((0, y - 8, W, y), fill="#e2432a")

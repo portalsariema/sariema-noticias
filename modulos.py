@@ -8,7 +8,7 @@ MODULOS = {
     "cupons": dict(nome="Cupons de desconto", grupo="Negócios", titulo="titulo", campos=[
         ("titulo", "Desconto*", "texto"), ("categoria", "Categoria", "escolha", "Comida|Moda|Beleza|Saúde|Casa|Lazer|Outros"), ("empresa", "Empresa*", "texto"), ("codigo", "Código", "texto"), ("regras", "Regras", "longo"), ("zap", "WhatsApp da empresa", "zap"), ("link", "Link", "link"), ("foto", "Imagem", "foto"), ("ate", "Vale até*", "data")]),
     "classificados": dict(nome="Classificados", grupo="Negócios", titulo="titulo", campos=[
-        ("titulo", "O que é*", "texto"), ("tipo", "Tipo*", "escolha", "Imóveis|Veículos|Máquinas e campo|Animais|Serviços|Outros"), ("preco", "Preço", "texto"), ("cidade", "Cidade", "cidade"), ("texto", "Descrição", "longo"), ("zap", "WhatsApp*", "zap"), ("foto", "Foto", "foto"), ("ate", "Sai do ar em*", "data")]),
+        ("titulo", "O que é*", "texto"), ("tipo", "Tipo*", "escolha", "Imóveis|Veículos|Motos|Máquinas e campo|Animais|Serviços|Empregos|Celulares e eletrônicos|Eletrodomésticos|Móveis|Material de construção|Empresas à venda|Outros"), ("preco", "Preço", "texto"), ("cidade", "Cidade", "cidade"), ("texto", "Descrição", "longo"), ("zap", "WhatsApp*", "zap"), ("foto", "Foto", "foto"), ("ate", "Sai do ar em*", "data")]),
     "legal": dict(nome="Publicidade legal", grupo="Negócios", titulo="titulo", campos=[
         ("titulo", "Título*", "texto"), ("orgao", "Quem publica*", "texto"), ("secao", "Seção", "escolha", "Edital|Balanço|Licença ambiental|Convocação|Leilão|Outros"), ("data", "Data*", "data"), ("texto", "Texto completo", "longo"), ("pdf", "Arquivo PDF", "pdf")]),
     "eventos": dict(nome="Agenda de eventos", grupo="Comunidade", titulo="titulo", campos=[

@@ -127,13 +127,44 @@
     let ja; try { ja = localStorage.getItem(k); } catch {} if (ja) manda("/publico/voto?enquete=" + q.dataset.enq).then(mostra).catch(() => {}); });
   $$("form.recado").forEach(f => f.onsubmit = async e => { e.preventDefault(); const b = $("button", f), p = $("[role=status]", f); b.disabled = true; try { await manda("/publico/recado", { tipo: f.dataset.tipo, materia: f.dataset.mat, nome: f.nome.value, contato: f.contato.value, texto: f.texto ? f.texto.value : "", site: f.site.value, aceite: f.aceite.checked }); f.reset(); p.textContent = "Recebido. A redação vai ler."; } catch (x) { p.textContent = x.message; } b.disabled = false; });
 
+  // Sariema Classificados: busca, tipo e cidade sem recarregar; cartões com foto, preço, WhatsApp e compartilhar
+  const cA = $("#classApp"); if (cA) (async () => {
+    const ICO = JSON.parse(cA.dataset.icones || "{}"), grade = $(".cgrade", cA), mais = $(".gmais", cA), bus = $("input", cA), cid = $("select", cA), conta = $(".gconta", cA);
+    let L = []; try { L = await (await fetch(cA.dataset.src)).json(); } catch (e) { return; } if (!L.length) return;
+    const H = new URLSearchParams(location.hash.slice(1)); let tipo = H.get("t") || "", q = H.get("q") || "", ate = 24; bus.value = q; if (H.get("c")) cid.value = H.get("c");
+    const sem = t => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); L.forEach(x => x.q = sem([x.t, x.tp, x.p, x.c, x.x].join(" ")));
+    const ZAP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15L2 22l5.2-1.4A10 10 0 1 0 12 2zm4.7 12.1c-.3-.1-1.5-.8-1.8-.8-.2-.1-.4-.1-.6.1l-.8 1c-.2.2-.3.2-.6.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.5l-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.9.9-1.1 2.2-.3 3.6 1.5 2.6 3.3 4.3 5.9 5.2 1.7.6 2.6.2 3.2-.2.5-.4.9-1 1-1.6 0-.3 0-.5-.2-.6z"/></svg>';
+    const zapBt = (x, cls, txt) => { const b = el("a", { className: cls, href: x.z, target: "_blank", rel: "noopener nofollow", ariaLabel: "Chamar no WhatsApp" }); b.innerHTML = ZAP; if (txt) b.append(el("span", { textContent: txt })); return b; };
+    const dlg = el("dialog", { className: "cdlg" }); document.body.append(dlg); dlg.onclick = e => { if (e.target === dlg) dlg.close(); };
+    const linha = (k, v, cls) => el("div", { className: "cdl" }, el("span", { textContent: k }), el("b", { className: cls || "", textContent: v }));
+    const abre = x => { const fechar = el("button", { type: "button", className: "cfecha", ariaLabel: "Fechar", textContent: "×" }); fechar.onclick = () => dlg.close();
+      const corpo = el("div", { className: "cdcorpo" }, el("h3", { textContent: x.t }));
+      if (x.f) corpo.append(el("img", { src: x.f, alt: x.t }));
+      corpo.append(el("h4", { textContent: "Detalhes" }), linha("Preço", x.p || "A combinar", "cpreco"), ...(x.n ? [linha("Negócio", x.n, "cetq")] : []), linha("Tipo", x.tp), linha("Cidade", "📍 " + (x.c || "Região") + ", MG"), ...(x.d ? [linha("Publicado em", x.d)] : []), ...(x.tel ? [linha("Contato", x.tel)] : []));
+      if (x.x) corpo.append(el("h4", { textContent: "Descrição" }), el("p", { textContent: x.x }));
+      if (x.z) corpo.append(zapBt(x, "cgrande", "Chamar no WhatsApp")); corpo.append(el("p", { className: "regra", textContent: "Confira o produto antes de pagar. A Sariema não intermedeia negócios." }));
+      dlg.replaceChildren(fechar, corpo); dlg.showModal(); };
+    const card = x => { const a = el("article", { className: "ccard" + (x.f ? " comfoto" : "") }), top = el("div", { className: "ctop" }, el("span", { className: "cetq", textContent: x.tp }));
+      if (x.n) top.append(el("span", { className: "cetq oco", textContent: x.n })); if (x.z) top.append(zapBt(x, "czap"));
+      if (x.f) a.append(el("img", { src: x.f, alt: x.t, loading: "lazy" }));
+      const meta = el("div", { className: "cmeta" }, el("span", { textContent: "📍 " + (x.c || "Região") + ", MG" }), el("span", { textContent: x.d ? "🗓 " + x.d : "" }));
+      const ver = el("button", { type: "button", className: "bt", textContent: "Ver detalhes" }); ver.onclick = () => abre(x);
+      a.append(top, meta, el("h3", { textContent: x.t }), ...(x.x ? [el("p", { className: "ctexto", textContent: x.x })] : []), el("div", { className: "cpe" }, el("b", { className: "cpreco", textContent: x.p || "A combinar" }), ver)); return a; };
+    const mostra = () => { const ws = sem(q).split(/\s+/).filter(Boolean), F = L.filter(x => (!tipo || x.tp === tipo) && (!cid.value || x.c === cid.value) && ws.every(w => x.q.includes(w)));
+      conta.textContent = F.length + (F.length === 1 ? " anúncio" : " anúncios") + (tipo ? " em " + tipo : "") + (cid.value ? " em " + cid.value : "");
+      grade.replaceChildren(...(F.length ? F.slice(0, ate).map(card) : [el("p", { className: "cvazio", textContent: "Nenhum anúncio assim agora. Que tal anunciar o seu? É grátis." })])); mais.hidden = F.length <= ate;
+      $$(".ctipos button", cA).forEach(b => b.classList.toggle("on", b.dataset.t === tipo));
+      history.replaceState(null, "", "#" + new URLSearchParams(Object.entries({ q, t: tipo, c: cid.value }).filter(([, v]) => v)).toString()); };
+    let tm; bus.oninput = () => { clearTimeout(tm); tm = setTimeout(() => { q = bus.value.trim(); ate = 24; mostra(); }, 150); }; cid.onchange = () => { ate = 24; mostra(); };
+    $$(".ctipos button", cA).forEach(b => b.onclick = () => { tipo = b.dataset.t; ate = 24; mostra(); }); mais.onclick = () => { ate += 24; mostra(); }; mostra();
+  })();
   // Sariema Classificados: anúncio grátis pelo site (foto reduzida no aparelho; vai para aprovação da redação)
   const cf = $("#anuncioForm"); if (cf) {
     const diz = $(".cdiz", cf), prev = $(".cprev", cf); let foto = "";
     const reduz = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, 1600 / Math.max(im.width, im.height)), c = el("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL("image/jpeg", .82)); }; im.onerror = no; im.src = r.result; }; r.onerror = no; r.readAsDataURL(f); });
     cf.foto.onchange = async () => { const f = cf.foto.files[0]; foto = ""; prev.hidden = true; if (!f) return; try { foto = await reduz(f); prev.src = foto; prev.hidden = false; } catch (e) { diz.textContent = "Essa foto não abriu. Tente outra."; } };
     cf.onsubmit = async ev => { ev.preventDefault(); const bt = $("button[type=submit]", cf); bt.disabled = true; diz.textContent = "Enviando...";
-      const d = Object.fromEntries(["titulo", "tipo", "cidade", "preco", "zap", "texto", "nome", "site"].map(k => [k, cf[k].value.trim()]));
+      const d = Object.fromEntries(["titulo", "tipo", "negocio", "cidade", "preco", "zap", "texto", "nome", "site"].map(k => [k, cf[k].value.trim()]));
       try { const r = await fetch(cf.dataset.api + "/publico/classificado", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...d, foto, aceite: cf.aceite.checked, novidades: cf.novidades.checked }) }), j = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(j.error || "Não deu certo. Tente de novo.");
         cf.replaceChildren(el("p", { className: "cok", textContent: "Pronto! Seu anúncio chegou na redação. Assim que for aprovado, ele aparece no Sariema Classificados e fica 30 dias no ar." }), el("a", { className: "bt", href: "../", textContent: "Ver os classificados" }));
@@ -163,7 +194,7 @@
     const marca = () => $$(".gramos button", gA).forEach(b => b.classList.toggle("on", b.dataset.r === ramo));
     const grava = () => history.replaceState(null, "", "#" + new URLSearchParams(Object.entries({ q, r: ramo }).filter(([, v]) => v)).toString());
     const cartao = x => { const li = el("li", { className: "gitem" }), ini = (x.n.match(/[A-Za-zÀ-ú0-9]/) || ["?"])[0].toUpperCase(), av = el("span", { className: "gav", textContent: ini, title: R[x.r] }), mapa = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent([x.n, x.e, x.b, cid, "MG"].filter(Boolean).join(", "));
-      av.style.background = CORES[x.r % CORES.length]; const tx = el("div", { className: "gtx" }, el("b", { textContent: x.n }), el("small", { textContent: (ICO[R[x.r]] || "") + " " + [R[x.r], x.a].filter(Boolean).join(" · ") }), el("span", { textContent: [x.e, x.b].filter(Boolean).join(" · ") }));
+      av.style.background = CORES[x.r % CORES.length]; const tx = el("div", { className: "gtx" }, el("b", { textContent: x.n }), el("small", { textContent: [R[x.r], x.a].filter(Boolean).join(" · ") }), el("span", { textContent: [x.e, x.b].filter(Boolean).join(" · ") }));
       const ac = el("div", { className: "gac" }); if (x.t) { const d = x.t.replace(/\D/g, ""); ac.append(el("a", { className: "gbt", href: "tel:" + d, textContent: "☎ Ligar" })); if (/^\d{2}9\d{8}$/.test(d)) ac.append(el("a", { className: "gbt zap", href: "https://wa.me/55" + d + "?text=" + encodeURIComponent("Olá! Achei vocês no Guia Comercial da Sariema."), target: "_blank", rel: "noopener", textContent: "WhatsApp" })); } ac.append(el("a", { className: "gbt oco", href: mapa, target: "_blank", rel: "noopener", textContent: "📍 Ver no mapa" }));
       li.append(av, tx, ac); return li; };
     const mostra = () => { const ws = sem(q).split(/\s+/).filter(Boolean), F = L.filter(x => (ramo === "" || String(x.r) === ramo) && ws.every(w => x.q.includes(w)));
