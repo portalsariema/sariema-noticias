@@ -97,7 +97,7 @@
       if (t === "rodape") {
         if (sessionStorage.getItem("rodape") === "x") return;
         v.hidden = false;
-        if (!c.length) { const l = el("a", { className: "livre c-bico", target: "_blank", rel: "noopener", href: `https://wa.me/${ZAP}?text=${encodeURIComponent("Olá! Quero anunciar no rodapé do celular.")}` }); l.append(el("b", { textContent: "Cantou aqui, vendeu." }), el("i", { textContent: "Anunciar" })); v.replaceChildren(el("small", { textContent: "Publicidade" }), l); }
+        if (!c.length) { const l = el("a", { className: "livre c-bico", target: "_blank", rel: "noopener", href: `https://wa.me/${ZAP}?text=${encodeURIComponent("Olá! Quero anunciar no rodapé do celular.")}` }); l.append(el("b", { textContent: "A Sariema cantou, o cliente chegou." }), el("i", { textContent: "Anunciar" })); v.replaceChildren(el("small", { textContent: "Publicidade" }), l); }
       }
       if (c.length) { const a = c[conta[t]++ % c.length]; v.replaceChildren(el("small", { textContent: "Publicidade" }), elo(a, el("img", { src: imagem(a.arte), alt: a.empresa }))); }
       if (t === "rodape") { const f = el("button", { className: "fecha", textContent: "×", ariaLabel: "Fechar anúncio" }); f.onclick = () => { sessionStorage.setItem("rodape", "x"); v.hidden = true; }; v.append(f); }

@@ -213,3 +213,6 @@ section.heroi *{color:#1b2a22}
 section.heroi .lugar{color:#5b6b62!important}
 section.heroi .chapeu,section.heroi .ed,section.heroi [class*=edit]{color:#0b5233!important}
 section.canto{background:#eef0f2!important;color:#1b2a22!important}section.canto *{color:#1b2a22}
+/* logo da sariema (com o gorro) um pouco maior no cabeçalho (pedido de 01/12) */
+.marca .logo .ave{width:84px;height:82px}
+@media (max-width:760px){.marca .logo .ave{height:52px;width:auto}}
