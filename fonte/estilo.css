@@ -205,3 +205,11 @@ time.agora{color:var(--bico)!important;font-weight:700}time.agora::before{conten
 @keyframes cotarola{to{transform:translateX(-50%)}}
 @media (prefers-reduced-motion:reduce){.cotacoes .trilho{animation:none}}
 @media (max-width:700px){.cotacoes .ctf{display:none}}
+/* Visual claro (pedido de 01/12/2026): menu e destaque da capa em cinza-claro, letras escuras; o verde fica na marca e nos detalhes */
+.menu{background:#e9ecef!important;border-top:1px solid #d5d9dd;border-bottom:1px solid #d5d9dd}
+.menu a{color:#1b2a22!important}.menu .radar-l{color:#9a6b00!important}
+section.heroi{background:#eef0f2!important;color:#1b2a22!important}
+section.heroi *{color:#1b2a22}
+section.heroi .lugar{color:#5b6b62!important}
+section.heroi .chapeu,section.heroi .ed,section.heroi [class*=edit]{color:#0b5233!important}
+section.canto{background:#eef0f2!important;color:#1b2a22!important}section.canto *{color:#1b2a22}
