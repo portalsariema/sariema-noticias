@@ -33,7 +33,7 @@ def linhas(d, texto, f, larg):
 def arte(noticia, rotulo, destino, story=False):
     cfg = json.loads((AQUI / "config.json").read_text("utf-8"))
     W, H = 1080, 1920 if story else 1350
-    fundo = {"verde": "#072a1d", "cinza": "#3a4147", "azul": "#081d3d"}.get(cfg.get("skin"), "#3a4147")  # segue o visual do portal escolhido no painel
+    fundo = {"verde": "#072a1d", "cinza": "#3a4147", "azul": "#081d3d"}.get(cfg.get("skin"), "#072a1d")  # segue o visual do portal escolhido no painel
     im = Image.new("RGB", (W, H), fundo)
     foto_h = int(H * (.52 if story else .56))
     cap = AQUI / "publico" / "img" / "noticias" / f"{noticia['capa']}.webp"

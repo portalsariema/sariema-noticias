@@ -196,12 +196,12 @@ time.agora{color:var(--bico)!important;font-weight:700}time.agora::before{conten
 .sec,.conecta{content-visibility:auto;contain-intrinsic-size:auto 700px}
 @media(max-width:700px){.assina .leitura{border:0;padding:0}.pe .inst span{margin-left:0;flex:1 0 100%}.hm .foto{margin-bottom:12px}}
 /* faixa de cotações (estilo grandes portais) */
-.cotacoes{display:flex;align-items:center;background:#4a5158;color:#fff;font:600 13px/1 var(--t);overflow:hidden;white-space:nowrap;border-bottom:1px solid #5c646c}
+.cotacoes{display:flex;align-items:center;background:#383e44;color:#fff;font:600 13px/1 var(--t);overflow:hidden;white-space:nowrap;border-bottom:1px solid #4b5259}
 .cotacoes .trilho{display:flex;gap:28px;padding:9px 0;animation:cotarola 45s linear infinite;flex:none}
 .cotacoes:hover .trilho{animation-play-state:paused}
 .cotacoes .ct b{color:#f2c94c;margin-right:4px}.cotacoes small{opacity:.7;margin-left:1px}
 .cotacoes i{font-style:normal;margin-left:6px}.cotacoes .sobe{color:#5be38f}.cotacoes .desce{color:#ffb0b0}
-.cotacoes .ctf{position:relative;z-index:1;background:#4a5158;padding:9px 12px;font-size:11px;opacity:.85;margin-left:auto;flex:none;box-shadow:-12px 0 12px #4a5158}
+.cotacoes .ctf{position:relative;z-index:1;background:#383e44;padding:9px 12px;font-size:11px;opacity:.85;margin-left:auto;flex:none;box-shadow:-12px 0 12px #383e44}
 @keyframes cotarola{to{transform:translateX(-50%)}}
 @media (prefers-reduced-motion:reduce){.cotacoes .trilho{animation:none}}
 @media (max-width:700px){.cotacoes .ctf{display:none}}
