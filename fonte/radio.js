@@ -110,7 +110,7 @@
 
   function vinhetaDa(ini, n) { // Natal (até 6/1) e slogan se revezam
     const natal = (ini.getMonth() === 11 || (ini.getMonth() === 0 && ini.getDate() <= 6)) && (META.natal || []).length, S = META.slogan || [];
-    const usaNatal = natal && (n % 2 === 0 || !S.length), L = usaNatal ? META.natal : S.length ? S : [META.vinhetas.assinatura];
+    const RP = META.rapidas || [], usaNatal = natal && n % 3 === 1, L = n % 3 === 0 && RP.length ? RP : usaNatal ? META.natal : S.length ? S : RP.length ? RP : [META.vinhetas.assinatura]; // rápidas, Natal e slogan se revezam
     const x = L[(ini.getDate() * 3 + ini.getHours() * 5 + n) % L.length];
     return { k: "vinheta", f: x.f, d: x.d, t: "Rádio Sariema", a: usaNatal ? "Boas festas!" : "A Sariema cantou, a notícia chegou!" };
   }
@@ -131,11 +131,10 @@
     const j = J[h % 2 ? "b" : "a"] || J.a; if (j) por({ k: "jornal", f: j.f + v, d: j.d, t: "Jornal da Sariema", a: "Notícias de Coromandel e região" });
     por(vinhetaDa(ini, nv++));
     // ~5 min de comerciais (os do painel primeiro, depois as chamadas da casa)
-    const casa = (META.comerciais_casa || []).filter(x => !x.ate || ini <= new Date(x.ate + "T23:59:59")).map(x => ({ k: "comercial", f: x.f, d: x.d, t: x.t, a: "Comercial" })); // campanhas da casa, com data para sair do ar
-    if (casa.length) for (const x of casa) por(x);
-    const CO = [...(META.comerciais || []).map(x => ({ k: "comercial", f: x.f, d: x.d, t: x.t, a: "Comercial" })), ...(META.chamadas || []).map(x => ({ k: "chamada", f: x.f, d: x.d, t: "Sariema Notícias", a: x.a }))];
-    const minCom = (G.minCom || 5) * 60, ateCom = t + minCom;
-    for (let k = 0; CO.length && t < ateCom - 10 && k < CO.length; k++) { const x = CO[(ini.getDate() * 7 + h * 3 + k) % CO.length]; if (t + x.d > ateCom + 15) break; por(x); }
+    // intervalo comercial: UM comercial por hora até termos anunciantes (pedido de 01/12): campanha da casa ativa, ou os do painel, ou uma chamada da casa, sempre diferente da hora anterior
+    const casa = (META.comerciais_casa || []).filter(x => !x.ate || ini <= new Date(x.ate + "T23:59:59")).map(x => ({ k: "comercial", f: x.f, d: x.d, t: x.t, a: "Comercial" }));
+    const CO = casa.length ? casa : (META.comerciais || []).length ? META.comerciais.map(x => ({ k: "comercial", f: x.f, d: x.d, t: x.t, a: "Comercial" })) : (META.chamadas || []).map(x => ({ k: "chamada", f: x.f, d: x.d, t: "Sariema Notícias", a: x.a }));
+    if (CO.length) por(CO[(ini.getDate() * 24 + h) % CO.length]);
     por(vinhetaDa(ini, nv++));
     // ~5 min: esporte (horas pares) ou Radar BR-365 (ímpares), com vinhetas
     if (h % 2 === 0 && J.e && G.e !== false) por({ k: "esporte", f: J.e.f + v, d: J.e.d, t: "Sariema Esportes", a: "Resultados e próximos jogos" });

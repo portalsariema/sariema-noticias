@@ -621,3 +621,34 @@ def oferecimento():
             L.append(dict(f=f"vinhetas/oferece/{i + 1}.mp3", d=d, t="Oferecimento", a="Radar BR-365, ZapCoró e Sariema Notícias"))
             print("oferecimento", i + 1, d)
     return L
+
+
+# ---------- Vinhetas rápidas com a assinatura da rádio (3 a 6 segundos, tema de Natal) ----------
+RAPIDAS = [[("V", "Rádio Sariema!")], [("N", "Sariema!"), ("V", "A notícia chegou!")], [("V", "Rádio Sariema."), ("N", "Boas festas!")],
+           [("N", "Tá ouvindo a Rádio Sariema!")], [("V", "Sariema!"), ("N", "Música e notícia!")], [("N", "Rádio Sariema:"), ("V", "a Sariema cantou!")],
+           [("V", "Feliz Natal!"), ("N", "Rádio Sariema!")], [("N", "Coromandel e região:"), ("V", "Rádio Sariema!")]]
+
+
+def vinhetas_rapidas():
+    pasta = R.FONTE / "vinhetas" / "rapidas"
+    shutil.rmtree(pasta, ignore_errors=True)
+    pasta.mkdir(parents=True, exist_ok=True)
+    sfx = R.AQUI.parent / "motor" / "trilhas" / "sfx"
+    whoosh, brilho, impacto = R.nivel(R.ler(sfx / "whoosh-curto.mp3"), -20), R.nivel(R.ler(sfx / "brilho.mp3"), -22), R.nivel(R.ler(sfx / "impacto.mp3"), -20)
+    eco = lambda v: v + 0.35 * np.pad(v, ((int(R.SR * 0.12), 0), (0, 0)))[: len(v)] + 0.18 * np.pad(v, ((int(R.SR * 0.24), 0), (0, 0)))[: len(v)]
+    L = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for i, falas in enumerate(RAPIDAS):
+            voz = []
+            for quem, txt in falas:
+                v, tom = NATAL_VOZ[quem]
+                voz += [R.voz(txt, tmp, v, dict(tom, rate="+14%")), R.silencio(0.05)]
+            voz = eco(R.nivel(np.concatenate(voz), -13))
+            guizo = trilha_natal(len(voz) / R.SR + 1.2, tom=(0, 2, 4, 5)[i % 4]) * 0.4
+            guizo[int(R.SR * 0.15): int(R.SR * 0.15) + len(voz)] += voz[: len(guizo) - int(R.SR * 0.15)]
+            cab = [R.sariema(0.6) * 0.7] if i % 2 == 0 else [whoosh]
+            out = np.concatenate(cab + [guizo, (impacto if i % 3 == 0 else brilho)[: int(R.SR * 0.7)]])
+            d = R.gravar(R.rampa(np.tanh(out * 1.1) / np.tanh(1.1), 0, 0.3), pasta / f"{i + 1}.mp3", 128)
+            L.append(dict(f=f"vinhetas/rapidas/{i + 1}.mp3", d=d, t="Rádio Sariema", a=" ".join(t for _, t in falas)))
+            print("rápida", i + 1, d)
+    return L

@@ -1284,9 +1284,9 @@
   },
   {
    "f": "chamadas/3.mp3",
-   "d": 17.74,
+   "d": 17.75,
    "t": "Sariema Notícias",
-   "a": "Viu alguma coisa acontecendo na sua cidade? Grava, fotografa e manda pelo WhatsApp da Sariema"
+   "a": "Viu alguma coisa acontecendo na sua cidade? Grava, tira foto e manda pelo WhatsApp da Sariema"
   },
   {
    "f": "chamadas/4.mp3",
@@ -7516,6 +7516,56 @@
    "t": "Natal Solidário de Santa Rosa",
    "a": "Comercial",
    "ate": "2026-12-10"
+  }
+ ],
+ "rapidas": [
+  {
+   "f": "vinhetas/rapidas/1.mp3",
+   "d": 2.84,
+   "t": "Rádio Sariema",
+   "a": "Rádio Sariema!"
+  },
+  {
+   "f": "vinhetas/rapidas/2.mp3",
+   "d": 3.89,
+   "t": "Rádio Sariema",
+   "a": "Sariema! A notícia chegou!"
+  },
+  {
+   "f": "vinhetas/rapidas/3.mp3",
+   "d": 4.18,
+   "t": "Rádio Sariema",
+   "a": "Rádio Sariema. Boas festas!"
+  },
+  {
+   "f": "vinhetas/rapidas/4.mp3",
+   "d": 3.14,
+   "t": "Rádio Sariema",
+   "a": "Tá ouvindo a Rádio Sariema!"
+  },
+  {
+   "f": "vinhetas/rapidas/5.mp3",
+   "d": 4.16,
+   "t": "Rádio Sariema",
+   "a": "Sariema! Música e notícia!"
+  },
+  {
+   "f": "vinhetas/rapidas/6.mp3",
+   "d": 4.29,
+   "t": "Rádio Sariema",
+   "a": "Rádio Sariema: a Sariema cantou!"
+  },
+  {
+   "f": "vinhetas/rapidas/7.mp3",
+   "d": 3.78,
+   "t": "Rádio Sariema",
+   "a": "Feliz Natal! Rádio Sariema!"
+  },
+  {
+   "f": "vinhetas/rapidas/8.mp3",
+   "d": 4.27,
+   "t": "Rádio Sariema",
+   "a": "Coromandel e região: Rádio Sariema!"
   }
  ]
 }

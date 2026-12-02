@@ -290,7 +290,7 @@ def relogio():
 CHAMADAS = [
     "Siga a Sariema Notícias no Instagram: arroba sariema notícias! É lá que as notícias de Coromandel e da região chegam primeiro.",
     "Curta a página da Sariema Notícias no Facebook, e compartilhe com quem é daqui. Notícia boa é notícia que corre!",
-    "Viu alguma coisa acontecendo na sua cidade? Grava, fotografa e manda pelo WhatsApp da Sariema: trinta e quatro... nove... vinte, zero quatro... trinta e sete, dezessete!",
+    "Viu alguma coisa acontecendo na sua cidade? Grava, tira foto e manda pelo WhatsApp da Sariema: trinta e quatro... nove... vinte, zero quatro... trinta e sete, dezessete!",
     "Notícia de Coromandel e região, a qualquer hora: sariema ponto com ponto bê érre. Entra lá, e baixa o aplicativo!",
     "Quer anunciar a sua empresa para toda a região? Fale com a Sariema Notícias: sariema ponto com ponto bê érre, na página Anuncie.",
     "Sua loja merece ser ouvida! Anuncie na Rádio Sariema: a rádio que toca o dia todo em Coromandel e região. Chama no WhatsApp da Sariema: trinta e quatro... nove... vinte, zero quatro... trinta e sete, dezessete!",
