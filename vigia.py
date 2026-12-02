@@ -60,7 +60,7 @@ def checar():
         if r.get("robo_ligado") and r.get("publicar"):
             h = int(r["agora"][11:13]); ult = r.get("ultima_publicacao_auto")
             horas = (datetime.fromisoformat(r["agora"][:16]) - datetime.fromisoformat(ult[:16])).total_seconds() / 3600 if ult else 99
-            if 9 <= h <= 22 and horas > 3:
+            if 9 <= h <= 22 and ((horas > 3 and (r.get("motivos") or {}).get("na_fila", 0) > 0) or (h >= 12 and r.get("pautas_hoje", 0) == 0)):  # só avisa se há matéria com foto pronta e parada, ou se o robô não buscou pautas
                 erros.append(f"Robô de matérias sem publicar há {horas:.0f} h. Hoje: {r['pautas_hoje']} pautas, {r['reescritas_hoje']} reescritas pela IA, {r['com_capa_hoje']} com capa; prontas paradas: {r['prontas_nao_publicadas']} {r.get('motivos')}; IA ligada: {r.get('ia')}")
     except Exception as e:
         print("robo-status indisponível (cole o worker v38):", e)
