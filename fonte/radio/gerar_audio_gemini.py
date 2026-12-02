@@ -21,10 +21,9 @@ from typing import Any
 MODEL = "gemini-3.8-flash-tts"
 VOICE = "Algenib"
 STYLE = (
-    "Locução em português brasileiro para uma rádio jornalística regional. "
-    "Voz masculina adulta, firme, encorpada e natural, com dicção clara, "
-    "ritmo dinâmico e controlado, pausas naturais e tom confiável. "
-    "Sem sensacionalismo, sem teatralidade e sem ler instruções de estilo."
+    "Locução jornalística regional em português brasileiro, com tom firme e "
+    "confiável, dicção clara, ritmo dinâmico mas controlado e pausas naturais. "
+    "Sem sensacionalismo ou teatralidade."
 )
 MAX_BYTES = 8000
 
