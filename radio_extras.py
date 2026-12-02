@@ -767,6 +767,6 @@ def classificados(tmp, agora):
     for k, i in enumerate(L[:6]):
         partes = [f"{i.get('negocio') or 'Anúncio'}: {i['titulo'].rstrip('.')}", f"em {i['cidade']}" if i.get("cidade") else "", i.get("preco") and f"Valor: {i['preco']}", _tel(i.get("zap")) and "Chama no WhatsApp: " + _tel(i.get("zap"))]
         P += [("sting", None) if k else ("pausa", 0.3), ("voz", R.voz(". ".join(p for p in partes if p) + ".", tmp, (B, A)[k % 2]))]
-    P += [("sting", None), ("voz", R.voz("Quer anunciar também? É grátis! Entra em sariema.com.br, toca em Classificados e depois em Anunciar grátis. A Sariema cantou, o cliente chegou!", tmp, A, R.MANCHETE))]
+    P += [("sting", None), ("voz", R.voz("Quer anunciar também? Por só cinco reais, seu anúncio fica quinze dias no portal, na Rádio Sariema e nas redes. Entra em sariema.com.br, toca em Classificados e depois em Anunciar agora. A Sariema cantou, o cliente chegou!", tmp, A, R.MANCHETE))]
     return P
 

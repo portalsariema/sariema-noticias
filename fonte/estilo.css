@@ -273,3 +273,6 @@ body.skin-azul{--mata:#0d3f7f;--folha:#1460b8;--heroi:#081d3d;--fundo:#f0f3f8;--
 .classif .ctipos button:hover{transform:translateY(-2px);box-shadow:0 8px 20px #0000001a}
 .cgrade .ccard{transition:transform .15s,box-shadow .15s}.cgrade .ccard:hover{transform:translateY(-2px);box-shadow:0 10px 26px #00000014}
 @media (max-width:600px){.classif .ctipos{grid-template-columns:repeat(3,1fr);gap:8px}.classif .ctipos button i{width:56px;height:56px}.classif .ctipos button i img{width:38px;height:38px}.classif .chero{padding:20px 16px}}
+.cpix{display:grid;gap:8px;background:#e9f7ef;border:2px solid #1fa855;border-radius:14px;padding:16px;margin:12px 0}.cpix b{font-size:19px;color:#0f6b38}.cpix span{font:700 18px var(--t)}.cpix small{color:var(--mudo)}
+/* menu com respiro (02/12/2026): espaço fixo entre as opções; se não couber, desce para a 2ª linha centralizada */
+@media (min-width:900px){.menu .caixa{flex-wrap:wrap;justify-content:center;column-gap:26px;row-gap:0;padding:4px 0}.menu a,.menu a:first-child{padding:10px 0;font-size:15px;letter-spacing:.01em}.menu .radar-l{margin-left:0}}

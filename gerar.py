@@ -1,6 +1,6 @@
 """Monta o portal em publico/ a partir de config.json e dados/. Uso: python gerar.py"""
 import html, json, re, shutil, unicodedata
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import quote
 
@@ -342,7 +342,7 @@ def home():
         cl, tps = vivos("classificados"), modulos.MODULOS["classificados"]["campos"][1][3].split("|")
         chips = "".join('<a href="classificados/#t-%s">%s <b>%d</b></a>' % (slugar(t), e(t), sum(1 for i in cl if i.get("tipo") == t)) for t in tps)
         m += ('<section class="sec cfaixa"><div class="caixa"><div class="cab"><h2>Sariema Classificados</h2><a href="classificados/">Ver todos</a></div>'
-              '<p>Compre, venda e troque em Coromandel e região. Anunciar é grátis.</p><nav class="catalhos">' + chips + '</nav>'
+              '<p>Compre, venda e troque em Coromandel e região. Anuncie por só R$ 5, no portal, na rádio e nas redes.</p><nav class="catalhos">' + chips + '</nav>'
               '<a class="bt" href="classificados/">Abrir os classificados</a></div></section>')
     if pat:
         m += secao("Conteúdo de marca", f'<div class="quatro larga">{"".join(card(n, "") for n in pat)}</div>', "", "", "clara")
@@ -730,13 +730,62 @@ def ficha(m, i, raiz):
 NOMES_PAG = {m: M["nome"] for m, M in modulos.MODULOS.items()}
 
 
+def boletim_pdf(L, destino):
+    """Boletim Sariema Classificados em PDF (A4): os anúncios aprovados nos últimos 7 dias, com a chamada para anunciar."""
+    try:
+        import artes
+        from PIL import Image, ImageDraw
+    except ImportError:
+        return
+    hoje = datetime.now(timezone(timedelta(hours=-3))).date(); ini = hoje - timedelta(days=6)
+    S = [i for i in L if str(i.get("aprovado") or i.get("criado_em") or "")[:10] >= ini.isoformat()] or L[:20]
+    W, H, M = 1240, 1754, 70
+    cor = {"verde": "#0b5233", "cinza": "#3a4147", "azul": "#0d3f7f"}.get(SKIN, "#0b5233")
+    f = lambda t, p=700: artes.letra(t, p, 92)
+    paginas, im, d, y = [], None, None, 0
+    def nova():
+        nonlocal im, d, y
+        im = Image.new("RGB", (W, H), "white"); d = ImageDraw.Draw(im)
+        d.rectangle((0, 0, W, 170), fill=cor); d.text((M, 42), "Sariema Classificados", font=f(58, 820), fill="white")
+        d.text((M, 112), f"Boletim da semana: {ini:%d/%m} a {hoje:%d/%m/%Y}  ·  sariema.com.br/classificados", font=f(26, 500), fill="#e8f1ec")
+        y = 210; paginas.append(im)
+    nova()
+    if not S:
+        d.text((M, y), "Nenhum anúncio novo nesta semana.", font=f(34, 600), fill="#333"); y += 80
+    for i in S:
+        tx = artes.linhas(d, (i.get("texto") or "")[:260], f(24, 400), W - 2 * M - 40)[:3]
+        alto = 150 + 32 * len(tx)
+        if y + alto > H - 230:
+            nova()
+        d.rounded_rectangle((M, y, W - M, y + alto - 18), 18, outline="#d5dcd5", width=3)
+        d.text((M + 22, y + 18), " · ".join(x for x in (i.get("negocio", ""), i.get("tipo", ""), i.get("cidade", "")) if x).upper(), font=f(20, 700), fill="#d93a20")
+        d.text((M + 22, y + 48), (i.get("titulo") or "")[:60], font=f(32, 800), fill="#14211b")
+        yy = y + 92
+        for l in tx:
+            d.text((M + 22, yy), l, font=f(24, 400), fill="#444"); yy += 32
+        rod = "  ·  ".join(x for x in (i.get("preco", ""), ("WhatsApp (%s) %s-%s" % (i["zap"][:2], i["zap"][2:-4], i["zap"][-4:])) if i.get("zap") else "") if x)
+        d.text((M + 22, yy + 4), rod, font=f(26, 800), fill=cor)
+        y += alto
+    for k, pg in enumerate(paginas):
+        dd = ImageDraw.Draw(pg); dd.rectangle((0, H - 190, W, H), fill="#d93a20")
+        dd.text((M, H - 165), "Anuncie você também: só R$ 5 por 15 dias", font=f(40, 820), fill="white")
+        dd.text((M, H - 105), "No portal, na Rádio Sariema, no boletim e nas redes. sariema.com.br/classificados/anunciar", font=f(24, 600), fill="white")
+        dd.text((W - M - 120, H - 50), f"{k + 1}/{len(paginas)}", font=f(20, 500), fill="#ffe")
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    paginas[0].save(destino, "PDF", resolution=150, save_all=True, append_images=paginas[1:])
+
+
 def classificados(L):
     """Sariema Classificados: busca, tipo e cidade sem recarregar; 3 passos para anunciar; cada anúncio sai do ar sozinho na data marcada."""
     tipos = [t for t in modulos.MODULOS["classificados"]["campos"][1][3].split("|")]
     ICO = {"Imóveis": "casa", "Veículos": "carro", "Motos": "moto", "Máquinas e campo": "trator", "Animais": "vaca", "Serviços": "ferramentas", "Empregos": "maleta", "Celulares e eletrônicos": "celular", "Eletrodomésticos": "tv", "Móveis": "sofa", "Material de construção": "tijolo", "Empresas à venda": "predio", "Outros": "pacote"}
-    modelo = zap("Olá! Quero anunciar grátis no Sariema Classificados.\n\nO que é:\nTipo (imóvel, veículo, máquina, animal, serviço ou outro):\nPreço:\nCidade:\nDescrição:\nWhatsApp para contato:\n(mande as fotos aqui na conversa)")
+    modelo = zap("Olá! Quero anunciar no Sariema Classificados.\n\nO que é:\nTipo (imóvel, veículo, máquina, animal, serviço ou outro):\nPreço:\nCidade:\nDescrição:\nWhatsApp para contato:\n(mande as fotos aqui na conversa)")
     L = sorted(L, key=lambda i: str(i.get("aprovado") or i.get("criado_em") or ""), reverse=True)
     pasta = PUB / "classificados"; pasta.mkdir(parents=True, exist_ok=True)
+    try:
+        boletim_pdf(L, pasta / "boletim.pdf")
+    except Exception as ex:
+        print("boletim pdf:", type(ex).__name__, ex)
     (pasta / "dados.json").write_text(json.dumps([{"id": i["id"], "t": i.get("titulo", ""), "tp": i.get("tipo", "Outros"), "p": i.get("preco", ""), "c": i.get("cidade", ""), "x": i.get("texto", ""), "f": ("../" + i["foto"]) if i.get("foto") else "",
         "z": zlink(i["zap"], "Olá! Vi seu anúncio no Sariema Classificados: " + i.get("titulo", "")) if i.get("zap") else "", "a": i.get("ate", ""), "n": i.get("negocio", ""),
         "d": br(str(i.get("aprovado") or i.get("criado_em") or "")[:10]) if (i.get("aprovado") or i.get("criado_em")) else "", "tel": ("(%s) %s-%s" % (i["zap"][:2], i["zap"][2:-4], i["zap"][-4:])) if i.get("zap") else ""} for i in L], ensure_ascii=False, separators=(",", ":")), "utf-8")
@@ -744,29 +793,29 @@ def classificados(L):
     cids = sorted({i.get("cidade") for i in L if i.get("cidade")})
     sel = '<select aria-label="Cidade"><option value="">Todas as cidades</option>' + "".join(f'<option>{e(c)}</option>' for c in cids) + "</select>"
     fichas = "".join(ficha("classificados", i, "../") for i in L)
-    passos = ('<ol class="cpassos"><li><b>1</b><span>Toque em <strong>Anunciar grátis</strong></span></li><li><b>2</b><span>Conte o que vende, o preço e mande uma foto</span></li>'
-              '<li><b>3</b><span>A redação confere e seu anúncio fica <strong>30 dias no ar</strong></span></li></ol>')
-    vazio = "" if L else '<p class="cvazio">Os primeiros anúncios estão chegando. Seja um deles: anunciar é grátis.</p>'
+    passos = ('<ol class="cpassos"><li><b>1</b><span>Toque em <strong>Anunciar agora</strong> e preencha</span></li><li><b>2</b><span>Pague só <strong>R$ 5 por anúncio</strong> pelo Pix que a redação manda no WhatsApp</span></li>'
+              '<li><b>3</b><span>Com o pagamento, seu anúncio fica <strong>15 dias no ar</strong> no portal, na rádio e nas redes</span></li></ol>')
+    vazio = "" if L else '<p class="cvazio">Os primeiros anúncios estão chegando. Garanta o seu lugar: toque em Anunciar agora.</p>'
     miolo = (f'<section class="sec classif"><div class="caixa"><div class="cab grande"><h1>Sariema Classificados</h1>{pia("Classificados")}</div>'
-             f'<div class="chero"><div><h2>Compre, venda e troque na região</h2><p>Imóveis, veículos, máquinas do campo, animais e serviços, direto com quem anuncia. <strong>Anunciar é grátis.</strong></p>{passos}'
-             f'<p><a class="bt cbt" href="anunciar/">Anunciar grátis agora</a> <a class="bt oco" href="{modelo}" target="_blank" rel="noopener">Prefiro pelo WhatsApp</a></p></div></div>'
+             f'<div class="chero"><div><h2>Compre, venda e troque na região</h2><p>Imóveis, veículos, máquinas do campo, animais e serviços, direto com quem anuncia. <strong>Anuncie por só R$ 5: 15 dias no portal, na Rádio Sariema e nas redes.</strong></p>{passos}'
+             f'<p><a class="bt cbt" href="anunciar/">Anunciar agora</a> <a class="bt oco" href="{modelo}" target="_blank" rel="noopener">Falar no WhatsApp</a></p></div></div>'
              f'<div id="classApp" data-src="dados.json" data-icones="{e(json.dumps(ICO, ensure_ascii=False))}"><div class="gbusca cbusca"><input type="search" placeholder="O que você procura? Ex.: casa, moto, novilha, trator" aria-label="Procurar nos classificados">{sel}</div>'
              f'<nav class="gramos ctipos" aria-label="Tipos">{tiles}</nav><p class="gconta" role="status"></p>{vazio}<div class="cgrade">{fichas}</div><button type="button" class="bt oco gmais" hidden>Ver mais</button></div>'
              f'<p class="regra">O anúncio é de responsabilidade de quem anuncia e sai do ar sozinho na data combinada. A Sariema Notícias não intermedeia negócios: confira o produto e nunca pague adiantado a quem você não conhece.</p></div></section>')
     ops = "".join(f'<option>{e(t)}</option>' for t in tipos); cids = "".join(f'<option{" selected" if c == "Coromandel" else ""}>{e(c)}</option>' for c in sorted(NOMES_MAPA))
-    form = (f'<section class="sec classif"><div class="caixa"><div class="cab grande"><h1>Anunciar grátis</h1>{pia("Classificados")}</div>'
-            f'<p class="clinha">Preencha e mande. A redação confere e o anúncio entra no Sariema Classificados. Ele fica 30 dias no ar e sai sozinho.</p>'
+    form = (f'<section class="sec classif"><div class="caixa"><div class="cab grande"><h1>Anunciar no Sariema Classificados</h1>{pia("Classificados")}</div>'
+            f'<p class="clinha">Preencha e mande. O anúncio custa <strong>R$ 5</strong> e fica <strong>15 dias no ar</strong>: no portal, na Rádio Sariema e nas redes. A redação confere e te chama no WhatsApp com o Pix. Com o pagamento confirmado, ele entra no ar.</p>'
             f'<form id="anuncioForm" class="cform" data-api="{API}"><label>O que você está anunciando*<input name="titulo" maxlength="80" required placeholder="Ex.: Casa 3 quartos no Centro, Hilux 2015, novilhas nelore"></label>'
             f'<div class="duas"><label>Tipo*<select name="tipo" required>{ops}</select></label><label>Você quer*<select name="negocio" required><option>Vendo</option><option>Alugo</option><option>Compro</option><option>Troco</option><option>Precisa-se</option><option>Ofereço serviço</option></select></label></div><label>Cidade*<select name="cidade" required>{cids}</select></label>'
             f'<div class="duas"><label>Preço<input name="preco" maxlength="40" placeholder="Ex.: R$ 250 mil, a combinar"></label><label>Seu WhatsApp com DDD*<input name="zap" inputmode="tel" required placeholder="(34) 9 9999-9999"></label></div>'
             f'<label>Descrição*<textarea name="texto" rows="5" maxlength="800" required placeholder="Conte os detalhes: estado, tamanho, ano, o que acompanha..."></textarea></label>'
             f'<label>Foto (opcional)<input name="foto" type="file" accept="image/*"></label><img class="cprev" alt="" hidden>'
             f'<label>Seu nome*<input name="nome" maxlength="80" required></label><input name="site" class="so-leitor" tabindex="-1" autocomplete="off" aria-hidden="true">'
-            f'<label class="chk"><input type="checkbox" name="aceite" required> Li e aceito: o anúncio é de minha responsabilidade, mostra meu WhatsApp para os interessados e pode ser recusado pela redação. <a href="../../privacidade/">Privacidade</a>.</label>'
+            f'<label class="chk"><input type="checkbox" name="aceite" required> Li e aceito: o anúncio custa R$ 5 por 15 dias e só vai ao ar depois do pagamento, é de minha responsabilidade, mostra meu WhatsApp para os interessados, pode ser lido na Rádio Sariema e pode ser recusado pela redação. <a href="../../privacidade/">Privacidade</a>.</label>'
             f'<label class="chk"><input type="checkbox" name="novidades"> Quero receber novidades e promoções da Sariema no meu WhatsApp (pode sair quando quiser).</label>'
             f'<button class="bt cbt" type="submit">Enviar anúncio</button><p class="cdiz" role="status"></p></form></div></section>')
-    pagina("classificados/anunciar/index.html", "Anunciar grátis no Sariema Classificados", form, "Anuncie grátis no Sariema Classificados: imóveis, veículos, máquinas, animais e serviços em Coromandel e região.", "../../")
-    pagina("classificados/index.html", "Sariema Classificados", miolo, "Sariema Classificados: compre, venda e troque em Coromandel e região. Imóveis, veículos, máquinas do campo, animais e serviços. Anunciar é grátis.", "../")
+    pagina("classificados/anunciar/index.html", "Anunciar no Sariema Classificados", form, "Anuncie no Sariema Classificados: imóveis, veículos, máquinas, animais e serviços em Coromandel e região.", "../../")
+    pagina("classificados/index.html", "Sariema Classificados", miolo, "Sariema Classificados: compre, venda e troque em Coromandel e região. Imóveis, veículos, máquinas do campo, animais e serviços.", "../")
 
 
 def paginas_modulos():

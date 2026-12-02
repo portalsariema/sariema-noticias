@@ -152,7 +152,7 @@
       a.append(top, meta, el("h3", { textContent: x.t }), ...(x.x ? [el("p", { className: "ctexto", textContent: x.x })] : []), el("div", { className: "cpe" }, el("b", { className: "cpreco", textContent: x.p || "A combinar" }), ver)); return a; };
     const mostra = () => { const ws = sem(q).split(/\s+/).filter(Boolean), F = L.filter(x => (!tipo || x.tp === tipo) && (!cid.value || x.c === cid.value) && ws.every(w => x.q.includes(w)));
       conta.textContent = F.length + (F.length === 1 ? " anúncio" : " anúncios") + (tipo ? " em " + tipo : "") + (cid.value ? " em " + cid.value : "");
-      grade.replaceChildren(...(F.length ? F.slice(0, ate).map(card) : [el("p", { className: "cvazio", textContent: "Nenhum anúncio assim agora. Que tal anunciar o seu? É grátis." })])); mais.hidden = F.length <= ate;
+      grade.replaceChildren(...(F.length ? F.slice(0, ate).map(card) : [el("p", { className: "cvazio", textContent: "Nenhum anúncio assim agora. Que tal anunciar o seu?" })])); mais.hidden = F.length <= ate;
       $$(".ctipos button", cA).forEach(b => b.classList.toggle("on", b.dataset.t === tipo));
       history.replaceState(null, "", "#" + new URLSearchParams(Object.entries({ q, t: tipo, c: cid.value }).filter(([, v]) => v)).toString()); };
     let tm; bus.oninput = () => { clearTimeout(tm); tm = setTimeout(() => { q = bus.value.trim(); ate = 24; mostra(); }, 150); }; cid.onchange = () => { ate = 24; mostra(); };
@@ -167,7 +167,11 @@
       const d = Object.fromEntries(["titulo", "tipo", "negocio", "cidade", "preco", "zap", "texto", "nome", "site"].map(k => [k, cf[k].value.trim()]));
       try { const r = await fetch(cf.dataset.api + "/publico/classificado", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...d, foto, aceite: cf.aceite.checked, novidades: cf.novidades.checked }) }), j = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(j.error || "Não deu certo. Tente de novo.");
-        cf.replaceChildren(el("p", { className: "cok", textContent: "Pronto! Seu anúncio chegou na redação. Assim que for aprovado, ele aparece no Sariema Classificados e fica 30 dias no ar." }), el("a", { className: "bt", href: "../", textContent: "Ver os classificados" }));
+        const PIX = "06763034636"; // chave Pix da Sariema para os classificados (pedido de 02/12/2026)
+        const cp = el("button", { type: "button", className: "bt", textContent: "Copiar a chave Pix" }); cp.onclick = async () => { try { await navigator.clipboard.writeText(PIX); cp.textContent = "Chave copiada!"; } catch (e) { cp.textContent = PIX; } };
+        cf.replaceChildren(el("p", { className: "cok", textContent: "Pronto! Seu anúncio chegou na redação." }),
+          el("div", { className: "cpix" }, el("b", { textContent: "Para publicar, pague R$ 5 no Pix" }), el("span", { textContent: "Chave Pix (CPF): 067.630.346-36" }), cp, el("small", { textContent: "Depois de pagar, mande o comprovante no WhatsApp da Sariema. Com o pagamento confirmado, o anúncio entra no ar por 15 dias." })),
+          el("a", { className: "bt oco", href: "https://wa.me/5534920043717?text=" + encodeURIComponent("Olá! Paguei o anúncio no Sariema Classificados: " + d.titulo), target: "_blank", rel: "noopener", textContent: "Mandar o comprovante no WhatsApp" }), el("a", { className: "bt oco", href: "../", textContent: "Ver os classificados" }));
       } catch (e) { diz.textContent = e.message; bt.disabled = false; } };
   }
   // destaque rotativo da capa: as 5 últimas; quem ainda não leu vê primeiro (lista "vistas" do próprio aparelho)
