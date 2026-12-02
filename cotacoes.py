@@ -18,6 +18,21 @@ def num(s):
     return float(s.replace(".", "").replace(",", "."))
 
 
+def cambio_reserva():
+    """Segunda fonte do câmbio: Frankfurter (taxas de referência do Banco Central Europeu), com a variação do último dia útil."""
+    out = []
+    try:
+        ini = (datetime.now(BR) - timedelta(days=10)).strftime("%Y-%m-%d")
+        for moeda, n in (("USD", "Dólar"), ("EUR", "Euro")):
+            r = json.loads(pegar(f"https://api.frankfurter.app/{ini}..?from={moeda}&to=BRL"))["rates"]
+            dias = sorted(r)
+            v, ant = r[dias[-1]]["BRL"], r[dias[-2]]["BRL"]
+            out.append(dict(n=n, v=round(v, 2), var=round((v / ant - 1) * 100, 2), un="", d=datetime.strptime(dias[-1], "%Y-%m-%d").strftime("%d/%m/%Y"), fonte="Banco Central Europeu (Frankfurter)"))
+    except Exception as e:
+        print("câmbio reserva falhou:", e)
+    return out
+
+
 def coletar():
     """Lista de cotações do dia (sem gravar arquivo)."""
     itens = []
@@ -28,6 +43,7 @@ def coletar():
             itens.append(dict(n=n, v=round(float(x["bid"]), 2), var=round(float(x["pctChange"]), 2), un="", fonte="AwesomeAPI"))
     except Exception as e:
         print("câmbio falhou:", e)
+        itens += cambio_reserva()
     for nome, slug, un in CEPEA:
         try:
             h = pegar(f"https://www.cepea.org.br/br/indicador/{slug}.aspx")
@@ -42,6 +58,14 @@ def coletar():
 
 def main(saida):
     itens = coletar()
+    try:  # o que falhou hoje fica com o último valor publicado (com a data dele), em vez de sumir da faixa
+        velho = json.loads(pegar("https://sariema.com.br/dados/cotacoes.json")).get("itens", [])
+        tem = {i["n"] for i in itens}
+        itens += [i for i in velho if i.get("n") not in tem]
+        ordem = ["Dólar", "Euro"] + [c[0] for c in CEPEA]
+        itens.sort(key=lambda i: ordem.index(i["n"]) if i["n"] in ordem else 99)
+    except Exception as e:
+        print("anterior indisponível:", e)
     if not itens:
         sys.exit("nenhuma cotação; mantendo a anterior")
     out = dict(gerado=datetime.now(BR).isoformat(timespec="minutes"), itens=itens)
