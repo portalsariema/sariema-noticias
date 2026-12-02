@@ -1,34 +1,88 @@
 #!/usr/bin/env python3
 """Gera boletins WAV da Rádio Sariema com Gemini 3.8 Flash TTS.
 
-Usa a Gemini Developer API (chave do Google AI Studio), sem Vertex AI/
-Google Cloud Billing. O uso gratuito depende dos limites e da elegibilidade
-da conta; no nível gratuito, o conteúdo pode ser usado para melhoria dos
-produtos do Google. Envie apenas textos públicos e aprovados.
+Usa a Gemini Developer API (chave do Google AI Studio), sem configurar
+Google Cloud Text-to-Speech. A disponibilidade gratuita depende da conta,
+da região e das quotas vigentes. No nível gratuito, o Google pode usar o
+conteúdo enviado para melhorar seus produtos: envie apenas textos públicos,
+aprovados e sem dados pessoais ou confidenciais.
 """
 from __future__ import annotations
 
 import argparse
+import base64
 import os
 import sys
 import wave
+from io import BytesIO
 from pathlib import Path
+from typing import Any
 
 MODEL = "gemini-3.8-flash-tts"
 VOICE = "Algenib"
 STYLE = (
-    "Fale em português brasileiro, como um locutor profissional de rádio "
-    "jornalística. Voz masculina adulta, registro médio-grave, encorpada e "
-    "presente. Dicção muito clara, ritmo dinâmico porém controlado, pausas "
-    "naturais, tom firme, acolhedor e confiável. Sem sensacionalismo, sem "
-    "tom robótico e sem ler as instruções de estilo."
+    "Locução em português brasileiro para uma rádio jornalística regional. "
+    "Voz masculina adulta, firme, encorpada e natural, com dicção clara, "
+    "ritmo dinâmico e controlado, pausas naturais e tom confiável. "
+    "Sem sensacionalismo, sem teatralidade e sem ler instruções de estilo."
 )
 MAX_BYTES = 8000
 
 
+def validate_transcript(transcript: str) -> str:
+    """Normaliza e valida o texto antes de enviar à API."""
+    transcript = transcript.strip()
+    if not transcript:
+        raise ValueError("O texto está vazio.")
+    if len(transcript.encode("utf-8")) > MAX_BYTES:
+        raise ValueError(
+            f"Texto acima do limite de {MAX_BYTES} bytes; divida em boletins menores."
+        )
+    return transcript
+
+
+def build_interaction_request(transcript: str, voice: str = VOICE) -> dict[str, Any]:
+    """Monta o pedido conforme a API Interactions documentada pelo Google."""
+    return {
+        "model": MODEL,
+        "input": [{
+            "type": "user_input",
+            "content": [{
+                "type": "text",
+                "text": transcript,
+                "annotations": [{
+                    "type": "speech_metadata",
+                    "style": STYLE,
+                }],
+            }],
+        }],
+        "response_format": {"type": "audio"},
+        "generation_config": {
+            "speech_config": [{"voice": voice}],
+        },
+    }
+
+
+def decode_wav_response(response: Any) -> bytes:
+    """Extrai e valida o WAV retornado pela API antes de gravar em disco."""
+    output_audio = getattr(response, "output_audio", None)
+    encoded = getattr(output_audio, "data", None)
+    if not encoded:
+        raise RuntimeError("A API não retornou dados de áudio.")
+
+    try:
+        audio = base64.b64decode(encoded, validate=True)
+        with wave.open(BytesIO(audio), "rb") as wav:
+            if wav.getnchannels() < 1 or wav.getframerate() < 1 or wav.getnframes() < 1:
+                raise RuntimeError("O WAV retornado não contém áudio válido.")
+    except (ValueError, wave.Error, EOFError) as exc:
+        raise RuntimeError("A API não retornou um WAV válido.") from exc
+    return audio
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Gera boletim WAV da Rádio Sariema com Gemini 3.8 Flash TTS."
+        description="Gera um boletim WAV da Rádio Sariema com Gemini 3.8 Flash TTS."
     )
     src = parser.add_mutually_exclusive_group(required=True)
     src.add_argument("--text", help="Texto do boletim.")
@@ -36,23 +90,27 @@ def main() -> int:
     parser.add_argument(
         "--output", type=Path, default=Path("boletim-sariema-algenib.wav")
     )
-    parser.add_argument("--voice", default=VOICE, help="Voz Gemini (padrão: Algenib).")
+    parser.add_argument(
+        "--voice", default=VOICE,
+        help=f"Voz predefinida ou ID de voz disponível na conta (padrão: {VOICE}).",
+    )
     args = parser.parse_args()
 
-    transcript = (
-        args.text if args.text is not None
-        else args.input.read_text(encoding="utf-8")
-    ).strip()
-    if not transcript:
-        parser.error("O texto está vazio.")
-    if len(transcript.encode("utf-8")) > MAX_BYTES:
-        parser.error(f"Texto acima do limite de {MAX_BYTES} bytes; divida em boletins.")
+    try:
+        raw_text = (
+            args.text if args.text is not None
+            else args.input.read_text(encoding="utf-8")
+        )
+        transcript = validate_transcript(raw_text)
+    except (OSError, UnicodeError, ValueError) as exc:
+        print(f"Texto inválido: {exc}", file=sys.stderr)
+        return 2
 
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
         print(
             "Falta GEMINI_API_KEY. Crie uma chave no Google AI Studio e "
-            "configure-a como variável de ambiente.",
+            "configure-a como variável de ambiente; não a grave no repositório.",
             file=sys.stderr,
         )
         return 2
@@ -68,38 +126,26 @@ def main() -> int:
         return 2
 
     try:
-        client = genai.Client(api_key=api_key)
-        response = client.models.generate_content(
-            model=MODEL,
-            contents=[{
-                "role": "user",
-                "parts": [{
-                    "text": transcript,
-                    "speech_metadata": {"style": STYLE},
-                }],
-            }],
-            config={
-                "response_modalities": ["AUDIO"],
-                "speech_config": {"voice_config": {"voice": args.voice}},
-            },
+        client = genai.Client(
+            api_key=api_key,
+            http_options={"api_version": "v1beta"},
         )
-        parts = response.candidates[0].content.parts
-        audio = next(
-            (part.inline_data.data for part in parts
-             if getattr(part, "inline_data", None)
-             and part.inline_data.data),
-            None,
-        )
-        if not audio or not audio.startswith(b"RIFF"):
-            raise RuntimeError("A API não retornou um arquivo WAV válido.")
+        request = build_interaction_request(transcript, args.voice)
+        interaction = client.interactions.create(**request)
+        audio = decode_wav_response(interaction)
     except Exception as exc:
         print(f"Falha na geração Gemini TTS: {exc}", file=sys.stderr)
         return 1
 
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_bytes(audio)
-    with wave.open(str(args.output), "rb") as wav:
-        duration = wav.getnframes() / float(wav.getframerate())
+    try:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_bytes(audio)
+        with wave.open(str(args.output), "rb") as wav:
+            duration = wav.getnframes() / float(wav.getframerate())
+    except (OSError, wave.Error) as exc:
+        print(f"Não foi possível salvar o WAV: {exc}", file=sys.stderr)
+        return 1
+
     print(f"Áudio gerado: {args.output} ({len(audio)} bytes; {duration:.1f}s)")
     print(f"Modelo: {MODEL} | voz: {args.voice} | caracteres: {len(transcript)}")
     return 0
