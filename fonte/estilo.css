@@ -237,3 +237,6 @@ body.skin-azul{--mata:#0d3f7f;--folha:#1460b8;--heroi:#081d3d;--fundo:#f0f3f8;--
 .hroda{position:relative;display:grid}.hslide{grid-area:1/1;opacity:0;visibility:hidden;transition:opacity .6s ease,visibility .6s}.hslide.on{opacity:1;visibility:visible}.hpontos{display:flex;gap:8px;margin:10px 0 4px}.hpontos button{width:10px;height:10px;border-radius:50%;border:0;background:var(--fio);padding:0;cursor:pointer;transition:width .3s}.hpontos button.on{width:26px;border-radius:99px;background:var(--bico)}
 @media (prefers-reduced-motion:reduce){.hslide{transition:none}}
 .gbt.zap{background:#1fa855}
+/* formulário do anúncio grátis */
+.cform{display:grid;gap:12px;max-width:760px}.cform label{display:grid;gap:5px;font-weight:650}.cform input,.cform select,.cform textarea{font:400 17px/1.4 var(--t);padding:11px 12px;border:1px solid var(--fio);border-radius:10px;background:var(--papel)}.cform .duas{display:grid;grid-template-columns:1fr 1fr;gap:12px}.cform .chk{display:flex;gap:10px;align-items:flex-start;font-weight:400}.cform .chk input{margin-top:4px;width:20px;height:20px}.cprev{max-width:260px;border-radius:10px}.cdiz{font-weight:700;color:var(--bico)}.cok{font-size:19px;font-weight:700;color:var(--mata)}
+@media (max-width:600px){.cform .duas{grid-template-columns:1fr}}

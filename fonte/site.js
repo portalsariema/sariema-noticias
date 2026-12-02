@@ -127,6 +127,18 @@
     let ja; try { ja = localStorage.getItem(k); } catch {} if (ja) manda("/publico/voto?enquete=" + q.dataset.enq).then(mostra).catch(() => {}); });
   $$("form.recado").forEach(f => f.onsubmit = async e => { e.preventDefault(); const b = $("button", f), p = $("[role=status]", f); b.disabled = true; try { await manda("/publico/recado", { tipo: f.dataset.tipo, materia: f.dataset.mat, nome: f.nome.value, contato: f.contato.value, texto: f.texto ? f.texto.value : "", site: f.site.value, aceite: f.aceite.checked }); f.reset(); p.textContent = "Recebido. A redação vai ler."; } catch (x) { p.textContent = x.message; } b.disabled = false; });
 
+  // Sariema Classificados: anúncio grátis pelo site (foto reduzida no aparelho; vai para aprovação da redação)
+  const cf = $("#anuncioForm"); if (cf) {
+    const diz = $(".cdiz", cf), prev = $(".cprev", cf); let foto = "";
+    const reduz = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, 1600 / Math.max(im.width, im.height)), c = el("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL("image/jpeg", .82)); }; im.onerror = no; im.src = r.result; }; r.onerror = no; r.readAsDataURL(f); });
+    cf.foto.onchange = async () => { const f = cf.foto.files[0]; foto = ""; prev.hidden = true; if (!f) return; try { foto = await reduz(f); prev.src = foto; prev.hidden = false; } catch (e) { diz.textContent = "Essa foto não abriu. Tente outra."; } };
+    cf.onsubmit = async ev => { ev.preventDefault(); const bt = $("button[type=submit]", cf); bt.disabled = true; diz.textContent = "Enviando...";
+      const d = Object.fromEntries(["titulo", "tipo", "cidade", "preco", "zap", "texto", "nome", "site"].map(k => [k, cf[k].value.trim()]));
+      try { const r = await fetch(cf.dataset.api + "/publico/classificado", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...d, foto, aceite: cf.aceite.checked, novidades: cf.novidades.checked }) }), j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || "Não deu certo. Tente de novo.");
+        cf.replaceChildren(el("p", { className: "cok", textContent: "Pronto! Seu anúncio chegou na redação. Assim que for aprovado, ele aparece no Sariema Classificados e fica 30 dias no ar." }), el("a", { className: "bt", href: "../", textContent: "Ver os classificados" }));
+      } catch (e) { diz.textContent = e.message; bt.disabled = false; } };
+  }
   // destaque rotativo da capa: as 5 últimas; quem ainda não leu vê primeiro (lista "vistas" do próprio aparelho)
   const roda = $(".hroda"); if (roda) {
     const S = $$(".hslide", roda), P = $$(".hpontos button", roda); let vistas = []; try { vistas = JSON.parse(localStorage.getItem("vistas") || "[]"); } catch (e) {}

@@ -676,6 +676,7 @@ def vivos(m):
     """Itens do módulo que ainda valem hoje."""
     arq = AQUI / "dados" / f"mod_{m}.json"
     L = json.loads(arq.read_text("utf-8")) if arq.exists() else []
+    L = [i for i in L if not i.get("pendente")]  # anúncio enviado pelo site só vai ao ar depois de aprovado no painel
     if m == "eventos":
         L = [i for i in L if (i.get("ate") or i["data"]) >= HOJE]
     elif m != "legal":
@@ -737,9 +738,22 @@ def classificados(L):
     vazio = "" if L else '<p class="cvazio">Os primeiros anúncios estão chegando. Seja um deles: anunciar é grátis.</p>'
     miolo = (f'<section class="sec classif"><div class="caixa"><div class="cab grande"><h1>Sariema Classificados</h1>{pia("Classificados")}</div>'
              f'<p class="clinha">Compre, venda e troque em Coromandel e região. Imóveis, veículos, máquinas do campo, animais e serviços, direto com quem anuncia.</p>'
-             f'<p><a class="bt cbt" href="{modelo}" target="_blank" rel="noopener">Anuncie grátis pelo WhatsApp</a></p>'
+             f'<p><a class="bt cbt" href="anunciar/">Anunciar grátis agora</a> <a class="bt oco" href="{modelo}" target="_blank" rel="noopener">Prefiro pelo WhatsApp</a></p>'
              f'<nav class="catalhos" aria-label="Tipos de anúncio">{atalhos}</nav>{vazio}{blocos}'
              f'<p class="regra">O anúncio é de responsabilidade de quem anuncia e sai do ar sozinho na data combinada. A Sariema Notícias não intermedeia negócios: confira o produto e nunca pague adiantado a quem você não conhece.</p></div></section>')
+    ops = "".join(f'<option>{e(t)}</option>' for t in tipos); cids = "".join(f'<option{" selected" if c == "Coromandel" else ""}>{e(c)}</option>' for c in sorted(NOMES_MAPA))
+    form = (f'<section class="sec classif"><div class="caixa"><div class="cab grande"><h1>Anunciar grátis</h1>{pia("Classificados")}</div>'
+            f'<p class="clinha">Preencha e mande. A redação confere e o anúncio entra no Sariema Classificados. Ele fica 30 dias no ar e sai sozinho.</p>'
+            f'<form id="anuncioForm" class="cform" data-api="{API}"><label>O que você está anunciando*<input name="titulo" maxlength="80" required placeholder="Ex.: Casa 3 quartos no Centro, Hilux 2015, novilhas nelore"></label>'
+            f'<div class="duas"><label>Tipo*<select name="tipo" required>{ops}</select></label><label>Cidade*<select name="cidade" required>{cids}</select></label></div>'
+            f'<div class="duas"><label>Preço<input name="preco" maxlength="40" placeholder="Ex.: R$ 250 mil, a combinar"></label><label>Seu WhatsApp com DDD*<input name="zap" inputmode="tel" required placeholder="(34) 9 9999-9999"></label></div>'
+            f'<label>Descrição*<textarea name="texto" rows="5" maxlength="800" required placeholder="Conte os detalhes: estado, tamanho, ano, o que acompanha..."></textarea></label>'
+            f'<label>Foto (opcional)<input name="foto" type="file" accept="image/*"></label><img class="cprev" alt="" hidden>'
+            f'<label>Seu nome*<input name="nome" maxlength="80" required></label><input name="site" class="so-leitor" tabindex="-1" autocomplete="off" aria-hidden="true">'
+            f'<label class="chk"><input type="checkbox" name="aceite" required> Li e aceito: o anúncio é de minha responsabilidade, mostra meu WhatsApp para os interessados e pode ser recusado pela redação. <a href="../../privacidade/">Privacidade</a>.</label>'
+            f'<label class="chk"><input type="checkbox" name="novidades"> Quero receber novidades e promoções da Sariema no meu WhatsApp (pode sair quando quiser).</label>'
+            f'<button class="bt cbt" type="submit">Enviar anúncio</button><p class="cdiz" role="status"></p></form></div></section>')
+    pagina("classificados/anunciar/index.html", "Anunciar grátis no Sariema Classificados", form, "Anuncie grátis no Sariema Classificados: imóveis, veículos, máquinas, animais e serviços em Coromandel e região.", "../../")
     pagina("classificados/index.html", "Sariema Classificados", miolo, "Sariema Classificados: compre, venda e troque em Coromandel e região. Imóveis, veículos, máquinas do campo, animais e serviços. Anunciar é grátis.", "../")
 
 
