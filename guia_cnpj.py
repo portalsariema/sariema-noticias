@@ -84,13 +84,42 @@ def linhas(zipado):
             yield from csv.reader(io.TextIOWrapper(f, encoding="latin-1", newline=""), delimiter=";", quotechar='"')
 
 
+def baixa_todos(url, nomes, tmp):
+    """Baixa vários arquivos ao mesmo tempo (curl, 4 por vez); sem curl, um por vez."""
+    import shutil as sh, subprocess as sp
+    falta = [n for n in nomes if not (tmp / n).exists()]
+    if sh.which("curl") and falta:
+        cmd = ["curl", "-sS", "-L", "--retry", "5", "--retry-delay", "10", "-u", TOKEN + ":", "-A", CAB["User-Agent"], "--parallel", "--parallel-max", "4"]
+        for n in falta:
+            cmd += ["-o", str(tmp / n), url + n]
+        sp.run(cmd, check=True)
+    else:
+        for n in falta:
+            pega(url + n, tmp / n)
+
+
+def filtra(zipado, padrao=None, arq_padroes=None):
+    """Linhas do CSV de dentro do zip; no Linux, o grep separa antes (bem mais rápido que o Python)."""
+    import shutil as sh, subprocess as sp
+    if sh.which("unzip") and sh.which("grep"):
+        g = ["grep", "-a", "-F"] + (["-f", str(arq_padroes)] if arq_padroes else [padrao])
+        un = sp.Popen(["unzip", "-p", str(zipado)], stdout=sp.PIPE)
+        gr = sp.Popen(g, stdin=un.stdout, stdout=sp.PIPE); un.stdout.close()
+        yield from csv.reader(io.TextIOWrapper(gr.stdout, encoding="latin-1", newline=""), delimiter=";", quotechar='"')
+        gr.wait(); un.wait()
+    else:
+        for c in linhas(zipado):
+            if (padrao and padrao.strip(";").strip('"') in c) or arq_padroes:
+                yield c
+
+
 def main():
     arg = dict(a.lstrip("-").split("=", 1) for a in sys.argv[1:] if "=" in a)
     partes = [int(x) for x in arg.get("partes", "0,1,2,3,4,5,6,7,8,9").split(",")]
     tmp = Path(arg.get("pasta") or tempfile.mkdtemp(prefix="cnpj-"))
     tmp.mkdir(parents=True, exist_ok=True)
     mes = ultimo_mes(); url = BASE + mes + "/"
-    print("Base da Receita:", mes)
+    print("Base da Receita:", mes, flush=True)
     cidades = json.loads((AQUI / "dados" / "mapa.json").read_text("utf-8"))
     alvo = {tira_acento(c): c for c in cidades}
     # municípios: código da Receita -> nossa cidade (só MG)
@@ -99,33 +128,34 @@ def main():
     pega(url + "Cnaes.zip", tmp / "Cnaes.zip")
     cnaes = {cod: bonito(d) for cod, d in linhas(tmp / "Cnaes.zip")}
     # 1) estabelecimentos ativos em MG nas nossas cidades
-    est, codigos = {}, None
+    baixa_todos(url, [f"Estabelecimentos{i}.zip" for i in partes] + [f"Empresas{i}.zip" for i in partes] + ["Simples.zip"], tmp)
+    print("arquivos baixados", flush=True)
+    est = {}
     for i in partes:
         arq = tmp / f"Estabelecimentos{i}.zip"
-        print("baixando", arq.name); pega(url + arq.name, arq)
-        for c in linhas(arq):
+        for c in filtra(arq, ';"MG";'):
             if len(c) < 28 or c[19] != "MG" or c[5] != "02":
                 continue
             cid = alvo.get(tira_acento(todos.get(c[20], "")))
-            if not cid:
-                continue
-            est.setdefault(c[0], []).append((cid, c))
+            if cid:
+                est.setdefault(c[0], []).append((cid, c))
         arq.unlink()
-        print("  até agora:", sum(len(v) for v in est.values()), "estabelecimentos ativos nas nossas cidades")
+        print("  parte", i, "até agora:", sum(len(v) for v in est.values()), "estabelecimentos ativos nas nossas cidades", flush=True)
+    pad = tmp / "basicos.txt"
+    pad.write_text("".join(f'"{b}";\n' for b in est), "latin-1")
     # 2) tira MEI
-    pega(url + "Simples.zip", tmp / "Simples.zip")
-    mei = {c[0] for c in linhas(tmp / "Simples.zip") if c[0] in est and len(c) > 4 and c[4] == "S"}
+    mei = {c[0] for c in filtra(tmp / "Simples.zip", arq_padroes=pad) if c and c[0] in est and len(c) > 4 and c[4] == "S"}
     (tmp / "Simples.zip").unlink()
-    print("MEI fora:", len(mei))
+    print("MEI fora:", len(mei), flush=True)
     # 3) razão social e natureza jurídica (empresário individual fica fora)
     razao = {}
     for i in partes:
         arq = tmp / f"Empresas{i}.zip"
-        print("baixando", arq.name); pega(url + arq.name, arq)
-        for c in linhas(arq):
-            if c[0] in est and c[0] not in mei:
+        for c in filtra(arq, arq_padroes=pad):
+            if c and c[0] in est and c[0] not in mei:
                 razao[c[0]] = (c[1], c[2])
         arq.unlink()
+    print("empresas com razão social:", len(razao), flush=True)
     por = {}
     for base, L in est.items():
         if base in mei or base not in razao:

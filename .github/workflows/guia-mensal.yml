@@ -12,7 +12,7 @@ concurrency:
 jobs:
   guia:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 300
     steps:
       - name: Baixar código
         uses: actions/checkout@v4
@@ -21,7 +21,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Montar o guia (Receita Federal, sem MEI e sem empresário individual)
-        run: python guia_cnpj.py --pasta=/tmp/cnpj
+        run: python -u guia_cnpj.py --pasta=/tmp/cnpj
       - name: Guardar o guia no repositório (o site se atualiza sozinho depois)
         run: |
           git config user.name "robo-guia-sariema"
