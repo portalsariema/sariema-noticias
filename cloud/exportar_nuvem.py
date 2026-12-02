@@ -146,10 +146,10 @@ def main():
         if n["capa"].startswith("nuvem-") and not img.salvar(n["capa"], PUB / "img" / "noticias" / n["capa"], ((1280, ""), (560, "-p"))):
             n["capa"] = ""
         if not n["capa"]:
-            import capas
-            n["capa"] = f"arte-{n['slug'][:70]}"
-            capas.capa(n["slug"], n["editoria"], n["cidades"], PUB / "img" / "noticias" / n["capa"])
-            n["credito"] = n.get("credito") or "Arte: Sariema Notícias"
+            # Não gerar mais capas gráficas genéricas automaticamente.
+            # Matérias sem fotografia aprovada ficam sem imagem até revisão editorial.
+            n["capa"] = ""
+            n.pop("credito", None)
     ads = []
     for a in get(base, key, "sariema_anuncios", {"select": "id,empresa,vaga,arte,link,de,ate", "ativo": "is.true", "order": "de.asc"}):  # valor e pagamento nunca saem
         if a["arte"].startswith("nuvem-"):
