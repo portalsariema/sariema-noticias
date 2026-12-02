@@ -688,6 +688,21 @@ def ficha(m, i, raiz):
 NOMES_PAG = {m: M["nome"] for m, M in modulos.MODULOS.items()}
 
 
+def classificados(L):
+    """Sariema Classificados: anúncios da região por tipo; cada um sai do ar sozinho na data marcada (campo "ate")."""
+    tipos = [t for t in modulos.MODULOS["classificados"]["campos"][1][3].split("|")]
+    modelo = zap("Olá! Quero anunciar grátis no Sariema Classificados.\n\nO que é:\nTipo (imóvel, veículo, máquina, animal, serviço ou outro):\nPreço:\nCidade:\nDescrição:\nWhatsApp para contato:\n(mande as fotos aqui na conversa)")
+    atalhos = "".join(f'<a href="#t-{slugar(t)}">{e(t)} <b>{sum(1 for i in L if i.get("tipo") == t)}</b></a>' for t in tipos)
+    blocos = "".join(f'<h2 id="t-{slugar(t)}" class="ctipo">{e(t)}</h2><div class="fichas">{"".join(ficha("classificados", i, "../") for i in L if i.get("tipo") == t)}</div>' for t in tipos if any(i.get("tipo") == t for i in L))
+    vazio = "" if L else '<p class="cvazio">Os primeiros anúncios estão chegando. Seja um deles: anunciar é grátis.</p>'
+    miolo = (f'<section class="sec classif"><div class="caixa"><div class="cab grande"><h1>Sariema Classificados</h1>{pia("Classificados")}</div>'
+             f'<p class="clinha">Compre, venda e troque em Coromandel e região. Imóveis, veículos, máquinas do campo, animais e serviços, direto com quem anuncia.</p>'
+             f'<p><a class="bt cbt" href="{modelo}" target="_blank" rel="noopener">Anuncie grátis pelo WhatsApp</a></p>'
+             f'<nav class="catalhos" aria-label="Tipos de anúncio">{atalhos}</nav>{vazio}{blocos}'
+             f'<p class="regra">O anúncio é de responsabilidade de quem anuncia e sai do ar sozinho na data combinada. A Sariema Notícias não intermedeia negócios: confira o produto e nunca pague adiantado a quem você não conhece.</p></div></section>')
+    pagina("classificados/index.html", "Sariema Classificados", miolo, "Sariema Classificados: compre, venda e troque em Coromandel e região. Imóveis, veículos, máquinas do campo, animais e serviços. Anunciar é grátis.", "../")
+
+
 def paginas_modulos():
     ativos = []
     for m, M in modulos.MODULOS.items():
@@ -695,11 +710,14 @@ def paginas_modulos():
         if MODS.get(m) is False:
             continue
         L = vivos(m)
-        if not L and m != "guia":
+        if not L and m not in ("guia", "classificados"):
             continue
         ativos.append((m, len(L)))
         if m == "guia" and not L:
             guia()
+            continue
+        if m == "classificados":
+            classificados(L)
             continue
         pag = "Anúncio pago." if m in ("guia", "cupons") else "Publicação paga, de responsabilidade de quem assina." if m == "legal" else ""
         vende = f'<a class="bt" href="{zap("Olá! Quero colocar minha empresa no guia comercial.")}" target="_blank" rel="noopener">Cadastrar empresa</a>' if m in ("guia", "cupons", "classificados") else ""
