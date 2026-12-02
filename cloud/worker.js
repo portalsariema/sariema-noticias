@@ -293,14 +293,15 @@ export async function buscaPautas(env, quem, vez = -1) {
 // ---------- publica sozinho a matéria mais relevante (só se a pessoa ligar; assunto delicado e política nunca)
 const OFICIAIS = ["Agência Minas", "Assembleia de Minas"];
 export function legendaAuto(c, titulo) { const v = new Set(), tg = [...(c.cidades || []).slice(0, 3), DEF.editorias[c.editoria], ...(c.tags || []), "Sariema Notícias", "Cerrado Mineiro"].map(x => "#" + String(x || "").split(/\s+/).filter(Boolean).map(p => p[0].toUpperCase() + p.slice(1)).join("").replace(/[^\wÀ-ú]/g, "")).filter(x => x.length > 2 && !v.has(x.toLowerCase()) && v.add(x.toLowerCase())).slice(0, 9).join(" "); return `${c.legenda || `${(c.cidades || [])[0] ? `Mora em ${c.cidades[0]}? Isso é com você.` : "Você já sabia disso?"}\n\n${titulo}\n\n${c.linha || ""}`}\n\nMatéria completa no link da bio.\n\nFonte: ${c.fonte}\n\n${tg}`.replace(/\n{3,}/g, "\n\n").slice(0, 2200); }
-export async function publicaRelevante(env, agora = agoraSP()) {
+export async function publicaRelevante(env, agora = agoraSP(), simular = false) { // simular: só devolve a fila (tela Programação do painel)
   const raiz = env.SUPABASE_URL.replace(/\/$/, ""), H = { apikey: env.SUPABASE_SERVICE_ROLE_KEY, authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY, "content-type": "application/json", prefer: "return=representation" };
   const db = async (c, m = "GET", b, p) => { const r = await fetch(raiz + "/rest/v1/" + c, { method: m, headers: { ...H, ...(p ? { prefer: p } : {}) }, ...(b ? { body: JSON.stringify(b) } : {}) }); if (!r.ok) throw new Aviso("O banco recusou a operação.", 502); const t = await r.text(); return t ? JSON.parse(t) : []; };
   const [x] = await db("sariema_config?id=eq.1&select=dados&limit=1"), cf = x?.dados || {}, w = cf.wcfg?.robo || {}, s = cf.wcfg?.autoshare || {};
-  if (!cf.widgets?.robo || !w.publicar) return null; const h = agora.slice(11, 16); if (h < (w.das || "06:00") || h > (w.as || "22:30")) return null;
+  if (!simular && (!cf.widgets?.robo || !w.publicar)) return null; const h = agora.slice(11, 16); if (!simular && (h < (w.das || "06:00") || h > (w.as || "22:30"))) return null;
   const R = await db("sariema_materias?status=neq.lixeira&select=id,titulo,status,criado_em,conteudo&order=criado_em.desc&limit=150"), min = v => Date.parse(v + ":00Z"), auto = R.filter(n => n.status === "publicado" && n.conteudo?.auto && n.conteudo.data);
-  if (auto.filter(n => n.conteudo.data.slice(0, 10) === agora.slice(0, 10)).length >= Math.min(48, Math.max(1, Number(w.por_dia) || 24)) || auto.some(n => min(agora) - min(n.conteudo.data.slice(0, 16)) < 12 * 6e4)) return null;
-  const ok = R.filter(n => { const c = n.conteudo || {}, tx = n.titulo + " " + (c.linha || "") + " " + (c.corpo || []).map(b => b[1]).join(" "); return n.status === "rascunho" && c.robo && c.reescrita && c.pauta && !c.marcao && !MARCAO.test(tx) && (c.editoria !== "poder" || OFICIAIS.includes(c.fonte)) && !c.ia && (c.estado || /^Prefeitura de/.test(c.fonte || "") || ((c.cidades || []).length && cidadesDe(n.titulo, (c.linha || "") + " " + (c.corpo || []).map(b => b[1]).join(" "), c.fonte).length)) && min(agora) - min(String(c.data || "").slice(0, 16)) < 12 * 36e5; }).sort((a, b) => (!!b.conteudo.capa - !!a.conteudo.capa) || (b.conteudo.pontos || 0) - (a.conteudo.pontos || 0) || String(b.conteudo.data).localeCompare(a.conteudo.data)); // com foto passa na frente; sem foto sai com a arte da Sariema (02/12/2026)
+  if (!simular && (auto.filter(n => n.conteudo.data.slice(0, 10) === agora.slice(0, 10)).length >= Math.min(48, Math.max(1, Number(w.por_dia) || 24)) || auto.some(n => min(agora) - min(n.conteudo.data.slice(0, 16)) < 12 * 6e4))) return null;
+  const ok = R.filter(n => { const c = n.conteudo || {}, tx = n.titulo + " " + (c.linha || "") + " " + (c.corpo || []).map(b => b[1]).join(" "); return n.status === "rascunho" && c.robo && c.reescrita && c.pauta && !c.marcao && !MARCAO.test(tx) && (c.editoria !== "poder" || OFICIAIS.includes(c.fonte)) && !c.ia && (c.estado || /^Prefeitura de/.test(c.fonte || "") || ((c.cidades || []).length && cidadesDe(n.titulo, (c.linha || "") + " " + (c.corpo || []).map(b => b[1]).join(" "), c.fonte).length)) && min(agora) - min(String(c.data || "").slice(0, 16)) < 12 * 36e5; }).sort((a, b) => ((b.conteudo.cidades || []).includes("Coromandel") - (a.conteudo.cidades || []).includes("Coromandel")) || (!!b.conteudo.capa - !!a.conteudo.capa) || (b.conteudo.pontos || 0) - (a.conteudo.pontos || 0) || String(b.conteudo.data).localeCompare(a.conteudo.data)); // com foto passa na frente; sem foto sai com a arte da Sariema (02/12/2026)
+  if (simular) return { ok, auto, w, agora };
   const n = ok[0]; if (!n) return null; const c = { ...n.conteudo, data: agora, auto: true, pauta: false };
   const r = await db(`sariema_materias?id=eq.${n.id}&status=eq.rascunho`, "PATCH", { status: "publicado", conteudo: c, atualizado_em: new Date().toISOString() }); if (!r.length) return null;
   if (cf.widgets?.autoshare && s.automatico) for (const k of ["facebook", "instagram", "story", "story_fb", "reels", "reels_fb"].filter(k => s[k])) { const t = legendaAuto(c, n.titulo); await db("sariema_fila?on_conflict=materia,canal", "POST", { materia: n.id, canal: k, texto: k.startsWith("story") ? "" : k.endsWith("_fb") || k === "facebook" ? t.replace(/\n*Matéria completa no link da bio\.\n*/, "\n\n") : t, arte: "", quem: "robô" }, "resolution=ignore-duplicates,return=minimal"); }
@@ -483,7 +484,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...cab(origem), "access-control-max-age": "86400" } });
     if (!["GET", "POST", "PATCH"].includes(request.method)) return json({ error: "Método não permitido." }, 405);
     const R = request.method, P = url.pathname.replace(/\/+$/, "") || "/";
-    if (P === "/health" && R === "GET") return json({ ok: true, service: "sariema-api", versao: 40 });
+    if (P === "/health" && R === "GET") return json({ ok: true, service: "sariema-api", versao: 41 });
     if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY || !env.SUPABASE_SERVICE_ROLE_KEY || !env.ADMIN_EMAIL) return json({ error: "API ainda não configurada pelo administrador." }, 503);
     const raiz = env.SUPABASE_URL.replace(/\/$/, "");
     if (P === "/entrada" && R === "GET") return json({ url: raiz, anon: env.SUPABASE_ANON_KEY }); // dados públicos para a tela de login
@@ -707,6 +708,20 @@ export default {
       if (mf && R === "PATCH") { const b = await corpo(); if (!UUID.test(mf[1]) || !["pendente", "cancelado", "enviado"].includes(b.status)) throw new Aviso("Pedido inválido."); const [f] = await db(`sariema_fila?id=eq.${mf[1]}&select=*&limit=1`); if (!f) throw new Aviso("Não está na fila.", 404); const repost = b.repostar === true && b.status === "pendente" && f.status === "enviado" && f.canal !== "whatsapp"; if (repost) soDono(); // repostar (ex.: troca da foto da capa): só o dono, depois de apagar o post antigo
         if (!repost && (f.status === "enviado" || f.status === "enviando")) throw new Aviso("Já foi enviado."); if (b.status === "enviado" && f.canal !== "whatsapp") throw new Aviso("Só o WhatsApp é marcado à mão."); const [r] = await db(`sariema_fila?id=eq.${f.id}`, "PATCH", { status: b.status, aviso: repost ? "Repostado; o post anterior era " + f.resultado : "", ...(repost ? { resultado: "" } : {}), tentativas: 0, atualizado_em: new Date().toISOString() }); await anota(repost ? "repostou nas redes" : "fila: " + b.status, f.canal); return json(r); }
       if (P === "/api/atualizar" && R === "POST") { soDono(); if (!env.GITHUB_DISPARO) throw new Aviso("Falta o segredo GITHUB_DISPARO no Worker. Sem ele, o site se atualiza sozinho de tempos em tempos.", 503); if (!await dispara(env)) throw new Aviso("O GitHub recusou o pedido.", 502); await anota("atualizou o site"); return json({ ok: true }); }
+      if (P === "/api/programacao" && R === "GET") { // o que o robô vai publicar e quando (previsão), Coromandel primeiro
+        const r = await publicaRelevante(env, agoraSP(), true); if (!r) return json({ itens: [] });
+        const { ok, auto, w, agora } = r, passo = 12, das = w.das || "06:00", as = w.as || "22:30", limite = Math.min(48, Math.max(1, Number(w.por_dia) || 24));
+        const ms = v => Date.parse(v + ":00Z"), fmt = t => new Date(t).toISOString().slice(0, 16), ult = auto.map(n => n.conteudo.data.slice(0, 16)).sort().pop();
+        let t = Math.max(ms(agora.slice(0, 16)), ult ? ms(ult) + passo * 6e4 : 0); const hoje = {}; auto.forEach(n => { const d = n.conteudo.data.slice(0, 10); hoje[d] = (hoje[d] || 0) + 1; });
+        const itens = [];
+        for (const n of ok.slice(0, 60)) {
+          for (let g = 0; g < 400; g++) { const f = fmt(t), d = f.slice(0, 10), hh = f.slice(11, 16); if (hh < das) { t = ms(d + "T" + das); continue; } if (hh > as || (hoje[d] || 0) >= limite) { t = ms(d + "T" + das) + 864e5; continue; } break; }
+          const f = fmt(t), d = f.slice(0, 10); hoje[d] = (hoje[d] || 0) + 1;
+          itens.push({ quando: f, titulo: n.titulo, cidades: n.conteudo.cidades || [], editoria: n.conteudo.editoria, foto: !!n.conteudo.capa });
+          t += passo * 6e4;
+        }
+        return json({ agora, intervalo_min: passo, limite_dia: limite, janela: [das, as], itens });
+      }
       if (P === "/api/fila/rodar" && R === "POST") { soDono(); return json(await rodarFila(env)); }
 
       // ---------- painel do leitor
