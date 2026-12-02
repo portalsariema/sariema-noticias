@@ -242,7 +242,12 @@ def criar(m, rascunho=False):
         x = next(q for q in L if q["slug"] == n["slug"])
         # Use a fotografia real da página consultada, seja fonte oficial ou veículo jornalístico.
         # Se a fonte não oferecer foto editorial válida, publique sem imagem em vez de inventar uma.
-        im = foto_fonte(paginas.get(p["link"], ""), p["link"])
+        im, link_foto = None, ""
+        for l in links:
+            im = foto_fonte(paginas.get(l, ""), l)
+            if im:
+                link_foto = l
+                break
         nome = f"{x['slug']}-r"
         if im:
             from PIL import Image
@@ -250,7 +255,7 @@ def criar(m, rascunho=False):
                 c = im.copy()
                 c.thumbnail((larg, larg * 2), Image.LANCZOS)
                 c.save(painel.PUB / "img" / "noticias" / f"{nome}{suf}.webp", quality=82)
-            x.update(capa=nome, credito=f"Foto: {p['fonte']}")
+            x.update(capa=nome, credito=f"Foto: {p['fonte']}", foto_origem=link_foto)
         else:
             x.update(capa="", credito="")
         x.update(robo=True, links=links)
