@@ -135,7 +135,8 @@ jobs:
         if: steps.mudou.outputs.sim == '1' && hashFiles('cotacoes.py') != ''
         continue-on-error: true
         timeout-minutes: 3
-        run: python cotacoes.py publico/dados || curl -fsS -o publico/dados/cotacoes.json https://sariema.com.br/dados/cotacoes.json || true      - name: Preparar site estático
+        run: python cotacoes.py publico/dados || curl -fsS -o publico/dados/cotacoes.json https://sariema.com.br/dados/cotacoes.json || true
+      - name: Preparar site estático
         if: steps.mudou.outputs.sim == '1'
         uses: actions/upload-pages-artifact@v3
         with:
