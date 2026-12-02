@@ -54,6 +54,16 @@ def checar():
             erros.append("API do painel sem resposta certa")
     except Exception as e:
         erros.append(f"API do painel não respondeu: {e}")
+    try:  # robô de matérias: no horário de trabalho, não pode passar 3 horas sem publicar
+        st, b = pega(API + "/publico/robo-status", {"Origin": "https://sariema-painel.pages.dev"})
+        r = json.loads(b)
+        if r.get("robo_ligado") and r.get("publicar"):
+            h = int(r["agora"][11:13]); ult = r.get("ultima_publicacao_auto")
+            horas = (datetime.fromisoformat(r["agora"][:16]) - datetime.fromisoformat(ult[:16])).total_seconds() / 3600 if ult else 99
+            if 9 <= h <= 22 and horas > 3:
+                erros.append(f"Robô de matérias sem publicar há {horas:.0f} h. Hoje: {r['pautas_hoje']} pautas, {r['reescritas_hoje']} reescritas pela IA, {r['com_capa_hoje']} com capa; prontas paradas: {r['prontas_nao_publicadas']} {r.get('motivos')}; IA ligada: {r.get('ia')}")
+    except Exception as e:
+        print("robo-status indisponível (cole o worker v38):", e)
     if TK:
         try:
             runs = [r for r in gh("/actions/workflows/deploy-pages.yml/runs?per_page=6")["workflow_runs"] if r["status"] == "completed"]
