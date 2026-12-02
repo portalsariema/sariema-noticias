@@ -127,21 +127,30 @@
     let ja; try { ja = localStorage.getItem(k); } catch {} if (ja) manda("/publico/voto?enquete=" + q.dataset.enq).then(mostra).catch(() => {}); });
   $$("form.recado").forEach(f => f.onsubmit = async e => { e.preventDefault(); const b = $("button", f), p = $("[role=status]", f); b.disabled = true; try { await manda("/publico/recado", { tipo: f.dataset.tipo, materia: f.dataset.mat, nome: f.nome.value, contato: f.contato.value, texto: f.texto ? f.texto.value : "", site: f.site.value, aceite: f.aceite.checked }); f.reset(); p.textContent = "Recebido. A redação vai ler."; } catch (x) { p.textContent = x.message; } b.disabled = false; });
 
-  // guia comercial por cidade: busca e filtro por ramo, sem recarregar
+  // guia comercial: busca grande da página inicial do guia
+  const gh = $(".ghero"); if (gh) gh.onsubmit = ev => { ev.preventDefault(); location.href = gh.c.value + "/#q=" + encodeURIComponent(gh.q.value.trim()); };
+  // guia comercial por cidade: busca enquanto digita, ramos com ícone, cartões e link que guarda a busca (#q=...&r=...)
   const gA = $("#guiaApp"); if (gA) (async () => {
-    const R = JSON.parse(gA.dataset.ramos || "[]"), cid = gA.dataset.cidade || "", lst = $(".glista", gA), mais = $(".gmais", gA), bus = $("input", gA); let L = [], ramo = "", q = "", ate = 60;
-    try { L = await (await fetch(gA.dataset.src)).json(); } catch (e) { lst.textContent = "Não carregou agora. Tente de novo."; return; }
-    const sem = t => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-    L.forEach(x => x.q = sem([x.n, x.a, x.e, x.b].join(" ")));
+    const R = JSON.parse(gA.dataset.ramos || "[]"), ICO = JSON.parse(gA.dataset.icones || "{}"), cid = gA.dataset.cidade || "", lst = $(".glista", gA), mais = $(".gmais", gA), bus = $("input", gA), conta = $(".gconta", gA);
+    const H = new URLSearchParams(location.hash.slice(1)); let L = [], ramo = H.get("r") || "", q = H.get("q") || "", ate = 40;
+    bus.value = q; lst.replaceChildren(el("li", { className: "gitem", textContent: "Carregando as empresas de " + cid + "..." }));
+    try { L = await (await fetch(gA.dataset.src)).json(); } catch (e) { lst.replaceChildren(el("li", { textContent: "Não carregou agora. Tente de novo." })); return; }
+    const sem = t => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), CORES = ["#0b5233", "#d93a20", "#1b7fb3", "#9a6b00", "#6e40c9", "#2e7d32", "#c2185b", "#455a64"];
+    L.forEach(x => x.q = sem([x.n, x.a, x.e, x.b, R[x.r]].join(" ")));
+    const marca = () => $$(".gramos button", gA).forEach(b => b.classList.toggle("on", b.dataset.r === ramo));
+    const grava = () => history.replaceState(null, "", "#" + new URLSearchParams(Object.entries({ q, r: ramo }).filter(([, v]) => v)).toString());
+    const cartao = x => { const li = el("li", { className: "gitem" }), ini = (x.n.match(/[A-Za-zÀ-ú0-9]/) || ["?"])[0].toUpperCase(), av = el("span", { className: "gav", textContent: ini, title: R[x.r] }), mapa = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent([x.n, x.e, x.b, cid, "MG"].filter(Boolean).join(", "));
+      av.style.background = CORES[x.r % CORES.length]; const tx = el("div", { className: "gtx" }, el("b", { textContent: x.n }), el("small", { textContent: (ICO[R[x.r]] || "") + " " + [R[x.r], x.a].filter(Boolean).join(" · ") }), el("span", { textContent: [x.e, x.b].filter(Boolean).join(" · ") }));
+      const ac = el("div", { className: "gac" }); if (x.t) ac.append(el("a", { className: "gbt", href: "tel:" + x.t.replace(/\D/g, ""), textContent: "☎ Ligar" })); ac.append(el("a", { className: "gbt oco", href: mapa, target: "_blank", rel: "noopener", textContent: "📍 Ver no mapa" }));
+      li.append(av, tx, ac); return li; };
     const mostra = () => { const ws = sem(q).split(/\s+/).filter(Boolean), F = L.filter(x => (ramo === "" || String(x.r) === ramo) && ws.every(w => x.q.includes(w)));
-      lst.replaceChildren(...F.slice(0, ate).map(x => { const li = el("li", { className: "gitem" }), mapa = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent([x.n, x.e, x.b, cid, "MG"].filter(Boolean).join(", "));
-        li.append(el("b", { textContent: x.n }), el("small", { textContent: [R[x.r], x.a].filter(Boolean).join(" · ") }), el("span", { textContent: [x.e, x.b].filter(Boolean).join(" · ") }));
-        const ac = el("span", { className: "gac" }); if (x.t) ac.append(el("a", { href: "tel:" + x.t.replace(/\D/g, ""), textContent: "☎ " + x.t })); ac.append(el("a", { href: mapa, target: "_blank", rel: "noopener", textContent: "Ver no mapa" })); li.append(ac); return li; }));
-      if (!F.length) lst.replaceChildren(el("li", { textContent: "Nada encontrado. Tente outra palavra." })); mais.hidden = F.length <= ate; };
-    bus.oninput = () => { q = bus.value; ate = 60; mostra(); };
-    $$(".gramos button", gA).forEach(b => b.onclick = () => { $$(".gramos button", gA).forEach(x => x.classList.toggle("on", x === b)); ramo = b.dataset.r; ate = 60; mostra(); });
-    mais.onclick = () => { ate += 60; mostra(); }; mostra();
+      conta.textContent = F.length ? `${F.length.toLocaleString("pt-BR")} ${F.length === 1 ? "empresa" : "empresas"}${ramo ? " em " + R[+ramo] : ""}${q ? ` com "${q}"` : ""}` : "";
+      lst.replaceChildren(...(F.length ? F.slice(0, ate).map(cartao) : [el("li", { className: "gitem", textContent: "Nada encontrado. Tente outra palavra ou escolha outro ramo." })])); mais.hidden = F.length <= ate; marca(); grava(); };
+    let tm; bus.oninput = () => { clearTimeout(tm); tm = setTimeout(() => { q = bus.value.trim(); ate = 40; mostra(); }, 150); };
+    $$(".gramos button", gA).forEach(b => b.onclick = () => { ramo = b.dataset.r; ate = 40; mostra(); bus.focus({ preventScroll: true }); });
+    mais.onclick = () => { ate += 40; mostra(); }; mostra();
   })();
+
   // contagem de visitas: só o nome da página, sem cookie e sem identificar o leitor
   const origem = () => { const u = (new URLSearchParams(location.search).get("utm_source") || "").toLowerCase(); let r = ""; try { r = document.referrer ? new URL(document.referrer).hostname.toLowerCase() : ""; } catch (e) {} const t = u + " " + r;
     if (/instagram|^ig\b/.test(t)) return "instagram"; if (/facebook|fb\.|\bfb\b/.test(t)) return "facebook"; if (/whatsapp|wa\.me/.test(t)) return "whatsapp"; if (/google|bing|yahoo|duckduckgo/.test(t)) return "google"; if (/tiktok/.test(t)) return "tiktok"; if (/youtube|youtu\.be/.test(t)) return "youtube";

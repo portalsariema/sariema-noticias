@@ -627,6 +627,7 @@ def guia(pagos=()):
     if not ix.exists():
         return guia_vazio()
     I = json.loads(ix.read_text("utf-8")); R = I["ramos"]; mes = I["mes"][5:7] + "/" + I["mes"][:4]
+    ICO = {"Comer e beber": "🍽️", "Mercados e padarias": "🛒", "Saúde": "💊", "Campo e agro": "🌾", "Carro e moto": "🚗", "Casa e construção": "🏠", "Moda e beleza": "💇", "Lojas": "🛍️", "Educação": "🎓", "Hospedagem": "🛏️", "Lazer e cultura": "🎉", "Transporte": "🚚", "Imóveis": "🔑", "Bancos e finanças": "🏦", "Tecnologia": "💻", "Atacado e distribuição": "📦", "Indústria": "🏭", "Serviços": "🛠️", "Outros": "📍"}
     cads = zap("Olá! Quero cadastrar ou atualizar minha empresa no Guia Comercial da Sariema.\n\nNome da empresa:\nCidade:\nRamo:\nEndereço:\nWhatsApp:\nHorário:")
     fonte = f'<p class="regra">Empresas ativas no Cadastro Nacional da Pessoa Jurídica (Receita Federal, dados abertos de {mes}). Não listamos MEI nem empresário individual, para proteger o endereço e o nome das pessoas. Achou um erro ou é o dono? <a href="{cads}" target="_blank" rel="noopener">Atualize grátis pelo WhatsApp</a>. Quer aparecer em destaque? <a href="../anuncie/">Anuncie</a>.</p>'
     ordem = sorted(I["cidades"].items(), key=lambda kv: (kv[0] != "Coromandel", -kv[1]["n"]))
@@ -635,17 +636,19 @@ def guia(pagos=()):
             continue
         sl = slugar(cid); pasta = PUB / "guia" / sl; pasta.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(AQUI / "dados" / "guia" / f"{sl}.json", pasta / "dados.json")
-        chips = '<button type="button" class="on" data-r="">Todos <b>%d</b></button>' % v["n"] + "".join('<button type="button" data-r="%s">%s <b>%d</b></button>' % (k, e(R[int(k)]), n) for k, n in sorted(v["ramos"].items(), key=lambda kv: -kv[1]))
+        chips = '<button type="button" class="on" data-r=""><i>🔎</i><span>Tudo</span><b>%d</b></button>' % v["n"] + "".join('<button type="button" data-r="%s"><i>%s</i><span>%s</span><b>%d</b></button>' % (k, ICO.get(R[int(k)], "📍"), e(R[int(k)]), n) for k, n in sorted(v["ramos"].items(), key=lambda kv: -kv[1]))
         dest = [i for i in pagos if i.get("cidade") == cid]
         topo = f'<h2 class="ctipo">Em destaque</h2><div class="fichas">{"".join(ficha("guia", i, "../../") for i in dest)}</div>' if dest else ""
         pagina(f"guia/{sl}/index.html", f"Guia comercial de {cid}",
                f'<section class="sec guiac"><div class="caixa"><div class="cab grande"><h1>Guia comercial de {e(cid)}</h1>{pia("Guia comercial")}</div>'
-               f'<p class="clinha">{v["n"]:,} empresas de {e(cid)}: endereço, telefone e ramo. Busque pelo nome ou escolha o ramo.</p>'.replace(",", ".") +
+               f'<p class="clinha">{format(v["n"], ",").replace(",", ".")} empresas de {e(cid)}: endereço, telefone e ramo. Busque pelo nome ou escolha o ramo.</p>' +
                f'<p><a class="bt cbt" href="{cads}" target="_blank" rel="noopener">Cadastre ou atualize sua empresa grátis</a> <a class="bt oco" href="../">Outras cidades</a></p>{topo}'
-               f'<div id="guiaApp" data-src="dados.json" data-ramos="{e(json.dumps(R, ensure_ascii=False))}" data-cidade="{e(cid)}"><input type="search" placeholder="Procurar empresa, produto ou rua em {e(cid)}" aria-label="Procurar no guia"><nav class="catalhos gramos">{chips}</nav><ol class="glista"></ol><button type="button" class="bt oco gmais" hidden>Ver mais</button></div>{fonte}</div></section>',
+               f'<div id="guiaApp" data-src="dados.json" data-ramos="{e(json.dumps(R, ensure_ascii=False))}" data-icones="{e(json.dumps(ICO, ensure_ascii=False))}" data-cidade="{e(cid)}"><div class="gbusca"><input type="search" placeholder="O que você procura em {e(cid)}? Ex.: farmácia, pizza, oficina" aria-label="Procurar no guia"></div><nav class="gramos" aria-label="Ramos">{chips}</nav><p class="gconta" role="status"></p><ol class="glista"></ol><button type="button" class="bt oco gmais" hidden>Ver mais</button></div>{fonte}</div></section>',
                f"Guia comercial de {cid}: {v['n']} empresas com endereço, telefone e ramo. Restaurantes, farmácias, mercados, oficinas, lojas e serviços.", "../../")
     lista = "".join(f'<a class="cartao" href="{slugar(c)}/"><b>{e(c)}</b><span>{v["n"]:,} empresas</span><i>Abrir</i></a>'.replace(",", ".") for c, v in ordem if v["n"])
-    pagina("guia/index.html", "Guia comercial", f'<section class="sec"><div class="caixa"><div class="cab grande"><h1>Guia comercial</h1>{pia("Guia comercial")}</div><p class="abre-guia">As empresas das {sum(1 for _, v in ordem if v["n"])} cidades do Alto Paranaíba, Triângulo e Noroeste, com endereço, telefone e ramo. Escolha a sua cidade.</p><p><a class="bt cbt" href="{cads}" target="_blank" rel="noopener">Cadastre ou atualize sua empresa grátis</a></p><div class="quatro larga cartoes" id="guia">{lista}</div>{fonte}</div></section>', "Guia comercial das cidades do Alto Paranaíba, Triângulo Mineiro e Noroeste de Minas: empresas com endereço, telefone e ramo.", "../")
+    opcoes = "".join(f'<option value="{slugar(c)}">{e(c)}</option>' for c, v in ordem if v["n"])
+    lista = f'<form class="ghero"><h2>O que você procura?</h2><div><input name="q" type="search" placeholder="Farmácia, pizzaria, oficina, material de construção..." aria-label="O que você procura"><select name="c" aria-label="Cidade">{opcoes}</select><button class="bt" type="submit">Buscar</button></div></form><h2 class="ctipo">Escolha a cidade</h2><div class="quatro larga cartoes" id="guia">{lista}</div>'
+    pagina("guia/index.html", "Guia comercial", f'<section class="sec"><div class="caixa"><div class="cab grande"><h1>Guia comercial</h1>{pia("Guia comercial")}</div><p class="abre-guia">As empresas das {sum(1 for _, v in ordem if v["n"])} cidades do Alto Paranaíba, Triângulo e Noroeste, com endereço, telefone e ramo. Escolha a sua cidade.</p><p><a class="bt cbt" href="{cads}" target="_blank" rel="noopener">Cadastre ou atualize sua empresa grátis</a></p>{lista}{fonte}</div></section>', "Guia comercial das cidades do Alto Paranaíba, Triângulo Mineiro e Noroeste de Minas: empresas com endereço, telefone e ramo.", "../")
 
 
 def guia_vazio():
