@@ -92,6 +92,41 @@ def slug(t):
 
 # ---------- voz ----------
 DIG = lambda n: " ".join("zero um dois três quatro cinco meia sete oito nove".split()[int(c)] for c in n)  # rodovia: dígito por dígito (BR três, cinco, dois; o 6 é "meia": BR três, meia, cinco)
+# pronúncia de rádio (02/12/2026): siglas como as rádios e TVs falam; o que não estiver aqui e for sigla é soletrado e anotado em SIGLAS_NOVAS
+SIGLAS = {"SUS": "Sus", "INSS": "i ene esse esse", "IBGE": "i bê gê é", "IPVA": "i pê vê á", "IPTU": "i pê tê u", "ENEM": "Enêm", "SAMU": "Samu", "UPA": "Upa",
+    "UBS": "u bê esse", "CAPS": "Cáps", "PMMG": "Polícia Militar de Minas", "PCMG": "Polícia Civil de Minas", "CBMMG": "Corpo de Bombeiros de Minas", "DETRAN": "Detrã",
+    "STF": "esse tê éfe", "STJ": "esse tê jota", "TSE": "tê esse é", "TRE": "tê érre é", "TJMG": "Tribunal de Justiça de Minas", "ALMG": "Assembleia de Minas", "MPF": "eme pê éfe",
+    "CPI": "cê pê i", "ONG": "ônge", "PIX": "Píks", "CPF": "cê pê éfe", "CNPJ": "cê ene pê jota", "CNH": "cê ene agá", "IML": "i eme éle", "BO": "boletim de ocorrência",
+    "UFU": "u éfe u", "UFV": "u éfe vê", "UFTM": "u éfe tê eme", "IFTM": "i éfe tê eme", "UNIPAM": "Unipãm", "CDL": "cê dê éle", "SEBRAE": "Sebrái", "SENAI": "Senái",
+    "SENAR": "Senár", "SESC": "Sésqui", "SESI": "Sési", "FIEMG": "Fiêmgui", "FAEMG": "Faêmgui", "IMA": "i eme á", "MAPA": "Ministério da Agricultura", "CONAB": "Conábi",
+    "CEPEA": "Cepéia", "ESALQ": "Esálqui", "USP": "u esse pê", "EPAMIG": "Epamígui", "COPASA": "Copása", "CEMIG": "Cemígui", "ANEEL": "Aneéu", "ANP": "a ene pê",
+    "CISALP": "Cisálpi", "CISTRI": "Cístri", "CISPAR": "Cispár", "AMAPAR": "Amapár", "AMM": "Associação Mineira de Municípios", "UTI": "u tê i", "OAB": "ó á bê",
+    "PL": "pê éle", "PT": "pê tê", "MDB": "eme dê bê", "PSD": "pê esse dê", "PSDB": "pê esse dê bê", "PP": "pê pê", "PSB": "pê esse bê", "PDT": "pê dê tê", "PRD": "pê érre dê",
+    "COVID": "Cóvid", "IPCA": "i pê cê á", "PIB": "Píbi", "FGTS": "éfe gê tê esse", "CLT": "cê éle tê", "MEI": "Mêi", "ICMS": "i cê eme esse", "ISS": "i esse esse", "ECA": "Éca",
+    "BR": "bê érre", "SP": "São Paulo", "MG": "Minas Gerais", "GO": "Goiás", "DF": "Distrito Federal", "EUA": "Estados Unidos", "ONU": "Onú", "TV": "tê vê", "PC": "Polícia Civil"}
+LETRA = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", ["á", "bê", "cê", "dê", "é", "éfe", "gê", "agá", "i", "jota", "cá", "éle", "eme", "ene", "ó", "pê", "quê", "érre", "esse", "tê", "u", "vê", "dáblio", "xis", "ípsilon", "zê"]))
+SIGLAS_NOVAS = set()
+
+
+def _sigla(m):
+    w = m[0]
+    if w in SIGLAS:
+        return SIGLAS[w]
+    if w.upper() in SIGLAS and w[:1].isupper():
+        return SIGLAS[w.upper()]
+    if len(w) <= 5 and w.isupper() and w.isalpha():
+        SIGLAS_NOVAS.add(w)
+        return " ".join(LETRA.get(c, c) for c in w)
+    return w
+
+
+PRONUNCIA = [
+    (r"\b(\d{1,2})h(\d{2})\b", lambda m: f"{int(m[1])} e {m[2]}" if m[2] != "00" else f"{int(m[1])} horas"), (r"\b(\d{1,2})h\b", lambda m: f"{int(m[1])} hora" + ("" if int(m[1]) == 1 else "s")),
+    (r"\bkm/h\b", "quilômetros por hora"), (r"(\d)\s*°\s*C\b", r"\1 graus"), (r"(\d)\s*%", r"\1 por cento"), (r"\bR\$\s*([\d.,]+)\s*mil\b", r"\1 mil reais"),
+    (r"\bR\$\s*([\d.,]+)\s*bi\b", r"\1 bilhões de reais"), (r"\bAv\.\s", "avenida "), (r"\bDr\.\s", "doutor "), (r"\bDra\.\s", "doutora "), (r"\bSr\.\s", "senhor "),
+    (r"\bSra\.\s", "senhora "), (r"\bProf\.\s", "professor "), (r"\bPe\.\s", "padre "), (r"\bLtda\.?", "limitada"), (r"#(\w+)", r"\1"), (r"https?://\S+", ""),
+]
+
 TROCAS = [
     (r"\bCoromandel\b", "Koromandéu"), (r"\bDER-MG\b", "dê é érre, eme gê"), (r"\bDER\b", "dê é érre"),
     (r"\bDNIT\b", "Dênite"), (r"\bEMATER\b|\bEmater\b", "Émáter"), (r"sariema\.com\.br", "sariema ponto com ponto bê érre"), (r"-MG\b", " eme gê"), (r"\bPRF\b", "pê érre éfe"), (r"\bPM\b", "pê eme"), (r"\bMPMG\b", "Ministério Público de Minas"),
@@ -102,9 +137,12 @@ TROCAS = [
 
 
 def falar_texto(t):
-    for a, b in TROCAS:
+    for a, b in PRONUNCIA:
         t = re.sub(a, b, t)
-    return t.strip(" ,")
+    for a, b in TROCAS:  # as trocas da casa (Koromandéu, Dênite, BR três meia cinco...) vêm antes das siglas
+        t = re.sub(a, b, t)
+    t = re.sub(r"\b[A-ZÁÉÍÓÚÂÊÔÃÕÇ]{2,6}\b|\b(?:Covid|Pix|Enem|Samu|Sebrae|Senai|Cepea|Esalq|Epamig|Cisalp|Cistri)\b", _sigla, t)
+    return re.sub(r"\s+", " ", t).strip(" ,")
 
 
 async def _tts(texto, arq, voz, tom):
