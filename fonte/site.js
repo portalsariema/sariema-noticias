@@ -127,6 +127,21 @@
     let ja; try { ja = localStorage.getItem(k); } catch {} if (ja) manda("/publico/voto?enquete=" + q.dataset.enq).then(mostra).catch(() => {}); });
   $$("form.recado").forEach(f => f.onsubmit = async e => { e.preventDefault(); const b = $("button", f), p = $("[role=status]", f); b.disabled = true; try { await manda("/publico/recado", { tipo: f.dataset.tipo, materia: f.dataset.mat, nome: f.nome.value, contato: f.contato.value, texto: f.texto ? f.texto.value : "", site: f.site.value, aceite: f.aceite.checked }); f.reset(); p.textContent = "Recebido. A redação vai ler."; } catch (x) { p.textContent = x.message; } b.disabled = false; });
 
+  // guia comercial por cidade: busca e filtro por ramo, sem recarregar
+  const gA = $("#guiaApp"); if (gA) (async () => {
+    const R = JSON.parse(gA.dataset.ramos || "[]"), cid = gA.dataset.cidade || "", lst = $(".glista", gA), mais = $(".gmais", gA), bus = $("input", gA); let L = [], ramo = "", q = "", ate = 60;
+    try { L = await (await fetch(gA.dataset.src)).json(); } catch (e) { lst.textContent = "Não carregou agora. Tente de novo."; return; }
+    const sem = t => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    L.forEach(x => x.q = sem([x.n, x.a, x.e, x.b].join(" ")));
+    const mostra = () => { const ws = sem(q).split(/\s+/).filter(Boolean), F = L.filter(x => (ramo === "" || String(x.r) === ramo) && ws.every(w => x.q.includes(w)));
+      lst.replaceChildren(...F.slice(0, ate).map(x => { const li = el("li", { className: "gitem" }), mapa = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent([x.n, x.e, x.b, cid, "MG"].filter(Boolean).join(", "));
+        li.append(el("b", { textContent: x.n }), el("small", { textContent: [R[x.r], x.a].filter(Boolean).join(" · ") }), el("span", { textContent: [x.e, x.b].filter(Boolean).join(" · ") }));
+        const ac = el("span", { className: "gac" }); if (x.t) ac.append(el("a", { href: "tel:" + x.t.replace(/\D/g, ""), textContent: "☎ " + x.t })); ac.append(el("a", { href: mapa, target: "_blank", rel: "noopener", textContent: "Ver no mapa" })); li.append(ac); return li; }));
+      if (!F.length) lst.replaceChildren(el("li", { textContent: "Nada encontrado. Tente outra palavra." })); mais.hidden = F.length <= ate; };
+    bus.oninput = () => { q = bus.value; ate = 60; mostra(); };
+    $$(".gramos button", gA).forEach(b => b.onclick = () => { $$(".gramos button", gA).forEach(x => x.classList.toggle("on", x === b)); ramo = b.dataset.r; ate = 60; mostra(); });
+    mais.onclick = () => { ate += 60; mostra(); }; mostra();
+  })();
   // contagem de visitas: só o nome da página, sem cookie e sem identificar o leitor
   const origem = () => { const u = (new URLSearchParams(location.search).get("utm_source") || "").toLowerCase(); let r = ""; try { r = document.referrer ? new URL(document.referrer).hostname.toLowerCase() : ""; } catch (e) {} const t = u + " " + r;
     if (/instagram|^ig\b/.test(t)) return "instagram"; if (/facebook|fb\.|\bfb\b/.test(t)) return "facebook"; if (/whatsapp|wa\.me/.test(t)) return "whatsapp"; if (/google|bing|yahoo|duckduckgo/.test(t)) return "google"; if (/tiktok/.test(t)) return "tiktok"; if (/youtube|youtu\.be/.test(t)) return "youtube";

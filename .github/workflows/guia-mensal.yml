@@ -1,0 +1,37 @@
+name: Guia comercial (dados abertos do CNPJ)
+on:
+  schedule:
+    - cron: "40 6 12 * *"   # dia 12 de cada mês, 3h40 de Brasília (a Receita publica a base do mês por volta do dia 10)
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: guia
+  cancel-in-progress: false
+jobs:
+  guia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Montar o guia (Receita Federal, sem MEI e sem empresário individual)
+        run: python guia_cnpj.py --pasta=/tmp/cnpj
+      - name: Guardar o guia no repositório (o site se atualiza sozinho depois)
+        run: |
+          git config user.name "robo-guia-sariema"
+          git config user.email "robo-guia@users.noreply.github.com"
+          git add dados/guia
+          if git diff --cached --quiet; then echo "Nada mudou."; exit 0; fi
+          git commit -m "Guia comercial: dados do CNPJ do mês"
+          git pull --rebase origin main
+          git push origin HEAD:main
+      - name: Pedir a atualização do site
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run deploy-pages.yml --ref main

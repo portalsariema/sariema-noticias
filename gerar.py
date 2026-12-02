@@ -620,7 +620,35 @@ def anuncie():
     pagina("anuncie/index.html", "Anuncie", m, "Formatos e pacotes de publicidade.", "../")
 
 
-def guia():
+def guia(pagos=()):
+    """Guia comercial por cidade: empresas ativas do CNPJ (Receita Federal, dados abertos; sem MEI e sem empresário individual),
+    os anunciantes pagos em destaque no topo e o cadastro grátis pelo WhatsApp. Os dados vêm do guia_cnpj.py (1 vez por mês)."""
+    ix = AQUI / "dados" / "guia" / "indice.json"
+    if not ix.exists():
+        return guia_vazio()
+    I = json.loads(ix.read_text("utf-8")); R = I["ramos"]; mes = I["mes"][5:7] + "/" + I["mes"][:4]
+    cads = zap("Olá! Quero cadastrar ou atualizar minha empresa no Guia Comercial da Sariema.\n\nNome da empresa:\nCidade:\nRamo:\nEndereço:\nWhatsApp:\nHorário:")
+    fonte = f'<p class="regra">Empresas ativas no Cadastro Nacional da Pessoa Jurídica (Receita Federal, dados abertos de {mes}). Não listamos MEI nem empresário individual, para proteger o endereço e o nome das pessoas. Achou um erro ou é o dono? <a href="{cads}" target="_blank" rel="noopener">Atualize grátis pelo WhatsApp</a>. Quer aparecer em destaque? <a href="../anuncie/">Anuncie</a>.</p>'
+    ordem = sorted(I["cidades"].items(), key=lambda kv: (kv[0] != "Coromandel", -kv[1]["n"]))
+    for cid, v in ordem:
+        if not v["n"]:
+            continue
+        sl = slugar(cid); pasta = PUB / "guia" / sl; pasta.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(AQUI / "dados" / "guia" / f"{sl}.json", pasta / "dados.json")
+        chips = '<button type="button" class="on" data-r="">Todos <b>%d</b></button>' % v["n"] + "".join('<button type="button" data-r="%s">%s <b>%d</b></button>' % (k, e(R[int(k)]), n) for k, n in sorted(v["ramos"].items(), key=lambda kv: -kv[1]))
+        dest = [i for i in pagos if i.get("cidade") == cid]
+        topo = f'<h2 class="ctipo">Em destaque</h2><div class="fichas">{"".join(ficha("guia", i, "../../") for i in dest)}</div>' if dest else ""
+        pagina(f"guia/{sl}/index.html", f"Guia comercial de {cid}",
+               f'<section class="sec guiac"><div class="caixa"><div class="cab grande"><h1>Guia comercial de {e(cid)}</h1>{pia("Guia comercial")}</div>'
+               f'<p class="clinha">{v["n"]:,} empresas de {e(cid)}: endereço, telefone e ramo. Busque pelo nome ou escolha o ramo.</p>'.replace(",", ".") +
+               f'<p><a class="bt cbt" href="{cads}" target="_blank" rel="noopener">Cadastre ou atualize sua empresa grátis</a> <a class="bt oco" href="../">Outras cidades</a></p>{topo}'
+               f'<div id="guiaApp" data-src="dados.json" data-ramos="{e(json.dumps(R, ensure_ascii=False))}" data-cidade="{e(cid)}"><input type="search" placeholder="Procurar empresa, produto ou rua em {e(cid)}" aria-label="Procurar no guia"><nav class="catalhos gramos">{chips}</nav><ol class="glista"></ol><button type="button" class="bt oco gmais" hidden>Ver mais</button></div>{fonte}</div></section>',
+               f"Guia comercial de {cid}: {v['n']} empresas com endereço, telefone e ramo. Restaurantes, farmácias, mercados, oficinas, lojas e serviços.", "../../")
+    lista = "".join(f'<a class="cartao" href="{slugar(c)}/"><b>{e(c)}</b><span>{v["n"]:,} empresas</span><i>Abrir</i></a>'.replace(",", ".") for c, v in ordem if v["n"])
+    pagina("guia/index.html", "Guia comercial", f'<section class="sec"><div class="caixa"><div class="cab grande"><h1>Guia comercial</h1>{pia("Guia comercial")}</div><p class="abre-guia">As empresas das {sum(1 for _, v in ordem if v["n"])} cidades do Alto Paranaíba, Triângulo e Noroeste, com endereço, telefone e ramo. Escolha a sua cidade.</p><p><a class="bt cbt" href="{cads}" target="_blank" rel="noopener">Cadastre ou atualize sua empresa grátis</a></p><div class="quatro larga cartoes" id="guia">{lista}</div>{fonte}</div></section>', "Guia comercial das cidades do Alto Paranaíba, Triângulo Mineiro e Noroeste de Minas: empresas com endereço, telefone e ramo.", "../")
+
+
+def guia_vazio():
     cats = ["Comer e beber", "Saúde", "Casa e construção", "Carro e moto", "Campo", "Moda e beleza", "Serviços", "Lazer"]
     c = "".join(f'<a class="cartao" href="{zap(f"Olá! Quero colocar minha empresa no guia comercial, em {x}.")}" target="_blank" rel="noopener"><b>{x}</b><span>Vagas abertas</span><i>Cadastrar empresa</i></a>' for x in cats)
     pagina("guia/index.html", "Guia comercial", f'<section class="sec"><div class="caixa"><div class="cab grande"><h1>Guia comercial</h1>{pia("Guia comercial")}</div><p class="abre-guia">Telefone, WhatsApp, endereço e horário das empresas do Alto Paranaíba, Triângulo e Noroeste. As primeiras estão sendo cadastradas.</p><div class="quatro larga cartoes" id="guia">{c}</div></div></section>', "", "../")
@@ -719,8 +747,8 @@ def paginas_modulos():
         if not L and m not in ("guia", "classificados"):
             continue
         ativos.append((m, len(L)))
-        if m == "guia" and not L:
-            guia()
+        if m == "guia" and (not L or (AQUI / "dados" / "guia" / "indice.json").exists()):
+            guia(L)
             continue
         if m == "classificados":
             classificados(L)
