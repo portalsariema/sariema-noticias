@@ -23,7 +23,7 @@
 
   const BASE = (H.dataset.raiz || "") + "radio/";
   const $$ = s => [...D.querySelectorAll(s)];
-  const CICLO = 1500;
+  const CICLO = 1500, CRUZA = 5; // CRUZA: segundos de passagem de uma faixa para a outra
   let META = null, JORNAL = null, ligado = false, sobDemanda = null, atual = null, timer = 0, moldura = null;
   const el = [new Audio(), new Audio()];
   el.forEach(a => { a.preload = "auto"; a.crossOrigin = "anonymous"; }); // anonymous: deixa o estúdio do painel medir o volume (VU)
@@ -89,7 +89,7 @@
     return L;
   }
 
-  const NOMES = { jornal: "📰", humor: "😂", esporte: "⚽", radar: "🛣️", musica: "🎵", fe: "🙏", oferecimento: "⭐", agro: "🌾" };
+  const NOMES = { jornal: "📰", humor: "😂", esporte: "⚽", radar: "🛣️", musica: "🎵", fe: "🙏", oferecimento: "⭐", agro: "🌾", pausa: "⏸" };
   const rotulo = x => x.k === "musica" ? x.t + " · " + x.a : x.t;
   const hm = d => dois(d.getHours()) + ":" + dois(d.getMinutes());
 
@@ -122,7 +122,7 @@
   function bloco(h, dia, ordem, cursor) { // UMA HORA: ~15 min (oferecimento, hora certa, jornal, comerciais, esporte/radar, vinhetas) + ~45 min de música
     const ini = new Date(dia.getTime() + h * 3600000), L = [], FIM = 3600;
     let t = 0, nv = 0;
-    const por = x => { if (x) { L.push({ ...x, ini: t }); t += x.d; } };
+    const por = x => { if (x) { L.push({ ...x, ini: t }); t += x.d - (x.k === "musica" && x.d > 30 ? CRUZA : 0); } }; // a música cruza 5 s com o próximo áudio
     const J = JORNAL || {}, v = "?v=" + encodeURIComponent(J.gerado || ""), G = META.grade || {};
     // hora cheia: oferecimento + sinal + hora certa
     const OF = META.oferecimento || [];
@@ -166,7 +166,7 @@
   }
 
   // fila ao vivo do painel: o que a redação mandou tocar agora, para todo mundo; quando acaba, volta ao automático
-  let AOVIVO = null, pulou = false;
+  let AOVIVO = null, pulou = false, cruzando = false;
   async function buscaAoVivo() {
     const pega = u => fetch(u, { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null);
     const j = await pega("https://fxhweyshnyzozubbtglu.supabase.co/storage/v1/object/public/sariema-media/radio/ao-vivo.json?t=" + Math.floor(Date.now() / 5000)) || (H.dataset.api ? await pega(H.dataset.api + "/publico/radio") : null);
@@ -179,6 +179,13 @@
   }
 
   const aj = () => { const a = AOVIVO && AOVIVO.ajuste; return a && a.dia === meiaNoite(new Date()).getTime() ? a.seg * 1000 : 0; }; // botão Pular do estúdio
+  function espera(ms, desde) { // vinheta de espera + música instrumental, em repetição, a partir de "desde" (ms)
+    const V = META.fora_do_ar, E = META.espera || []; if (!V) return null;
+    const seq = []; (E.length ? E : [null]).forEach(e => { seq.push({ k: "vinheta", ...V }); if (e) seq.push({ k: "musica", ...e }); });
+    const tot = seq.reduce((s, x) => s + x.d, 0), dec = Math.max(0, (ms - desde) / 1000), volta = Math.floor(dec / tot); let t = dec % tot;
+    for (const [i, x] of seq.entries()) { if (t < x.d) return { ...x, pos: t, fim: x.d, id: "espera-" + desde + "-" + volta + "-" + i, s: 0 }; t -= x.d; }
+    return null;
+  }
   function foraDoAr(ms) { // transmissão pausada no estúdio: vinheta de manutenção + música instrumental de espera, em repetição
     const V = META.fora_do_ar, E = META.espera || []; if (!V) return null;
     const seq = []; (E.length ? E : [null]).forEach(e => { seq.push({ k: "vinheta", ...V }); if (e) seq.push({ k: "musica", ...e }); });
@@ -192,7 +199,10 @@
   }
   function doRoteiro(ms) {
     const L = roteiroItens(); if (!L) return null;
-    for (const x of L) if (ms >= x.ini && ms < x.ini + x.d * 1000) return { ...x, pos: (ms - x.ini) / 1000, fim: x.d, id: "rot-" + AOVIVO.versao + "-" + x.i, s: 0, rot: 1 };
+    for (const x of L) {
+      if (x.k === "pausa") { if (ms >= x.ini) { const e = espera(ms, x.ini); return e && { ...e, pausa: 1 }; } continue; } // pausa: a rádio espera o operador (vinheta + música de espera)
+      if (ms >= x.ini && ms < x.ini + x.d * 1000) return { ...x, pos: (ms - x.ini) / 1000, fim: x.d, id: "rot-" + AOVIVO.versao + "-" + x.i, s: 0, rot: 1 };
+    }
     return null;
   }
   function agora() {
@@ -201,8 +211,8 @@
     const ro = doRoteiro(Date.now() - atraso * 1000 + aj()); if (ro) return ro;
     const mp = doPainel(Date.now() - atraso * 1000); if (mp) return mp;
     const d = new Date(Date.now() - atraso * 1000 + aj()), dia = meiaNoite(d), seg = (d - dia) / 1000;
-    for (const x of programa(dia)) if (seg < x.s + x.d) return seg < x.s ? null : { ...x, pos: seg - x.s, fim: x.d };
-    return null;
+    let achou = null; for (const x of programa(dia)) { if (x.s > seg) break; if (seg < x.s + x.d) achou = x; }
+    return achou ? { ...achou, pos: seg - achou.s, fim: achou.d } : null;
   }
   let atraso = 0; // internet lenta: cada ouvinte pode ficar uns segundos atrás do relógio, mas nada é cortado
 
@@ -217,6 +227,7 @@
 
   let ultimaHora = 0;
   function tocar(item) {
+    const cruz = cruzando; cruzando = false;
     if (item.k === "hora") ultimaHora = Date.now();
     if (item.k === "hora" && !item.fixo) { const h = hora(new Date()); if (h) item = { ...item, f: h.f, seek: h.seek, d: h.d, fim: h.d, pos: 0, fixo: 1 }; } // usa também a duração da fala certa (senão corta ou vaza a do minuto seguinte) // hora certa = a hora de agora, nunca atrasada
     // celular com tela bloqueada ou app em segundo plano: o navegador só deixa continuar no MESMO player que a pessoa ligou.
@@ -229,10 +240,10 @@
     novo.volume = 0; novo._rel = 0;
     const comeca = () => {
       try { novo.currentTime = (item.seek || 0) + Math.max(0, item.pos || 0); } catch (e) {}
-      novo.play().then(() => fade(novo, 0, 1, unico ? 0 : item.k === "musica" ? 500 : 120)).catch(falhou);
+      novo.play().then(() => fade(novo, 0, 1, unico ? 0 : cruz ? 1500 : item.k === "musica" ? 500 : 120)).catch(falhou);
     };
     novo.readyState >= 1 ? comeca() : novo.addEventListener("loadedmetadata", comeca, { once: true });
-    if (!unico && !velho.paused) fade(velho, velho._rel ?? 1, 0, item.k === "musica" ? 900 : 250, () => velho.pause());
+    if (!unico && !velho.paused) fade(velho, velho._rel ?? 1, 0, cruz ? CRUZA * 1000 : item.k === "musica" ? 900 : 250, () => velho.pause());
     mostrar();
     if ("mediaSession" in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: item.t, artist: item.a || "Rádio Sariema", album: "Rádio Sariema · ao vivo", artwork: [{ src: (H.dataset.raiz || "") + "icone-512.png", sizes: "512x512", type: "image/png" }] });
   }
@@ -249,7 +260,9 @@
     if (atual && !sobDemanda && q.id === atual.id && a.ended && q.d - q.pos > 0.3) { atraso -= q.d - q.pos; q = agora(); } // acabou antes: emenda já a próxima, sem buraco
     if (!q) return;
     if (!atual || q.id !== atual.id) {
-      if (atual && !sobDemanda && atual.s !== undefined && !String(q.id).startsWith("ao-vivo") && !pulou) { // ordem do painel entra na hora, com transição suave
+      const restaV = atual ? (atual.seek || 0) + atual.d - a.currentTime : 0, passagem = atual && atual.k === "musica" && restaV <= CRUZA + 0.5 && !(document.hidden || /iPhone|iPad|iPod/.test(navigator.userAgent));
+      if (passagem) cruzando = true;
+      if (atual && !sobDemanda && atual.s !== undefined && !String(q.id).startsWith("ao-vivo") && !pulou && !passagem) { // ordem do painel entra na hora, com transição suave
         const resta = (atual.seek || 0) + atual.d - a.currentTime;
         if (!a.paused && !a.ended && resta > 0.35 && q.pos < 30) return; // a faixa ainda está tocando (internet lenta): espera ela terminar, nunca corta
         if (q.pos > 0 && q.pos < 30) { atraso += q.pos; q = { ...q, pos: 0 }; } // e a próxima começa do começo
