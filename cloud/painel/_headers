@@ -1,0 +1,30 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
+  X-Robots-Tag: noindex, nofollow
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Cross-Origin-Opener-Policy: same-origin
+  Strict-Transport-Security: max-age=31536000
+  Cache-Control: no-store
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://sariema.com.br; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://sariema.com.br https://portalsariema.github.io https://fxhweyshnyzozubbtglu.supabase.co; connect-src https://sariema-noticias-api.portalsariema.workers.dev https://fxhweyshnyzozubbtglu.supabase.co https://sariema.com.br; media-src blob: https://fxhweyshnyzozubbtglu.supabase.co https://sariema.com.br; frame-src https://sariema.com.br; form-action 'none'; base-uri 'none'; frame-ancestors 'none'
+
+/painel.js
+  ! Cache-Control
+  Cache-Control: no-cache
+
+/painel.css
+  ! Cache-Control
+  Cache-Control: no-cache
+
+/definicoes.js
+  ! Cache-Control
+  Cache-Control: no-cache
+
+/archivo.woff2
+  ! Cache-Control
+  Cache-Control: no-cache
+
+/icone.svg
+  ! Cache-Control
+  Cache-Control: no-cache

@@ -1,0 +1,45 @@
+name: Publicar robô e painel no Cloudflare
+# Publica sozinho o código do robô (Worker) e o painel (Pages) quando eles mudam no repositório.
+# Troca só o código do robô: a IA, os horários (cron), as variáveis e os segredos configurados no Cloudflare continuam como estão.
+# Precisa, uma vez, dos segredos CLOUDFLARE_API_TOKEN e CLOUDFLARE_ACCOUNT_ID em Settings > Secrets and variables > Actions.
+on:
+  push:
+    branches: [main]
+    paths: ["cloud/worker.js", "cloud/painel/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cloudflare
+  cancel-in-progress: false
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Conferir a chave do Cloudflare
+        id: chave
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "::warning::Falta a chave do Cloudflare nos segredos do GitHub; nada foi publicado."; echo "ok=0" >> "$GITHUB_OUTPUT"; else echo "ok=1" >> "$GITHUB_OUTPUT"; fi
+      - name: Publicar o código do robô (sem mexer na configuração)
+        if: steps.chave.outputs.ok == '1' && hashFiles('cloud/worker.js') != ''
+        run: |
+          node --check cloud/worker.js
+          r=$(curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/sariema-noticias-api/content" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "CF-WORKER-MAIN-MODULE-PART: worker.js" \
+            -F 'metadata={"main_module":"worker.js"};type=application/json' \
+            -F 'worker.js=@cloud/worker.js;type=application/javascript+module')
+          echo "$r" | head -c 600; echo
+          echo "$r" | grep -q '"success":true' || { echo "::error::O Cloudflare recusou o robô."; exit 1; }
+          sleep 8
+          curl -sS -H "Origin: https://sariema-painel.pages.dev" https://sariema-noticias-api.portalsariema.workers.dev/health; echo
+      - name: Publicar o painel
+        if: steps.chave.outputs.ok == '1' && hashFiles('cloud/painel/index.html') != ''
+        run: npx --yes wrangler@3 pages deploy cloud/painel --project-name=sariema-painel --branch=main --commit-dirty=true
