@@ -299,7 +299,7 @@ export async function publicaRelevante(env, agora = agoraSP()) {
   const [x] = await db("sariema_config?id=eq.1&select=dados&limit=1"), cf = x?.dados || {}, w = cf.wcfg?.robo || {}, s = cf.wcfg?.autoshare || {};
   if (!cf.widgets?.robo || !w.publicar) return null; const h = agora.slice(11, 16); if (h < (w.das || "06:00") || h > (w.as || "22:30")) return null;
   const R = await db("sariema_materias?status=neq.lixeira&select=id,titulo,status,criado_em,conteudo&order=criado_em.desc&limit=150"), min = v => Date.parse(v + ":00Z"), auto = R.filter(n => n.status === "publicado" && n.conteudo?.auto && n.conteudo.data);
-  if (auto.filter(n => n.conteudo.data.slice(0, 10) === agora.slice(0, 10)).length >= Math.min(48, Math.max(1, Number(w.por_dia) || 24)) || auto.some(n => min(agora) - min(n.conteudo.data.slice(0, 16)) < 25 * 6e4)) return null;
+  if (auto.filter(n => n.conteudo.data.slice(0, 10) === agora.slice(0, 10)).length >= Math.min(48, Math.max(1, Number(w.por_dia) || 24)) || auto.some(n => min(agora) - min(n.conteudo.data.slice(0, 16)) < 12 * 6e4)) return null;
   const ok = R.filter(n => { const c = n.conteudo || {}, tx = n.titulo + " " + (c.linha || "") + " " + (c.corpo || []).map(b => b[1]).join(" "); return n.status === "rascunho" && c.robo && c.reescrita && c.pauta && !c.marcao && !MARCAO.test(tx) && (c.editoria !== "poder" || OFICIAIS.includes(c.fonte)) && !c.ia && (c.estado || /^Prefeitura de/.test(c.fonte || "") || ((c.cidades || []).length && cidadesDe(n.titulo, (c.linha || "") + " " + (c.corpo || []).map(b => b[1]).join(" "), c.fonte).length)) && min(agora) - min(String(c.data || "").slice(0, 16)) < 12 * 36e5; }).sort((a, b) => (!!b.conteudo.capa - !!a.conteudo.capa) || (b.conteudo.pontos || 0) - (a.conteudo.pontos || 0) || String(b.conteudo.data).localeCompare(a.conteudo.data)); // com foto passa na frente; sem foto sai com a arte da Sariema (02/12/2026)
   const n = ok[0]; if (!n) return null; const c = { ...n.conteudo, data: agora, auto: true, pauta: false };
   const r = await db(`sariema_materias?id=eq.${n.id}&status=eq.rascunho`, "PATCH", { status: "publicado", conteudo: c, atualizado_em: new Date().toISOString() }); if (!r.length) return null;
@@ -483,7 +483,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...cab(origem), "access-control-max-age": "86400" } });
     if (!["GET", "POST", "PATCH"].includes(request.method)) return json({ error: "Método não permitido." }, 405);
     const R = request.method, P = url.pathname.replace(/\/+$/, "") || "/";
-    if (P === "/health" && R === "GET") return json({ ok: true, service: "sariema-api", versao: 39 });
+    if (P === "/health" && R === "GET") return json({ ok: true, service: "sariema-api", versao: 40 });
     if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY || !env.SUPABASE_SERVICE_ROLE_KEY || !env.ADMIN_EMAIL) return json({ error: "API ainda não configurada pelo administrador." }, 503);
     const raiz = env.SUPABASE_URL.replace(/\/$/, "");
     if (P === "/entrada" && R === "GET") return json({ url: raiz, anon: env.SUPABASE_ANON_KEY }); // dados públicos para a tela de login
