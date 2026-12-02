@@ -601,7 +601,7 @@ def boletim(saida, rss=None):
             out[k] = dict(f=nome, d=d, manchetes=[dict(t=n["titulo"], u=n.get("link") or f"{SITE}/noticia/{n.get('slug', '')}/", c=cidade_de(n)) for n in s])
             print("jornal", k, d, "s,", len(s), "notícias")
         # programetes do dia: Sariema Esportes e Radar BR-365 (se a fonte falhar, fica de fora)
-        for k, nome, fazer, tit in (("e", "esporte.mp3", X.esporte, "Sariema Esportes"), ("r", "radar.mp3", X.radar, "Radar BR-365"), ("g", "agro.mp3", X.agro, "Sariema Agro")):
+        for k, nome, fazer, tit in (("e", "esporte.mp3", X.esporte, "Sariema Esportes"), ("r", "radar.mp3", X.radar, "Radar BR-365"), ("g", "agro.mp3", X.agro, "Sariema Agro"), ("c", "classificados.mp3", X.classificados, "Classificados Sariema")):
             try:
                 p = fazer(tmp, agora)
                 if p:

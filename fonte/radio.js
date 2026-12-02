@@ -89,7 +89,7 @@
     return L;
   }
 
-  const NOMES = { jornal: "📰", humor: "😂", esporte: "⚽", radar: "🛣️", musica: "🎵", fe: "🙏", oferecimento: "⭐", agro: "🌾", pausa: "⏸" };
+  const NOMES = { jornal: "📰", humor: "😂", esporte: "⚽", radar: "🛣️", musica: "🎵", fe: "🙏", oferecimento: "⭐", agro: "🌾", classificados: "🏷️", pausa: "⏸" };
   const rotulo = x => x.k === "musica" ? x.t + " · " + x.a : x.t;
   const hm = d => dois(d.getHours()) + ":" + dois(d.getMinutes());
 
@@ -144,6 +144,7 @@
     if (h % 2 === 0 && J.e && G.e !== false) por({ k: "esporte", f: J.e.f + v, d: J.e.d, t: "Sariema Esportes", a: "Resultados e próximos jogos" });
     else if (J.r && G.r !== false) por({ k: "radar", f: J.r.f + v, d: J.r.d, t: "Radar BR-365", a: "O trecho com pedágio" });
     if (J.g && h >= 5 && h <= 20 && h % 3 === 0) por({ k: "agro", f: J.g.f + v, d: J.g.d, t: "Sariema Agro", a: "Campo, estradas rurais e mercado" }); // 6h, 9h, 12h, 15h e 18h
+    if (J.c && [10, 14, 17].includes(h)) por({ k: "classificados", f: J.c.f + v, d: J.c.d, t: "Classificados Sariema", a: "Compre, venda e troque na região" }); // 10h, 14h e 17h
     const H2 = META.humor || []; if (H2.length && G.h !== false) por({ k: "humor", ...H2[(ini.getDate() * 5 + h) % H2.length] });
     por(vinhetaDa(ini, nv++));
     // ~45 min de música, até a próxima hora cheia, sem cortar nenhuma: escolhe as que cabem
@@ -309,7 +310,7 @@
     try { sessionStorage.setItem("radio", "1"); } catch (e) {}
     if (jornal && typeof jornal === "object") sobDemanda = { k: "jornal", a: "Rádio Sariema", pos: 0, fim: jornal.d, ...jornal, id: "sob-" + Date.now() }; // um áudio escolhido na lista
     else if (jornal) { // ouvir quando quiser: jornal completo (a), giro (b), esporte (e), radar (r) ou um causo da Hora do Riso (h)
-      const k = jornal === true ? "a" : jornal, NOME = { a: ["Jornal da Sariema", "Últimas notícias"], b: ["Giro de notícias", "Jornal da Sariema"], e: ["Sariema Esportes", "Resultados e próximos jogos"], r: ["Radar BR-365", "O balanço da rodovia"], g: ["Sariema Agro", "Campo e mercado"], h: ["As Presepadas do Doutor Pequi", "Humor da Rádio Sariema"] }[k];
+      const k = jornal === true ? "a" : jornal, NOME = { a: ["Jornal da Sariema", "Últimas notícias"], b: ["Giro de notícias", "Jornal da Sariema"], e: ["Sariema Esportes", "Resultados e próximos jogos"], r: ["Radar BR-365", "O balanço da rodovia"], g: ["Sariema Agro", "Campo e mercado"], c: ["Classificados Sariema", "Compre, venda e troque"], h: ["As Presepadas do Doutor Pequi", "Humor da Rádio Sariema"] }[k];
       const H = META.humor || [], j = k === "h" ? H[Math.floor(Math.random() * H.length)] : JORNAL && JORNAL[k];
       if (j && NOME) sobDemanda = { k: k === "h" ? "humor" : "jornal", f: j.f + (k === "h" ? "" : "?v=" + encodeURIComponent(JORNAL.gerado)), d: j.d, t: NOME[0], a: NOME[1], pos: 0, fim: j.d, id: "sob-" + k + "-" + Date.now() };
     }
@@ -396,8 +397,8 @@
       const bt = (rot, item) => { const b = mk("button", { type: "button", textContent: "▶ " + rot }); b.dataset.radioArq = JSON.stringify(item); return b; };
       const dia = g => { const d = new Date(g), h = new Date(); const dd = Math.round((new Date(h.toDateString()) - new Date(d.toDateString())) / 864e5); return dd === 0 ? "Hoje" : dd === 1 ? "Ontem" : d.toLocaleDateString("pt-BR"); };
       const hh = g => new Date(g).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-      const NOME = { e: ["⚽ Sariema Esportes", "Sariema Esportes"], r: ["🛣️ Radar BR-365", "Radar BR-365"], a: ["📰 Jornal da Sariema", "Jornal da Sariema"], g: ["🌾 Sariema Agro", "Sariema Agro"] };
-      for (const k of ["g", "e", "r", "a"]) {
+      const NOME = { e: ["⚽ Sariema Esportes", "Sariema Esportes"], r: ["🛣️ Radar BR-365", "Radar BR-365"], a: ["📰 Jornal da Sariema", "Jornal da Sariema"], g: ["🌾 Sariema Agro", "Sariema Agro"], c: ["🏷️ Classificados Sariema", "Classificados Sariema"] };
+      for (const k of ["c", "g", "e", "r", "a"]) {
         const L = ((JORNAL && JORNAL.hist) || []).filter(h => h.k === k); if (!L.length) continue;
         const sec = mk("details", {}, mk("summary", { textContent: NOME[k][0] + " · últimos 2 dias" }));
         let ult = "";

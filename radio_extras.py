@@ -738,3 +738,35 @@ def agro(tmp, agora):
         return None
     P += [("sting", None), ("voz", R.voz("Esse foi o Sariema Agro. Bom trabalho, produtor! E se a estrada aí da roça precisa de atenção, manda foto pro WhatsApp da Sariema.", tmp, B, R.MANCHETE))]
     return P
+
+
+NUM = ["zero", "um", "dois", "três", "quatro", "cinco", "meia", "sete", "oito", "nove"]
+
+
+def _tel(z):
+    """WhatsApp falado como no rádio: DDD e os números de um em um, em grupos."""
+    z = re.sub(r"\D", "", str(z or ""))
+    if len(z) < 10:
+        return ""
+    d = lambda t: " ".join(NUM[int(c)] for c in t)
+    return f"{d(z[:2])}... {d(z[2:-4])}... {d(z[-4:])}"
+
+
+def classificados(tmp, agora):
+    """Quadro Classificados Sariema: os anúncios aprovados mais novos, lidos no ar, e a chamada para anunciar grátis.
+    O anunciante aceitou no formulário que o WhatsApp aparece para os interessados."""
+    A, B = R.VOZ, R.VOZ2
+    try:
+        L = json.loads((R.AQUI / "dados" / "mod_classificados.json").read_text("utf-8"))
+    except Exception:
+        L = []
+    hoje = agora.strftime("%Y-%m-%d")
+    L = [i for i in L if not i.get("pendente") and str(i.get("ate") or "9999") >= hoje and i.get("titulo")]
+    L.sort(key=lambda i: str(i.get("aprovado") or i.get("criado_em") or ""), reverse=True)
+    P = [("voz", R.voz("Tá no ar o Classificados Sariema! Quem vende, quem compra e quem troca em Coromandel e região.", tmp, A, R.MANCHETE))]
+    for k, i in enumerate(L[:6]):
+        partes = [f"{i.get('negocio') or 'Anúncio'}: {i['titulo'].rstrip('.')}", f"em {i['cidade']}" if i.get("cidade") else "", i.get("preco") and f"Valor: {i['preco']}", _tel(i.get("zap")) and "Chama no WhatsApp: " + _tel(i.get("zap"))]
+        P += [("sting", None) if k else ("pausa", 0.3), ("voz", R.voz(". ".join(p for p in partes if p) + ".", tmp, (B, A)[k % 2]))]
+    P += [("sting", None), ("voz", R.voz("Quer anunciar também? É grátis! Entra em sariema.com.br, toca em Classificados e depois em Anunciar grátis. A Sariema cantou, o cliente chegou!", tmp, A, R.MANCHETE))]
+    return P
+
