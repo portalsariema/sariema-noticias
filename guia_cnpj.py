@@ -85,17 +85,25 @@ def linhas(zipado):
 
 
 def baixa_todos(url, nomes, tmp):
-    """Baixa vários arquivos ao mesmo tempo (curl, 4 por vez); sem curl, um por vez."""
+    """Baixa os arquivos, 3 por vez; se a conexão cair, continua de onde parou (a Receita corta downloads longos)."""
     import shutil as sh, subprocess as sp
-    falta = [n for n in nomes if not (tmp / n).exists()]
-    if sh.which("curl") and falta:
-        cmd = ["curl", "-sS", "-L", "--retry", "5", "--retry-delay", "10", "-u", TOKEN + ":", "-A", CAB["User-Agent"], "--parallel", "--parallel-max", "4"]
-        for n in falta:
-            cmd += ["-o", str(tmp / n), url + n]
-        sp.run(cmd, check=True)
-    else:
-        for n in falta:
+    from concurrent.futures import ThreadPoolExecutor
+    if not sh.which("curl"):
+        for n in nomes:
             pega(url + n, tmp / n)
+        return
+    def um(n):
+        for k in range(8):
+            r = sp.run(["curl", "-sS", "-L", "-C", "-", "--retry", "5", "--retry-all-errors", "--retry-delay", "15", "--speed-limit", "20000", "--speed-time", "90",
+                        "-u", TOKEN + ":", "-A", CAB["User-Agent"], "-o", str(tmp / n), url + n])
+            if r.returncode == 0:
+                print("  baixado", n, (tmp / n).stat().st_size // 2**20, "MB", flush=True)
+                return
+            print("  ", n, "caiu (código", r.returncode, "), tentativa", k + 1, "de 8; continuando de onde parou", flush=True)
+            time.sleep(20)
+        raise SystemExit("ERRO: não consegui baixar " + n)
+    with ThreadPoolExecutor(3) as ex:
+        list(ex.map(um, nomes))
 
 
 def filtra(zipado, padrao=None, arq_padroes=None):
