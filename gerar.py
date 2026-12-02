@@ -500,6 +500,8 @@ def redes():
                 artes.arte(n, rot, pasta / f"{n['slug']}-{suf}.jpg", st)
             except Exception as ex:
                 print("arte", n["slug"][:40], type(ex).__name__)
+    if pasta.exists():
+        (pasta / "ordem.json").write_text(json.dumps([n["slug"] for n in N[:24]]), "utf-8")  # reels.py faz o vídeo das mais novas
 
 
 def ld(n):
