@@ -29,6 +29,10 @@ A tabela oficial do Google Cloud informa franquia mensal de até **1 milhão de 
 
 Referência: https://cloud.google.com/text-to-speech/pricing?hl=pt-BR
 
+## Integração com o gerador atual do portal
+
+A página oficial /radio/ é montada por gerar.py a partir do estado da programação e dos controles do player. Não copie fonte/radio/index.html diretamente para publico/radio/index.html: isso sobrescreveria a página oficial gerada e quebraria os controles da rádio. O arquivo index.html desta pasta é apenas um protótipo de catálogo, não deve ser publicado como página principal nem usado para retransmissão.
+
 ## O que ainda NÃO existe
 
 - Não há transmissão contínua 24/7.
