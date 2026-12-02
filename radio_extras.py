@@ -652,3 +652,89 @@ def vinhetas_rapidas():
             L.append(dict(f=f"vinhetas/rapidas/{i + 1}.mp3", d=d, t="Rádio Sariema", a=" ".join(t for _, t in falas)))
             print("rápida", i + 1, d)
     return L
+
+
+# ---------- Sariema Agro (no estilo de programa rural): estradas rurais, cotações, campo da região e de Minas, agro do Brasil ----------
+AGRO_PALAVRAS = re.compile(r"agro|agricult|pecu[aá]r|produtor|lavoura|safra|colheita|plantio|soja|milho|caf[eé]|gado|boi|leite|bovin|su[ií]n|frango|ovos|irriga|emater|\bima\b|embrapa|cooperativ|fazend|zona rural|rural|vicina|seca|chuva|cerrado", re.I)
+RURAIS = re.compile(r"estrada(s)? (rura|vicina)|vicina(l|is)|zona rural|estrada de terra|cascalh|ponte|mata-burro|patrolamento|patrol|\bDER\b|DNIT|rodovia|asfalt|pavimenta|\bBR-\d|\bMG-\d|\bLMG-\d", re.I)  # estradas rurais, estaduais (DER), federais (DNIT) e municipais
+
+
+def _rss(url, agora, horas=36):
+    x = pegar(url, True)
+    out = []
+    for it in re.findall(r"<item>(.*?)</item>", x, re.S):
+        tit = R.html_texto((re.search(r"<title>(.*?)</title>", it, re.S) or [None, ""])[1])
+        desc = R.html_texto((re.search(r"<description>(.*?)</description>", it, re.S) or [None, ""])[1])
+        dt = (re.search(r"<pubDate>(.*?)</pubDate>", it) or [None, ""])[1]
+        try:
+            d = datetime.strptime(dt[5:25], "%d %b %Y %H:%M:%S").replace(tzinfo=timezone.utc)
+            if dt[26:31] and dt[26] in "+-":
+                d = d - timedelta(hours=int(dt[26:29]), minutes=int(dt[26] + dt[29:31]))
+        except ValueError:
+            continue
+        if tit and agora - d < timedelta(hours=horas):
+            out.append(dict(t=tit.rstrip(".") + ".", txt=tit + " " + desc))
+    return out
+
+
+def _reais(v):
+    r, c = int(v), int(round((v - int(v)) * 100))
+    return f"{r} reais" + (f" e {c} centavos" if c else "")
+
+
+def agro(tmp, agora):
+    A, B = R.VOZ, R.VOZ2
+    P = [("voz", R.voz("Tá no ar o Sariema Agro! O campo, a estrada rural e o mercado, para quem produz em Coromandel e região.", tmp, A, R.MANCHETE))]
+    # 1) estradas rurais e campo da região (portal Sariema), das últimas 48 horas
+    try:
+        nots = json.loads((R.AQUI / "dados" / "noticias.json").read_text("utf-8"))
+        rec = []
+        for n in nots:
+            try:
+                d = datetime.fromisoformat(n.get("data", "")[:16]).replace(tzinfo=R.BR)
+            except ValueError:
+                continue
+            txt = n.get("titulo", "") + " " + str(n.get("linha", ""))
+            if agora - d < timedelta(hours=48) and (n.get("editoria") == "campo" or RURAIS.search(txt) or (n.get("editoria") == "estradas" and AGRO_PALAVRAS.search(txt))):
+                rec.append(n)
+        rec.sort(key=lambda n: (not RURAIS.search(n.get("titulo", "") + " " + str(n.get("linha", ""))), n.get("data", "")), reverse=False)
+        if rec:
+            P += [("sting", None), ("voz", R.voz("Primeiro, as notícias da nossa região.", tmp, B, R.MANCHETE))]
+            for i, n in enumerate(rec[:3]):
+                P.append(("voz", R.voz(n["titulo"].rstrip(".") + ". " + R.frases(n.get("linha"), 1), tmp, (A, B)[i % 2])))
+    except Exception as e:
+        print("agro: portal falhou", e)
+    # 2) cotações do dia (Cepea/Esalq-USP e câmbio)
+    try:
+        import cotacoes
+        C = {i["n"]: i for i in cotacoes.coletar()}
+        frases = []
+        for nome, unid in (("Soja", "a saca de sessenta quilos"), ("Milho", "a saca"), ("Café arábica", "a saca do café arábica"), ("Boi gordo", "a arroba do boi gordo")):
+            if nome in C:
+                x = C[nome]
+                mov = "estável" if abs(x["var"]) < 0.05 else (f"alta de {str(abs(x['var'])).replace('.', ',')} por cento" if x["var"] > 0 else f"queda de {str(abs(x['var'])).replace('.', ',')} por cento")
+                frases.append(f"{unid if nome != 'Soja' else 'A soja, ' + unid}: {_reais(x['v'])}, {mov}")
+        if "Dólar" in C:
+            frases.append(f"E o dólar: {_reais(C['Dólar']['v'])}")
+        if frases:
+            P += [("sting", None), ("voz", R.voz("No mercado, segundo o Cepea, da Esalq-USP: " + ". ".join(frases) + ".", tmp, A))]
+    except Exception as e:
+        print("agro: cotações falharam", e)
+    # 3) agro de Minas (Agência Minas, só o que é do campo) e do Brasil (Canal Rural)
+    try:
+        mg = [x for x in _rss("https://agenciaminas.mg.gov.br/rss", agora) if AGRO_PALAVRAS.search(x["txt"])]
+        mg.sort(key=lambda x: not RURAIS.search(x["txt"]))
+        if mg:
+            P += [("sting", None), ("voz", R.voz("Em Minas Gerais: " + " ".join(x["t"] for x in mg[:2]), tmp, B))]
+    except Exception as e:
+        print("agro: Agência Minas falhou", e)
+    try:
+        br = _rss("https://www.canalrural.com.br/feed/", agora, 24)
+        if br:
+            P += [("sting", None), ("voz", R.voz("No Brasil: " + " ".join(x["t"] for x in br[:3]), tmp, A))]
+    except Exception as e:
+        print("agro: Canal Rural falhou", e)
+    if len(P) < 3:
+        return None
+    P += [("sting", None), ("voz", R.voz("Esse foi o Sariema Agro. Bom trabalho, produtor! E se a estrada aí da roça precisa de atenção, manda foto pro WhatsApp da Sariema.", tmp, B, R.MANCHETE))]
+    return P

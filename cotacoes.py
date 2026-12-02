@@ -18,7 +18,8 @@ def num(s):
     return float(s.replace(".", "").replace(",", "."))
 
 
-def main(saida):
+def coletar():
+    """Lista de cotações do dia (sem gravar arquivo)."""
     itens = []
     try:
         j = json.loads(pegar("https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL"))
@@ -36,6 +37,11 @@ def main(saida):
                 itens.append(dict(n=nome, v=num(linha.group(2)), var=num(linha.group(3)), un=un, d=linha.group(1), fonte="Cepea/Esalq-USP"))
         except Exception as e:
             print(nome, "falhou:", e)
+    return itens
+
+
+def main(saida):
+    itens = coletar()
     if not itens:
         sys.exit("nenhuma cotação; mantendo a anterior")
     out = dict(gerado=datetime.now(BR).isoformat(timespec="minutes"), itens=itens)
