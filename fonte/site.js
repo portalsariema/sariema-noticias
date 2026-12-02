@@ -127,6 +127,17 @@
     let ja; try { ja = localStorage.getItem(k); } catch {} if (ja) manda("/publico/voto?enquete=" + q.dataset.enq).then(mostra).catch(() => {}); });
   $$("form.recado").forEach(f => f.onsubmit = async e => { e.preventDefault(); const b = $("button", f), p = $("[role=status]", f); b.disabled = true; try { await manda("/publico/recado", { tipo: f.dataset.tipo, materia: f.dataset.mat, nome: f.nome.value, contato: f.contato.value, texto: f.texto ? f.texto.value : "", site: f.site.value, aceite: f.aceite.checked }); f.reset(); p.textContent = "Recebido. A redação vai ler."; } catch (x) { p.textContent = x.message; } b.disabled = false; });
 
+  // destaque rotativo da capa: as 5 últimas; quem ainda não leu vê primeiro (lista "vistas" do próprio aparelho)
+  const roda = $(".hroda"); if (roda) {
+    const S = $$(".hslide", roda), P = $$(".hpontos button", roda); let vistas = []; try { vistas = JSON.parse(localStorage.getItem("vistas") || "[]"); } catch (e) {}
+    const ordem = [...S.keys()].sort((a, b) => vistas.includes(S[a].dataset.slug) - vistas.includes(S[b].dataset.slug) || a - b); let k = 0, tm;
+    const vai = i => { k = (i + ordem.length) % ordem.length; const at = ordem[k]; S.forEach((x, j) => { const on = j === at; x.classList.toggle("on", on); x.setAttribute("aria-hidden", on ? "false" : "true"); x.tabIndex = on ? 0 : -1; const im = $("img", x); if (on && im && im.loading === "lazy") im.loading = "eager"; }); P.forEach((b, j) => b.classList.toggle("on", j === k)); };
+    const anda = () => { clearInterval(tm); if (!matchMedia("(prefers-reduced-motion: reduce)").matches) tm = setInterval(() => vai(k + 1), 7000); };
+    P.forEach((b, j) => b.onclick = e => { e.preventDefault(); vai(j); anda(); });
+    roda.onmouseenter = () => clearInterval(tm); roda.onmouseleave = anda;
+    let x0 = null; roda.addEventListener("touchstart", e => x0 = e.touches[0].clientX, { passive: true }); roda.addEventListener("touchend", e => { if (x0 === null) return; const d = e.changedTouches[0].clientX - x0; if (Math.abs(d) > 40) { vai(k + (d < 0 ? 1 : -1)); anda(); } x0 = null; });
+    vai(0); anda();
+  }
   // guia comercial: busca grande da página inicial do guia
   const gh = $(".ghero"); if (gh) gh.onsubmit = ev => { ev.preventDefault(); location.href = gh.c.value + "/#q=" + encodeURIComponent(gh.q.value.trim()); };
   // guia comercial por cidade: busca enquanto digita, ramos com ícone, cartões e link que guarda a busca (#q=...&r=...)
@@ -141,7 +152,7 @@
     const grava = () => history.replaceState(null, "", "#" + new URLSearchParams(Object.entries({ q, r: ramo }).filter(([, v]) => v)).toString());
     const cartao = x => { const li = el("li", { className: "gitem" }), ini = (x.n.match(/[A-Za-zÀ-ú0-9]/) || ["?"])[0].toUpperCase(), av = el("span", { className: "gav", textContent: ini, title: R[x.r] }), mapa = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent([x.n, x.e, x.b, cid, "MG"].filter(Boolean).join(", "));
       av.style.background = CORES[x.r % CORES.length]; const tx = el("div", { className: "gtx" }, el("b", { textContent: x.n }), el("small", { textContent: (ICO[R[x.r]] || "") + " " + [R[x.r], x.a].filter(Boolean).join(" · ") }), el("span", { textContent: [x.e, x.b].filter(Boolean).join(" · ") }));
-      const ac = el("div", { className: "gac" }); if (x.t) ac.append(el("a", { className: "gbt", href: "tel:" + x.t.replace(/\D/g, ""), textContent: "☎ Ligar" })); ac.append(el("a", { className: "gbt oco", href: mapa, target: "_blank", rel: "noopener", textContent: "📍 Ver no mapa" }));
+      const ac = el("div", { className: "gac" }); if (x.t) { const d = x.t.replace(/\D/g, ""); ac.append(el("a", { className: "gbt", href: "tel:" + d, textContent: "☎ Ligar" })); if (/^\d{2}9\d{8}$/.test(d)) ac.append(el("a", { className: "gbt zap", href: "https://wa.me/55" + d + "?text=" + encodeURIComponent("Olá! Achei vocês no Guia Comercial da Sariema."), target: "_blank", rel: "noopener", textContent: "WhatsApp" })); } ac.append(el("a", { className: "gbt oco", href: mapa, target: "_blank", rel: "noopener", textContent: "📍 Ver no mapa" }));
       li.append(av, tx, ac); return li; };
     const mostra = () => { const ws = sem(q).split(/\s+/).filter(Boolean), F = L.filter(x => (ramo === "" || String(x.r) === ramo) && ws.every(w => x.q.includes(w)));
       conta.textContent = F.length ? `${F.length.toLocaleString("pt-BR")} ${F.length === 1 ? "empresa" : "empresas"}${ramo ? " em " + R[+ramo] : ""}${q ? ` com "${q}"` : ""}` : "";
