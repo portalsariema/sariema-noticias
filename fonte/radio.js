@@ -83,7 +83,10 @@
 
   function linha(ate) { // o que toca de agora até 'ate' segundos à frente
     const d = new Date(Date.now() + aj()), dia = meiaNoite(d), seg = (d - dia) / 1000;
-    return programa(dia).filter(x => x.s + x.d > seg && x.s < seg + ate).map(x => ({ ...x, pos: 0, fim: x.d, quando: new Date(dia.getTime() + x.s * 1000) }));
+    let L = programa(dia).filter(x => x.s + x.d > seg && x.s < seg + ate).map(x => ({ ...x, pos: 0, fim: x.d, quando: new Date(dia.getTime() + x.s * 1000) }));
+    const RI = roteiroItens(); // com roteiro editado: no lugar dele, mostra a ordem escolhida
+    if (RI) { const a = RI[0].ini, b = RI[RI.length - 1].ini + RI[RI.length - 1].d * 1000, agoraMs = d.getTime(); L = [...L.filter(x => x.quando.getTime() < a), ...RI.filter(x => x.ini + x.d * 1000 > agoraMs && x.ini < agoraMs + ate * 1000).map(x => ({ ...x, pos: 0, fim: x.d, quando: new Date(x.ini), s: (x.ini - dia.getTime()) / 1000, id: "rot-" + AOVIVO.versao + "-" + x.i, rot: 1 })), ...L.filter(x => x.quando.getTime() >= b)].sort((p, q) => p.quando - q.quando); }
+    return L;
   }
 
   const NOMES = { jornal: "📰", humor: "😂", esporte: "⚽", radar: "🛣️", musica: "🎵", fe: "🙏", oferecimento: "⭐", agro: "🌾" };
@@ -183,9 +186,19 @@
     for (const [i, x] of seq.entries()) { if (t < x.d) return { ...x, pos: t, fim: x.d, id: "off-" + AOVIVO.versao + "-" + volta + "-" + i, s: 0 }; t -= x.d; }
     return null;
   }
+  function roteiroItens() { // programação editada no estúdio (ordem escolhida à mão): lista com o início de cada item, em ms
+    const R = AOVIVO && AOVIVO.roteiro; if (!R || !R.inicio || !(R.itens || []).length) return null;
+    let t = Date.parse(R.inicio); return R.itens.map((x, i) => { const it = { ...x, ini: t, i }; t += x.d * 1000; return it; });
+  }
+  function doRoteiro(ms) {
+    const L = roteiroItens(); if (!L) return null;
+    for (const x of L) if (ms >= x.ini && ms < x.ini + x.d * 1000) return { ...x, pos: (ms - x.ini) / 1000, fim: x.d, id: "rot-" + AOVIVO.versao + "-" + x.i, s: 0, rot: 1 };
+    return null;
+  }
   function agora() {
     if (sobDemanda) return sobDemanda;
     if (AOVIVO && AOVIVO.off && META.fora_do_ar) return foraDoAr(Date.now());
+    const ro = doRoteiro(Date.now() - atraso * 1000 + aj()); if (ro) return ro;
     const mp = doPainel(Date.now() - atraso * 1000); if (mp) return mp;
     const d = new Date(Date.now() - atraso * 1000 + aj()), dia = meiaNoite(d), seg = (d - dia) / 1000;
     for (const x of programa(dia)) if (seg < x.s + x.d) return seg < x.s ? null : { ...x, pos: seg - x.s, fim: x.d };
