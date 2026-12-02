@@ -1,0 +1,33 @@
+name: Testes da Rádio Sariema
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "fonte/radio/**"
+      - ".github/workflows/test-radio.yml"
+  push:
+    branches:
+      - feature/radio-sariema-online
+    paths:
+      - "fonte/radio/**"
+      - ".github/workflows/test-radio.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  testar-gerador:
+    name: Validar gerador Gemini TTS
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verificar sintaxe
+        run: python -m py_compile fonte/radio/gerar_audio_gemini.py fonte/radio/test_gerar_audio_gemini.py
+      - name: Executar testes sem chave/API
+        run: python -m unittest discover -s fonte/radio -p "test_*.py" -v
