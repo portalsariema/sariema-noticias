@@ -81,7 +81,7 @@
   }
 
   function linha(ate) { // o que toca de agora até 'ate' segundos à frente
-    const d = new Date(), dia = meiaNoite(d), seg = (d - dia) / 1000;
+    const d = new Date(Date.now() + aj()), dia = meiaNoite(d), seg = (d - dia) / 1000;
     return programa(dia).filter(x => x.s + x.d > seg && x.s < seg + ate).map(x => ({ ...x, pos: 0, fim: x.d, quando: new Date(dia.getTime() + x.s * 1000) }));
   }
 
@@ -162,11 +162,11 @@
   }
 
   // fila ao vivo do painel: o que a redação mandou tocar agora, para todo mundo; quando acaba, volta ao automático
-  let AOVIVO = null;
+  let AOVIVO = null, pulou = false;
   async function buscaAoVivo() {
     const pega = u => fetch(u, { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null);
     const j = await pega("https://fxhweyshnyzozubbtglu.supabase.co/storage/v1/object/public/sariema-media/radio/ao-vivo.json?t=" + Math.floor(Date.now() / 5000)) || (H.dataset.api ? await pega(H.dataset.api + "/publico/radio") : null);
-    if (j && (!AOVIVO || j.versao !== AOVIVO.versao)) AOVIVO = j;
+    if (j && (!AOVIVO || j.versao !== AOVIVO.versao)) { pulou = !!(AOVIVO && j.ajuste && (!AOVIVO.ajuste || j.ajuste.seg !== AOVIVO.ajuste.seg)); AOVIVO = j; }
   }
   function doPainel(seg) { // item da fila ao vivo neste instante (seg = agora em ms)
     const x = AOVIVO && AOVIVO.agora; if (!x || !x.inicio) return null;
@@ -174,10 +174,11 @@
     return t >= 0 && t < x.d ? { k: "musica", f: x.f, d: x.d, t: x.t, a: x.a || "Rádio Sariema", pos: t, fim: x.d, id: "ao-vivo-" + AOVIVO.versao, s: 0 } : null;
   }
 
+  const aj = () => { const a = AOVIVO && AOVIVO.ajuste; return a && a.dia === meiaNoite(new Date()).getTime() ? a.seg * 1000 : 0; }; // botão Pular do estúdio
   function agora() {
     if (sobDemanda) return sobDemanda;
     const mp = doPainel(Date.now() - atraso * 1000); if (mp) return mp;
-    const d = new Date(Date.now() - atraso * 1000), dia = meiaNoite(d), seg = (d - dia) / 1000;
+    const d = new Date(Date.now() - atraso * 1000 + aj()), dia = meiaNoite(d), seg = (d - dia) / 1000;
     for (const x of programa(dia)) if (seg < x.s + x.d) return seg < x.s ? null : { ...x, pos: seg - x.s, fim: x.d };
     return null;
   }
@@ -226,13 +227,13 @@
     if (atual && !sobDemanda && q.id === atual.id && a.ended && q.d - q.pos > 0.3) { atraso -= q.d - q.pos; q = agora(); } // acabou antes: emenda já a próxima, sem buraco
     if (!q) return;
     if (!atual || q.id !== atual.id) {
-      if (atual && !sobDemanda && atual.s !== undefined && !String(q.id).startsWith("ao-vivo")) { // ordem do painel entra na hora, com transição suave
+      if (atual && !sobDemanda && atual.s !== undefined && !String(q.id).startsWith("ao-vivo") && !pulou) { // ordem do painel entra na hora, com transição suave
         const resta = (atual.seek || 0) + atual.d - a.currentTime;
         if (!a.paused && !a.ended && resta > 0.35 && q.pos < 30) return; // a faixa ainda está tocando (internet lenta): espera ela terminar, nunca corta
         if (q.pos > 0 && q.pos < 30) { atraso += q.pos; q = { ...q, pos: 0 }; } // e a próxima começa do começo
       }
       if ((q.pos >= 30 || atraso > 60) && atraso) { atraso = 0; q = agora(); if (!q) return; } // ficou atrás demais (ficou sem internet): volta para o ao vivo
-      return tocar(q);
+      pulou = false; return tocar(q);
     }
     if (q.k === "hora" && atual.k === "hora" && a.currentTime > (atual.seek || 0) + atual.d - 0.25 && a._rel > 0) { clearInterval(a._fade); a._rel = 0; a.volume = 0; } // não deixa vazar a próxima fala do relógio
     preCarregar();
@@ -387,7 +388,7 @@
   window.SariemaRadio = {
     ligar, desligar, volume, alternar: () => (ligado ? desligar() : ligar(false)),
     // para o estúdio do painel: a mesma grade que os ouvintes escutam
-    carregar, linha, programa, aoVivo: () => AOVIVO, setAoVivo: j => { AOVIVO = j; }, buscaAoVivo, item: () => (META ? agora() : null), tocando: () => (ligado ? atual : null), audio: () => el[ativo], meta: () => ({ META, JORNAL }),
+    carregar, linha, programa, aoVivo: () => AOVIVO, setAoVivo: j => { if (AOVIVO && j.ajuste && (!AOVIVO.ajuste || j.ajuste.seg !== AOVIVO.ajuste.seg)) pulou = true; AOVIVO = j; }, buscaAoVivo, item: () => (META ? agora() : null), tocando: () => (ligado ? atual : null), audio: () => el[ativo], meta: () => ({ META, JORNAL }),
     pagina(w) { // a página de dentro mudou: atualiza o endereço e o título de fora
       try { history.replaceState(null, "", w.location.href); D.title = w.document.title; } catch (e) {}
       mostrar();
