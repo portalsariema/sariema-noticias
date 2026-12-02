@@ -761,7 +761,7 @@ def classificados(tmp, agora):
     except Exception:
         L = []
     hoje = agora.strftime("%Y-%m-%d")
-    L = [i for i in L if not i.get("pendente") and str(i.get("ate") or "9999") >= hoje and i.get("titulo")]
+    L = [i for i in L if not i.get("pendente") and not i.get("suspenso") and str(i.get("ate") or "9999") >= hoje and i.get("titulo")]
     L.sort(key=lambda i: str(i.get("aprovado") or i.get("criado_em") or ""), reverse=True)
     P = [("voz", R.voz("Tá no ar o Classificados Sariema! Quem vende, quem compra e quem troca em Coromandel e região.", tmp, A, R.MANCHETE))]
     for k, i in enumerate(L[:6]):

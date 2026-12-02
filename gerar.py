@@ -677,7 +677,7 @@ def vivos(m):
     """Itens do módulo que ainda valem hoje."""
     arq = AQUI / "dados" / f"mod_{m}.json"
     L = json.loads(arq.read_text("utf-8")) if arq.exists() else []
-    L = [i for i in L if not i.get("pendente")]  # anúncio enviado pelo site só vai ao ar depois de aprovado no painel
+    L = [i for i in L if not i.get("pendente") and not i.get("suspenso")]  # anúncio do site só vai ao ar aprovado; suspenso fica fora
     if m == "eventos":
         L = [i for i in L if (i.get("ate") or i["data"]) >= HOJE]
     elif m != "legal":
