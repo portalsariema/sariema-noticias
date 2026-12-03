@@ -6,6 +6,10 @@ Google Cloud Text-to-Speech. A disponibilidade gratuita depende da conta,
 da região e das quotas vigentes. No nível gratuito, o Google pode usar o
 conteúdo enviado para melhorar seus produtos: envie apenas textos públicos,
 aprovados e sem dados pessoais ou confidenciais.
+
+As interações são enviadas com store=False para evitar que o objeto da
+solicitação fique retido no histórico de Interactions da API. Isso não
+altera as regras de uso de dados do nível gratuito.
 """
 from __future__ import annotations
 
@@ -41,7 +45,7 @@ def validate_transcript(transcript: str) -> str:
 
 
 def build_interaction_request(transcript: str, voice: str = VOICE) -> dict[str, Any]:
-    """Monta o pedido conforme a API Interactions documentada pelo Google."""
+    """Monta um pedido TTS stateless conforme a API Interactions do Google."""
     return {
         "model": MODEL,
         "input": [{
@@ -59,6 +63,7 @@ def build_interaction_request(transcript: str, voice: str = VOICE) -> dict[str, 
         "generation_config": {
             "speech_config": [{"voice": voice}],
         },
+        "store": False,
     }
 
 
