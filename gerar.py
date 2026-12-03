@@ -640,16 +640,24 @@ def guia(pagos=()):
     if not ix.exists():
         return guia_vazio()
     I = json.loads(ix.read_text("utf-8")); R = I["ramos"]; mes = I["mes"][5:7] + "/" + I["mes"][:4]
+    ar = AQUI / "dados" / "guia_redes.json"  # fora de dados/guia/, que o guia_cnpj.py apaga todo mês
+    REDES = {re.sub(r"\D", "", k): v for k, v in (json.loads(ar.read_text("utf-8-sig")) if ar.exists() else {}).items() if isinstance(v, dict)}
     ICO = {"Comer e beber": "prato", "Mercados e padarias": "carrinho", "Saúde": "remedio", "Campo e agro": "trigo", "Carro e moto": "carro", "Casa e construção": "casa", "Moda e beleza": "tesoura", "Lojas": "sacolas", "Educação": "formatura", "Hospedagem": "cama", "Lazer e cultura": "festa", "Transporte": "caminhao", "Imóveis": "chave", "Bancos e finanças": "banco", "Tecnologia": "notebook", "Atacado e distribuição": "pacote", "Indústria": "fabrica", "Serviços": "ferramentas", "Outros": "alfinete"}
     ic = lambda nome, raiz="../../": f'<img src="{raiz}icones3d/{ICO.get(nome, "alfinete")}.webp" alt="" width="40" height="40" loading="lazy">'
-    cads = zap("Olá! Quero cadastrar ou atualizar minha empresa no Guia Comercial da Sariema.\n\nNome da empresa:\nCidade:\nRamo:\nEndereço:\nWhatsApp:\nHorário:")
+    cads = zap("Olá! Quero cadastrar ou atualizar minha empresa no Guia Comercial da Sariema.\n\nNome da empresa:\nCidade:\nRamo:\nEndereço:\nWhatsApp:\nInstagram:\nFacebook:\nSite:\nHorário:")
     fonte = f'<p class="regra">Empresas ativas no Cadastro Nacional da Pessoa Jurídica (Receita Federal, dados abertos de {mes}). Não listamos MEI nem empresário individual, para proteger o endereço e o nome das pessoas. Achou um erro ou é o dono? <a href="{cads}" target="_blank" rel="noopener">Atualize grátis pelo WhatsApp</a>. Quer aparecer em destaque? <a href="../anuncie/">Anuncie</a>.</p>'
     ordem = sorted(I["cidades"].items(), key=lambda kv: (kv[0] != "Coromandel", -kv[1]["n"]))
     for cid, v in ordem:
         if not v["n"]:
             continue
         sl = slugar(cid); pasta = PUB / "guia" / sl; pasta.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(AQUI / "dados" / "guia" / f"{sl}.json", pasta / "dados.json")
+        dados = json.loads((AQUI / "dados" / "guia" / f"{sl}.json").read_text("utf-8"))
+        for x in dados:  # WhatsApp e redes cadastrados à mão (dados/guia_redes.json); quem não tem fica sem
+            r = REDES.get(re.sub(r"\D", "", x.get("j", "")))
+            if r:
+                x.update({k: v for k, v in (("w", re.sub(r"\D", "", str(r.get("whatsapp", "")))), ("ig", str(r.get("instagram", "")).strip().lstrip("@")),
+                                             ("fb", str(r.get("facebook", "")).strip()), ("tk", str(r.get("tiktok", "")).strip().lstrip("@")), ("s", str(r.get("site", "")).strip())) if v})
+        (pasta / "dados.json").write_text(json.dumps(dados, ensure_ascii=False, separators=(",", ":")), "utf-8")
         chips = '<button type="button" class="on" data-r=""><i><img src="../../icones3d/lupa.webp" alt="" width="40" height="40"></i><span>Tudo</span><b>%d</b></button>' % v["n"] + "".join('<button type="button" data-r="%s"><i>%s</i><span>%s</span><b>%d</b></button>' % (k, ic(R[int(k)]), e(R[int(k)]), n) for k, n in sorted(v["ramos"].items(), key=lambda kv: -kv[1]))
         dest = [i for i in pagos if i.get("cidade") == cid]
         topo = f'<h2 class="ctipo">Em destaque</h2><div class="fichas">{"".join(ficha("guia", i, "../../") for i in dest)}</div>' if dest else ""

@@ -175,8 +175,12 @@ def main():
             nome = bonito(c[4]) or bonito(rs)
             end = " ".join(x for x in (bonito(c[13]), bonito(c[14])) if x) + (", " + c[15] if c[15] and c[15] != "S/N" else "")
             tel = f"({c[21]}) {c[22][:-4]}-{c[22][-4:]}" if c[21] and len(c[22]) >= 8 else ""
+            tel2 = f"({c[23]}) {c[24][:-4]}-{c[24][-4:]}" if c[23] and len(c[24]) >= 8 else ""
             cnpj = f"{c[0][:2]}.{c[0][2:5]}.{c[0][5:8]}/{c[1]}-{c[2]}"
-            por.setdefault(cid, []).append({"n": nome, "r": ramo(c[11]), "a": cnaes.get(c[11], ""), "e": end, "b": bonito(c[17]), "t": tel, "j": cnpj, "m": c[3] == "1"})
+            item = {"n": nome, "r": ramo(c[11]), "a": cnaes.get(c[11], ""), "e": end, "b": bonito(c[17]), "t": tel, "j": cnpj, "m": c[3] == "1"}
+            if tel2 and tel2 != tel:
+                item["t2"] = tel2  # segundo telefone da Receita (muitas vezes é o celular/WhatsApp)
+            por.setdefault(cid, []).append(item)
     SAIDA.mkdir(parents=True, exist_ok=True)
     for f in SAIDA.glob("*.json"):
         f.unlink()

@@ -203,7 +203,16 @@
     const grava = () => history.replaceState(null, "", "#" + new URLSearchParams(Object.entries({ q, r: ramo }).filter(([, v]) => v)).toString());
     const cartao = x => { const li = el("li", { className: "gitem" }), ini = (x.n.match(/[A-Za-zÀ-ú0-9]/) || ["?"])[0].toUpperCase(), av = el("span", { className: "gav", textContent: ini, title: R[x.r] }), mapa = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent([x.n, x.e, x.b, cid, "MG"].filter(Boolean).join(", "));
       av.style.background = CORES[x.r % CORES.length]; const tx = el("div", { className: "gtx" }, el("b", { textContent: x.n }), el("small", { textContent: [R[x.r], x.a].filter(Boolean).join(" · ") }), el("span", { textContent: [x.e, x.b].filter(Boolean).join(" · ") }));
-      const ac = el("div", { className: "gac" }); if (x.t) { const d = x.t.replace(/\D/g, ""); ac.append(el("a", { className: "gbt", href: "tel:" + d, textContent: "☎ Ligar" })); if (/^\d{2}9\d{8}$/.test(d)) ac.append(el("a", { className: "gbt zap", href: "https://wa.me/55" + d + "?text=" + encodeURIComponent("Olá! Achei vocês no Guia Comercial da Sariema."), target: "_blank", rel: "noopener", textContent: "WhatsApp" })); } ac.append(el("a", { className: "gbt oco", href: mapa, target: "_blank", rel: "noopener", textContent: "📍 Ver no mapa" }));
+      const ac = el("div", { className: "gac" }), fora = (h, c, t) => ac.append(el("a", { className: "gbt " + c, href: h, target: "_blank", rel: "noopener nofollow", textContent: t }));
+      const fones = [x.t, x.t2].filter(Boolean).map(t => t.replace(/\D/g, "")), cel = fones.find(d => /^\d{2}9\d{8}$/.test(d)); let w = (x.w || "").replace(/\D/g, "") || cel || "";
+      if (w && w.length <= 11) w = "55" + w;
+      if (fones[0]) ac.append(el("a", { className: "gbt", href: "tel:" + fones[0], textContent: "☎ Ligar" }));
+      if (w.length >= 12) fora("https://wa.me/" + w + "?text=" + encodeURIComponent("Olá! Achei vocês no Guia Comercial da Sariema."), "zap", "WhatsApp (" + w.slice(2, 4) + ") " + w.slice(4, -4) + "-" + w.slice(-4));
+      if (x.ig) fora("https://www.instagram.com/" + x.ig.replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/\/.*$/, "") + "/", "rede ig", "Instagram");
+      if (x.fb) fora(/^https?:\/\//i.test(x.fb) ? x.fb : "https://www.facebook.com/" + x.fb, "rede fb", "Facebook");
+      if (x.tk) fora("https://www.tiktok.com/@" + x.tk, "rede tk", "TikTok");
+      if (x.s) fora(/^https?:\/\//i.test(x.s) ? x.s : "https://" + x.s, "rede", "Site");
+      fora(mapa, "oco", "📍 Ver no mapa");
       li.append(av, tx, ac); return li; };
     const mostra = () => { const ws = sem(q).split(/\s+/).filter(Boolean), F = L.filter(x => (ramo === "" || String(x.r) === ramo) && ws.every(w => x.q.includes(w)));
       conta.textContent = F.length ? `${F.length.toLocaleString("pt-BR")} ${F.length === 1 ? "empresa" : "empresas"}${ramo ? " em " + R[+ramo] : ""}${q ? ` com "${q}"` : ""}` : "";
