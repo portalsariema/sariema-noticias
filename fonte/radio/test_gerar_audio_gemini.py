@@ -49,6 +49,10 @@ class RequestTests(unittest.TestCase):
         self.assertEqual(text_part["annotations"][0]["type"], "speech_metadata")
         self.assertEqual(request["response_format"], {"type": "audio"})
 
+    def test_disables_interaction_storage(self):
+        request = build_interaction_request("Boletim público")
+        self.assertIs(request["store"], False)
+
     def test_allows_explicit_voice_override(self):
         request = build_interaction_request("Teste", "Kore")
         self.assertEqual(request["generation_config"]["speech_config"], [{"voice": "Kore"}])
