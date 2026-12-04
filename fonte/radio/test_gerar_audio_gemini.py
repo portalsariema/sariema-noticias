@@ -12,6 +12,7 @@ from gerar_audio_gemini import (
     VOICE,
     build_interaction_request,
     decode_wav_response,
+    generate_audio,
     validate_transcript,
 )
 
@@ -43,7 +44,10 @@ class RequestTests(unittest.TestCase):
     def test_uses_documented_interactions_request_and_algenib(self):
         request = build_interaction_request("Teste de locução")
         self.assertEqual(request["model"], MODEL)
-        self.assertEqual(request["generation_config"]["speech_config"], [{"voice": VOICE}])
+        self.assertEqual(
+            request["generation_config"]["speech_config"],
+            [{"voice": VOICE}],
+        )
         text_part = request["input"][0]["content"][0]
         self.assertEqual(text_part["text"], "Teste de locução")
         self.assertEqual(text_part["annotations"][0]["type"], "speech_metadata")
@@ -55,7 +59,29 @@ class RequestTests(unittest.TestCase):
 
     def test_allows_explicit_voice_override(self):
         request = build_interaction_request("Teste", "Kore")
-        self.assertEqual(request["generation_config"]["speech_config"], [{"voice": "Kore"}])
+        self.assertEqual(
+            request["generation_config"]["speech_config"],
+            [{"voice": "Kore"}],
+        )
+
+    def test_generate_audio_calls_interactions_and_validates_wav(self):
+        expected = sample_wav()
+
+        class FakeInteractions:
+            request = None
+
+            def create(self, **kwargs):
+                self.request = kwargs
+                return SimpleNamespace(
+                    output_audio=SimpleNamespace(
+                        data=base64.b64encode(expected).decode("ascii")
+                    )
+                )
+
+        fake_client = SimpleNamespace(interactions=FakeInteractions())
+        self.assertEqual(generate_audio(fake_client, "Teste"), expected)
+        self.assertIs(fake_client.interactions.request["store"], False)
+        self.assertEqual(fake_client.interactions.request["model"], MODEL)
 
 
 class DecodeAudioTests(unittest.TestCase):
@@ -75,6 +101,14 @@ class DecodeAudioTests(unittest.TestCase):
             output_audio=SimpleNamespace(data=base64.b64encode(b"not-a-wav").decode("ascii"))
         )
         with self.assertRaisesRegex(RuntimeError, "WAV válido"):
+            decode_wav_response(response)
+
+    def test_rejects_truncated_wav_payload(self):
+        truncated = sample_wav()[:-4]
+        response = SimpleNamespace(
+            output_audio=SimpleNamespace(data=base64.b64encode(truncated).decode("ascii"))
+        )
+        with self.assertRaisesRegex(RuntimeError, "truncados"):
             decode_wav_response(response)
 
 
