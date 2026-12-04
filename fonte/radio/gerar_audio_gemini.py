@@ -67,8 +67,27 @@ def build_interaction_request(transcript: str, voice: str = VOICE) -> dict[str, 
     }
 
 
+def validate_wav_bytes(audio: bytes) -> None:
+    """Confere cabeçalho, parâmetros e quantidade real de quadros PCM."""
+    with wave.open(BytesIO(audio), "rb") as wav:
+        channels = wav.getnchannels()
+        sample_width = wav.getsampwidth()
+        sample_rate = wav.getframerate()
+        frames_count = wav.getnframes()
+
+        if min(channels, sample_width, sample_rate, frames_count) <= 0:
+            raise ValueError("O WAV não contém parâmetros ou quadros válidos.")
+        if wav.getcomptype() != "NONE":
+            raise ValueError("O WAV retornado usa compressão não suportada.")
+
+        expected_bytes = frames_count * channels * sample_width
+        actual_frames = wav.readframes(frames_count)
+        if len(actual_frames) != expected_bytes:
+            raise ValueError("O conteúdo de áudio WAV está incompleto ou truncado.")
+
+
 def decode_wav_response(response: Any) -> bytes:
-    """Extrai e valida o WAV retornado pela API antes de gravar em disco."""
+    """Extrai e valida o WAV retornado pela API antes de gravá-lo em disco."""
     output_audio = getattr(response, "output_audio", None)
     encoded = getattr(output_audio, "data", None)
     if not encoded:
@@ -76,12 +95,19 @@ def decode_wav_response(response: Any) -> bytes:
 
     try:
         audio = base64.b64decode(encoded, validate=True)
-        with wave.open(BytesIO(audio), "rb") as wav:
-            if wav.getnchannels() < 1 or wav.getframerate() < 1 or wav.getnframes() < 1:
-                raise RuntimeError("O WAV retornado não contém áudio válido.")
-    except (ValueError, wave.Error, EOFError) as exc:
-        raise RuntimeError("A API não retornou um WAV válido.") from exc
+        validate_wav_bytes(audio)
+    except (ValueError, wave.Error, EOFError, OSError) as exc:
+        raise RuntimeError(
+            "A API não retornou um WAV válido; o cabeçalho ou os dados podem estar truncados."
+        ) from exc
     return audio
+
+
+def generate_audio(client: Any, transcript: str, voice: str = VOICE) -> bytes:
+    """Executa uma chamada TTS e devolve somente áudio WAV validado."""
+    request = build_interaction_request(validate_transcript(transcript), voice)
+    interaction = client.interactions.create(**request)
+    return decode_wav_response(interaction)
 
 
 def main() -> int:
@@ -134,9 +160,7 @@ def main() -> int:
             api_key=api_key,
             http_options={"api_version": "v1beta"},
         )
-        request = build_interaction_request(transcript, args.voice)
-        interaction = client.interactions.create(**request)
-        audio = decode_wav_response(interaction)
+        audio = generate_audio(client, transcript, args.voice)
     except Exception as exc:
         print(f"Falha na geração Gemini TTS: {exc}", file=sys.stderr)
         return 1
