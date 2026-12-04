@@ -106,3 +106,14 @@ Referências oficiais:
 - Preços e faixa gratuita: https://ai.google.dev/gemini-api/docs/pricing
 - Guia de geração de fala: https://ai.google.dev/gemini-api/docs/speech-generation
 - Criação de chave: https://aistudio.google.com/api-keys
+
+
+## Compatibilidade do SDK Gemini
+
+O gerador Gemini usa a API Interactions em v1beta. A dependência google-genai fica limitada à série 2.x (>=2.33.0,<3.0.0) para evitar a migração automática para a versão principal 3.x, que alterou padrões do SDK. A própria documentação do SDK recomenda fixar abaixo de 3.0.0 quando se deseja evitar mudanças inesperadas.
+
+O workflow instala essa faixa do SDK e instancia um cliente com chave fictícia, sem fazer chamada de rede. Isso valida a disponibilidade local do cliente e do método Interactions, mas não valida autenticação, quota, disponibilidade do modelo nem a qualidade auditiva do áudio.
+
+Referências:
+- Guia oficial de TTS: https://ai.google.dev/gemini-api/docs/speech-generation
+- SDK Python e mudanças da versão 3: https://github.com/googleapis/python-genai
