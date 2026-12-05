@@ -3,8 +3,11 @@ from __future__ import annotations
 
 import base64
 import unittest
+import tempfile
 import wave
+from pathlib import Path
 from io import BytesIO
+from unittest.mock import patch
 from types import SimpleNamespace
 
 from gerar_audio_gemini import (
@@ -14,6 +17,7 @@ from gerar_audio_gemini import (
     decode_wav_response,
     generate_audio,
     validate_transcript,
+    write_wav_atomically,
 )
 
 
@@ -82,6 +86,34 @@ class RequestTests(unittest.TestCase):
         self.assertEqual(generate_audio(fake_client, "Teste"), expected)
         self.assertIs(fake_client.interactions.request["store"], False)
         self.assertEqual(fake_client.interactions.request["model"], MODEL)
+
+
+class AtomicSaveTests(unittest.TestCase):
+    def test_writes_valid_wav_and_returns_duration(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "subdir" / "boletim.wav"
+            duration = write_wav_atomically(output, sample_wav())
+            self.assertTrue(output.is_file())
+            self.assertAlmostEqual(duration, 0.01, places=3)
+            self.assertEqual(output.read_bytes(), sample_wav())
+
+    def test_invalid_wav_does_not_replace_existing_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "boletim.wav"
+            output.write_bytes(b"audio anterior")
+            with self.assertRaises(ValueError):
+                write_wav_atomically(output, b"wav inválido")
+            self.assertEqual(output.read_bytes(), b"audio anterior")
+
+    def test_failed_atomic_replace_preserves_output_and_cleans_temp_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "boletim.wav"
+            output.write_bytes(b"audio anterior")
+            with patch("gerar_audio_gemini.os.replace", side_effect=OSError("falha simulada")):
+                with self.assertRaisesRegex(OSError, "falha simulada"):
+                    write_wav_atomically(output, sample_wav())
+            self.assertEqual(output.read_bytes(), b"audio anterior")
+            self.assertEqual(list(Path(directory).glob(".boletim.wav.*.tmp")), [])
 
 
 class DecodeAudioTests(unittest.TestCase):
