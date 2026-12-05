@@ -17,6 +17,7 @@ import argparse
 import base64
 import os
 import sys
+import tempfile
 import wave
 from io import BytesIO
 from pathlib import Path
@@ -110,6 +111,36 @@ def generate_audio(client: Any, transcript: str, voice: str = VOICE) -> bytes:
     return decode_wav_response(interaction)
 
 
+def write_wav_atomically(output: Path, audio: bytes) -> float:
+    """Valida e grava o WAV por substituição atômica, preservando a saída anterior."""
+    validate_wav_bytes(audio)
+    output = Path(output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path: Path | None = None
+
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb",
+            prefix=f".{output.name}.",
+            suffix=".tmp",
+            dir=output.parent,
+            delete=False,
+        ) as temporary:
+            temporary_path = Path(temporary.name)
+            temporary.write(audio)
+            temporary.flush()
+            os.fsync(temporary.fileno())
+
+        os.replace(temporary_path, output)
+        temporary_path = None
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+
+    with wave.open(BytesIO(audio), "rb") as wav:
+        return wav.getnframes() / float(wav.getframerate())
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Gera um boletim WAV da Rádio Sariema com Gemini 3.8 Flash TTS."
@@ -166,11 +197,8 @@ def main() -> int:
         return 1
 
     try:
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_bytes(audio)
-        with wave.open(str(args.output), "rb") as wav:
-            duration = wav.getnframes() / float(wav.getframerate())
-    except (OSError, wave.Error) as exc:
+        duration = write_wav_atomically(args.output, audio)
+    except (OSError, wave.Error, ValueError) as exc:
         print(f"Não foi possível salvar o WAV: {exc}", file=sys.stderr)
         return 1
 
