@@ -117,3 +117,10 @@ O workflow instala essa faixa do SDK e instancia um cliente com chave fictícia,
 Referências:
 - Guia oficial de TTS: https://ai.google.dev/gemini-api/docs/speech-generation
 - SDK Python e mudanças da versão 3: https://github.com/googleapis/python-genai
+
+
+## Gravação segura dos boletins Gemini
+
+O gerador valida novamente o WAV antes de gravar e usa um arquivo temporário no mesmo diretório, seguido de substituição atômica. Se a gravação ou a substituição falhar, o arquivo anterior permanece intacto e o temporário é removido. Essa proteção evita deixar um boletim parcialmente gravado no caminho de saída.
+
+A validação automatizada cobre gravação válida, rejeição de áudio inválido sem sobrescrever a saída anterior e falha simulada de substituição. Esses testes não chamam a API Gemini nem exigem chave.
