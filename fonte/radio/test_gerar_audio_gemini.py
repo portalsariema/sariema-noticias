@@ -102,7 +102,7 @@ class AtomicSaveTests(unittest.TestCase):
             output = Path(directory) / "boletim.wav"
             output.write_bytes(b"audio anterior")
             with self.assertRaises(ValueError):
-                write_wav_atomically(output, b"wav inválido")
+                write_wav_atomically(output, b"wav invalido")
             self.assertEqual(output.read_bytes(), b"audio anterior")
 
     def test_failed_atomic_replace_preserves_output_and_cleans_temp_file(self):
