@@ -5,6 +5,7 @@ import base64
 import unittest
 import tempfile
 import wave
+import subprocess
 from pathlib import Path
 from io import BytesIO
 from unittest.mock import patch
@@ -18,6 +19,7 @@ from gerar_audio_gemini import (
     generate_audio,
     validate_transcript,
     write_wav_atomically,
+    write_mp3_atomically,
 )
 
 
@@ -114,6 +116,50 @@ class AtomicSaveTests(unittest.TestCase):
                     write_wav_atomically(output, sample_wav())
             self.assertEqual(output.read_bytes(), b"audio anterior")
             self.assertEqual(list(Path(directory).glob(".boletim.wav.*.tmp")), [])
+
+
+class Mp3SaveTests(unittest.TestCase):
+    def test_converts_wav_to_mp3_atomically(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "boletim.mp3"
+
+            def fake_ffmpeg(command, **kwargs):
+                Path(command[-1]).write_bytes(b"fake-mp3-data")
+                self.assertEqual(kwargs["input"], sample_wav())
+                return SimpleNamespace(returncode=0)
+
+            with patch("gerar_audio_gemini.shutil.which", return_value="/usr/bin/ffmpeg"), \\
+                 patch("gerar_audio_gemini.subprocess.run", side_effect=fake_ffmpeg):
+                duration = write_mp3_atomically(output, sample_wav())
+
+            self.assertTrue(output.is_file())
+            self.assertEqual(output.read_bytes(), b"fake-mp3-data")
+            self.assertAlmostEqual(duration, 0.01, places=3)
+            self.assertEqual(list(Path(directory).glob(".boletim.mp3.*.tmp")), [])
+
+    def test_failed_mp3_conversion_preserves_previous_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "boletim.mp3"
+            output.write_bytes(b"mp3 anterior")
+
+            with patch("gerar_audio_gemini.shutil.which", return_value="/usr/bin/ffmpeg"), \\
+                 patch(
+                     "gerar_audio_gemini.subprocess.run",
+                     side_effect=subprocess.CalledProcessError(1, ["ffmpeg"]),
+                 ):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    write_mp3_atomically(output, sample_wav())
+
+            self.assertEqual(output.read_bytes(), b"mp3 anterior")
+            self.assertEqual(list(Path(directory).glob(".boletim.mp3.*.tmp")), [])
+
+    def test_mp3_writer_rejects_wrong_extension(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "boletim.wav"
+            with patch("gerar_audio_gemini.shutil.which") as which:
+                with self.assertRaisesRegex(ValueError, "extensão .mp3"):
+                    write_mp3_atomically(output, sample_wav())
+                which.assert_not_called()
 
 
 class DecodeAudioTests(unittest.TestCase):
