@@ -17,6 +17,8 @@ import argparse
 import base64
 import os
 import sys
+import shutil
+import subprocess
 import tempfile
 import wave
 from io import BytesIO
@@ -141,6 +143,53 @@ def write_wav_atomically(output: Path, audio: bytes) -> float:
         return wav.getnframes() / float(wav.getframerate())
 
 
+def write_mp3_atomically(output: Path, audio: bytes, bitrate: str = "128k") -> float:
+    """Converte WAV validado para MP3 com ffmpeg e substitui a saída atomicamente."""
+    validate_wav_bytes(audio)
+    output = Path(output)
+    if output.suffix.lower() != ".mp3":
+        raise ValueError("A saída MP3 precisa ter extensão .mp3.")
+
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        raise RuntimeError("ffmpeg não encontrado; instale-o para gerar MP3.")
+
+    output.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb",
+            prefix=f".{output.name}.",
+            suffix=".tmp",
+            dir=output.parent,
+            delete=False,
+        ) as temporary:
+            temporary_path = Path(temporary.name)
+
+        subprocess.run(
+            [
+                ffmpeg, "-v", "error", "-y",
+                "-f", "wav", "-i", "pipe:0",
+                "-vn", "-c:a", "libmp3lame", "-b:a", bitrate,
+                "-f", "mp3", str(temporary_path),
+            ],
+            input=audio,
+            check=True,
+            capture_output=True,
+        )
+        if not temporary_path.is_file() or temporary_path.stat().st_size == 0:
+            raise RuntimeError("ffmpeg não produziu um arquivo MP3 válido.")
+
+        os.replace(temporary_path, output)
+        temporary_path = None
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+
+    with wave.open(BytesIO(audio), "rb") as wav:
+        return wav.getnframes() / float(wav.getframerate())
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Gera um boletim WAV da Rádio Sariema com Gemini 3.8 Flash TTS."
@@ -197,12 +246,18 @@ def main() -> int:
         return 1
 
     try:
-        duration = write_wav_atomically(args.output, audio)
-    except (OSError, wave.Error, ValueError) as exc:
-        print(f"Não foi possível salvar o WAV: {exc}", file=sys.stderr)
+        extension = args.output.suffix.lower()
+        if extension == ".wav":
+            duration = write_wav_atomically(args.output, audio)
+        elif extension == ".mp3":
+            duration = write_mp3_atomically(args.output, audio)
+        else:
+            raise ValueError("Use extensão .wav ou .mp3 para identificar corretamente o áudio.")
+    except (OSError, wave.Error, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+        print(f"Não foi possível salvar o áudio: {exc}", file=sys.stderr)
         return 1
 
-    print(f"Áudio gerado: {args.output} ({len(audio)} bytes; {duration:.1f}s)")
+    print(f"Áudio gerado: {args.output} ({len(audio)} bytes de WAV de origem; {duration:.1f}s)")
     print(f"Modelo: {MODEL} | voz: {args.voice} | caracteres: {len(transcript)}")
     return 0
 
