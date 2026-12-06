@@ -128,9 +128,9 @@ class Mp3SaveTests(unittest.TestCase):
                 self.assertEqual(kwargs["input"], sample_wav())
                 return SimpleNamespace(returncode=0)
 
-            with patch("gerar_audio_gemini.shutil.which", return_value="/usr/bin/ffmpeg"), \\
-                 patch("gerar_audio_gemini.subprocess.run", side_effect=fake_ffmpeg):
-                duration = write_mp3_atomically(output, sample_wav())
+            with patch("gerar_audio_gemini.shutil.which", return_value="/usr/bin/ffmpeg"):
+                with patch("gerar_audio_gemini.subprocess.run", side_effect=fake_ffmpeg):
+                    duration = write_mp3_atomically(output, sample_wav())
 
             self.assertTrue(output.is_file())
             self.assertEqual(output.read_bytes(), b"fake-mp3-data")
@@ -142,13 +142,13 @@ class Mp3SaveTests(unittest.TestCase):
             output = Path(directory) / "boletim.mp3"
             output.write_bytes(b"mp3 anterior")
 
-            with patch("gerar_audio_gemini.shutil.which", return_value="/usr/bin/ffmpeg"), \\
-                 patch(
-                     "gerar_audio_gemini.subprocess.run",
-                     side_effect=subprocess.CalledProcessError(1, ["ffmpeg"]),
-                 ):
-                with self.assertRaises(subprocess.CalledProcessError):
-                    write_mp3_atomically(output, sample_wav())
+            with patch("gerar_audio_gemini.shutil.which", return_value="/usr/bin/ffmpeg"):
+                with patch(
+                    "gerar_audio_gemini.subprocess.run",
+                    side_effect=subprocess.CalledProcessError(1, ["ffmpeg"]),
+                ):
+                    with self.assertRaises(subprocess.CalledProcessError):
+                        write_mp3_atomically(output, sample_wav())
 
             self.assertEqual(output.read_bytes(), b"mp3 anterior")
             self.assertEqual(list(Path(directory).glob(".boletim.mp3.*.tmp")), [])
