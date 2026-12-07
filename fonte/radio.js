@@ -113,8 +113,10 @@
   }
 
   function vinhetaDa(ini, n) { // Natal (até 6/1) e slogan se revezam
-    const natal = (ini.getMonth() === 11 || (ini.getMonth() === 0 && ini.getDate() <= 6)) && (META.natal || []).length, S = META.slogan || [];
-    const RP = META.rapidas || [], usaNatal = natal && n % 3 === 1, L = n % 3 === 0 && RP.length ? RP : usaNatal ? META.natal : S.length ? S : RP.length ? RP : [META.vinhetas.assinatura]; // rápidas, Natal e slogan se revezam
+    // 07/12/2026 (pedido dela): Natal até 30/12; na véspera de Ano Novo (31/12) até 6/1, Réveillon (se ainda não tiver, segue o Natal)
+    const reveillon = ((ini.getMonth() === 11 && ini.getDate() === 31) || (ini.getMonth() === 0 && ini.getDate() <= 6)) && (META.reveillon || []).length;
+    const natal = (ini.getMonth() === 11 || (ini.getMonth() === 0 && ini.getDate() <= 6)) && (reveillon ? META.reveillon : META.natal || []).length, S = META.slogan || [];
+    const RP = META.rapidas || [], usaNatal = natal && n % 3 === 1, L = n % 3 === 0 && RP.length ? RP : usaNatal ? (reveillon ? META.reveillon : META.natal) : S.length ? S : RP.length ? RP : [META.vinhetas.assinatura]; // rápidas, Natal e slogan se revezam
     const x = L[(ini.getDate() * 3 + ini.getHours() * 5 + n) % L.length];
     return { k: "vinheta", f: x.f, d: x.d, t: "Rádio Sariema", a: usaNatal ? "Boas festas!" : "A Sariema cantou, a notícia chegou!" };
   }

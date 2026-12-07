@@ -142,7 +142,10 @@ def edicao(saida, sel, agora, clima, tmp):
         except Exception:
             return None
     if alvo is None or (no_ar and no_ar.get("dia") == dia and no_ar.get("h") == alvo):
-        return manter()
+        ficou = manter()
+        if ficou or not chave() or alvo is not None:
+            return ficou
+        alvo = agora.hour   # 07/12: nenhuma edição nova no ar (primeira vez ou falhou): grava já, para não tocar a voz antiga
     if not chave():
         return None
     nome = "principal.mp3"

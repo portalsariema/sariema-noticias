@@ -330,7 +330,7 @@ NATAL_FALAS = [
     [("V", "Rádio Sariema!"), ("N", "Boas festas, Coromandel!")],
     [("N", "É Natal na Rádio Sariema:"), ("V", "música, notícia e muita alegria!")],
     [("V", "A Sariema cantou, a notícia chegou..."), ("N", "e neste Natal, a festa chegou!")],
-    [("P", "Ho, ho, ho!"), ("P", "Até o Papai Noel tá ouvindo a Rádio Sariema!")],
+    [("P", "Ho ho ho! Até o Papai Noel tá ouvindo a Rádio Sariema!")],   # numa fala só: o corte das vozes novas separa nas pausas
     [("N", "Rádio Sariema."), ("V", "A sua companhia nas festas, em Coromandel e em toda a região!")],
     [("V", "Feliz Natal"), ("N", "e um Ano Novo cheio de boas notícias!"), ("V", "Rádio Sariema!")],
     [("N", "Rádio Sariema:"), ("V", "a trilha sonora do seu fim de ano!")],
@@ -375,8 +375,24 @@ def trilha_natal(seg=8.0, tom=0):
     return R.rampa(R.nivel(x, -17), 0.05, 1.0)
 
 
-def vinhetas_natal():
-    pasta = R.FONTE / "vinhetas" / "natal"
+# ---------- Réveillon (31/12 a 6/1; pedido dela em 07/12/2026: Natal até o dia 30, depois Ano Novo) ----------
+REVEILLON_FALAS = [
+    [("V", "Rádio Sariema!"), ("N", "Feliz Ano Novo, Coromandel!")],
+    [("N", "É Réveillon na Rádio Sariema:"), ("V", "música, notícia e muita alegria!")],
+    [("V", "A Sariema cantou..."), ("N", "e o Ano Novo chegou!")],
+    [("N", "Que o ano que chega traga saúde, paz e boas notícias."), ("V", "Rádio Sariema!")],
+    [("V", "Contagem regressiva na Rádio Sariema!"), ("N", "Feliz Ano Novo!")],
+    [("N", "Rádio Sariema:"), ("V", "a trilha sonora da sua virada, em Coromandel e em toda a região!")],
+]
+
+
+def vinhetas_reveillon():
+    return vinhetas_natal(REVEILLON_FALAS, "reveillon", "vinheta de Réveillon")
+
+
+def vinhetas_natal(FALAS=None, nome="natal", rotulo="vinheta de Natal"):
+    FALAS = FALAS or NATAL_FALAS
+    pasta = R.FONTE / "vinhetas" / nome
     shutil.rmtree(pasta, ignore_errors=True)
     pasta.mkdir(parents=True, exist_ok=True)
     sfx = R.AQUI.parent / "motor" / "trilhas" / "sfx"
@@ -384,7 +400,7 @@ def vinhetas_natal():
     eco = lambda v: v + 0.35 * np.pad(v, ((int(R.SR * 0.14), 0), (0, 0)))[: len(v)] + 0.18 * np.pad(v, ((int(R.SR * 0.28), 0), (0, 0)))[: len(v)]
     L = []
     with tempfile.TemporaryDirectory() as tmp:
-        for i, falas in enumerate(NATAL_FALAS):
+        for i, falas in enumerate(FALAS):
             voz = []
             for quem, txt in falas:
                 v, tom = NATAL_VOZ[quem]
@@ -399,8 +415,8 @@ def vinhetas_natal():
             cab = np.concatenate([R.sariema(0.8) * 0.8, whoosh[: int(R.SR * 0.6)]])
             out = np.concatenate([cab, x, brilho[: int(R.SR * 1.2)]])
             d = R.gravar(R.rampa(out * (0.89 / max(np.abs(out).max(), 1e-6)), 0, 0.5), pasta / f"{i + 1}.mp3", 128)
-            L.append(dict(f=f"vinhetas/natal/{i + 1}.mp3", d=d, t="Rádio Sariema", a=" ".join(t for _, t in falas)[:70]))
-            print("vinheta de Natal", i + 1, d)
+            L.append(dict(f=f"vinhetas/{nome}/{i + 1}.mp3", d=d, t="Rádio Sariema", a=" ".join(t for _, t in falas)[:70]))
+            print(rotulo, i + 1, d)
     return L
 
 
