@@ -224,7 +224,8 @@ def relogio_hora(h, tmp):
     for tent in range(2):
         x = _falar(texto, {"prebuiltVoiceConfig": {"voiceName": quem}}, tmp, f"h{h}")
         partes = cortar(x, 60) or cortar(x, 60, 0.25) or cortar(x, 60, 0.5)
-        if partes:
+        # trava (07/12): fala curta ou longa demais = dois minutos emendados ou um cortado ao meio (aconteceu na 5h)
+        if partes and all(0.9 < len(a) / R.SR < 4.0 for a in partes):
             return partes
         print("  não deu 60 falas certinhas; tentando de novo")
     raise RuntimeError(f"hora {h}: não consegui cortar as 60 falas")
