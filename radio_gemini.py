@@ -9,6 +9,7 @@ config/.env da pasta FluxoViral. Este script lê a chave sozinho e nunca a mostr
 
 python radio_gemini.py demo      grava uma demonstração em radio-demo/jornal-gemini-demo.mp3, com as matérias de hoje
 """
+import re
 import base64, json, os, subprocess, sys, tempfile, time, urllib.error, urllib.request
 from datetime import timedelta
 from pathlib import Path
@@ -22,10 +23,21 @@ LOCUTOR, LOCUTORA = "Fenrir", "Fola"
 API = "https://generativelanguage.googleapis.com/v1beta"
 ESTILO = ("Leia como o Jornal da Sariema, uma rádio do interior de Minas Gerais. Dois locutores de rádio jornalística, "
           "com sotaque mineiro, voz clara, energia de manchete e a segurança de quem explica a notícia. "
-          "Ritmo de rádio FM, sem correria, sorrindo na voz. Leia exatamente o texto abaixo, sem acrescentar nada.")
+          "Ritmo de rádio FM, sem correria, sorrindo na voz. Coromandéu, o nome da cidade, é uma palavra só: ko-ro-man-DÉU. Leia exatamente o texto abaixo, sem acrescentar nada.")
 # modelos novos (3.8): o estilo vai em cada fala (speechMetadata.style), não num texto à parte
 ESTILO_FALA = ("locutor de rádio jornalística do interior de Minas, sotaque mineiro, voz clara e confiante, "
-               "energia de manchete, ritmo de FM sem correria, sorrindo na voz")
+               "energia de manchete, ritmo de FM sem correria, sorrindo na voz; Coromandéu é o nome da cidade: uma palavra só, ko-ro-man-DÉU")
+
+
+# pronúncia (07/12, correção dela: "a pronúncia é Koromandéu"): o Gemini partia "Koromandéu" em "Coro Mandel";
+# escrito "Coromandéu", numa palavra só, ele lê ko-ro-man-DÉU. Só para as vozes novas: o Edge continua com "Koromandéu".
+PRONUNCIA_GEMINI = [(r"\bKoromandéu\b", "Coromandéu"), (r"\bCoromandel\b", "Coromandéu")]
+
+
+def texto_gemini(t):
+    for a, b in PRONUNCIA_GEMINI:
+        t = re.sub(a, b, t)
+    return t
 
 
 def chave():
@@ -78,6 +90,7 @@ def gravar_falas(falas, tmp):
         {"speaker": q, "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": q}}} for q in (LOCUTOR, LOCUTORA)]}}
     config = {"responseModalities": ["AUDIO"], "speechConfig": voz}
     # dois jeitos de pedir: os modelos novos querem cada fala marcada com quem fala; os antigos, a conversa num texto só
+    falas = [(q, texto_gemini(t)) for q, t in falas]
     por_fala = {"contents": [{"role": "user", "parts": [{"text": t, "speechMetadata": {"speaker": q, "style": ESTILO_FALA}} for q, t in falas]}],
                 "generationConfig": config}
     conversa = {"contents": [{"parts": [{"text": ESTILO + "\n\n" + "\n".join(f"{q}: {t}" for q, t in falas)}]}],
@@ -219,6 +232,7 @@ def _falar(texto, voz_cfg, tmp, nome, prazo=280):
     k = chave()
     if not k:
         raise RuntimeError("falta a chave GEMINI_API_KEY")
+    texto = texto_gemini(texto)
     corpo = {"contents": [{"parts": [{"text": texto}]}],
              "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {"languageCode": "pt-BR", "voiceConfig": voz_cfg}}}
     erros = []
