@@ -1,6 +1,6 @@
 (() => {
   const $ = (s, p = document) => p.querySelector(s), $$ = (s, p = document) => [...p.querySelectorAll(s)];
-  const raiz = document.documentElement.dataset.raiz || "", ZAP = "5534920043717";
+  const raiz = document.documentElement.dataset.raiz || "", DIRECT = "https://ig.me/m/sariemanoticias";  // sem telefone desde 07/12/2026 (troca de número)
   const el = (t, o = {}, ...f) => { const x = Object.assign(document.createElement(t), o); x.append(...f); return x; };
   const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   const ligacao = v => { v = (v || "").trim(); if (!v) return ""; if (/^https?:\/\//i.test(v)) return v; const n = v.replace(/\D/g, ""); if (/^[\d\s()+.-]+$/.test(v) && n.length >= 10) return "https://wa.me/" + (n.length <= 11 ? "55" + n : n); return /^[\w.-]+\.[a-z]{2,}/i.test(v) ? "https://" + v : ""; };
@@ -98,7 +98,7 @@
       if (t === "rodape") {
         if (sessionStorage.getItem("rodape") === "x") return;
         v.hidden = false;
-        if (!c.length) { const l = el("a", { className: "livre c-bico", target: "_blank", rel: "noopener", href: `https://wa.me/${ZAP}?text=${encodeURIComponent("Olá! Quero anunciar no rodapé do celular.")}` }); l.append(el("b", { textContent: "A Sariema cantou, o cliente chegou." }), el("i", { textContent: "Anunciar" })); v.replaceChildren(el("small", { textContent: "Publicidade" }), l); }
+        if (!c.length) { const l = el("a", { className: "livre c-bico", target: "_blank", rel: "noopener", href: DIRECT }); l.append(el("b", { textContent: "A Sariema cantou, o cliente chegou." }), el("i", { textContent: "Anunciar" })); v.replaceChildren(el("small", { textContent: "Publicidade" }), l); }
       }
       if (c.length) { const a = c[conta[t]++ % c.length]; v.replaceChildren(el("small", { textContent: "Publicidade" }), elo(a, el("img", { src: imagem(a.arte), alt: a.empresa }))); }
       if (t === "rodape") { const f = el("button", { className: "fecha", textContent: "×", ariaLabel: "Fechar anúncio" }); f.onclick = () => { sessionStorage.setItem("rodape", "x"); v.hidden = true; }; v.append(f); }
@@ -175,7 +175,7 @@
         const cc = el("textarea", { className: "cpixcod", readOnly: true, rows: 3, value: copiaCola, ariaLabel: "Pix Copia e Cola" });
         cf.replaceChildren(el("p", { className: "cok", textContent: "Pronto! Seu anúncio chegou na redação." }),
           el("div", { className: "cpix" }, el("b", { textContent: "Para publicar, pague R$ 5,00 no Pix" }), el("small", { textContent: "1) Toque em Copiar código Pix. 2) No app do seu banco, escolha Pix Copia e Cola e cole. O valor já vem preenchido." }), el("img", { src: "../../icones3d/pix-classificados.svg", alt: "QR Code Pix de R$ 5,00", className: "cqr" }), el("small", { textContent: "Pelo computador? Aponte a câmera do celular para o QR Code." }), cp, cc, el("span", { textContent: "Ou use a chave Pix (CPF): 067.630.346-36" }), el("small", { textContent: "Código do seu anúncio: " + txid + ". Depois de pagar, mande o comprovante no WhatsApp da Sariema. Com o pagamento confirmado, o anúncio entra no ar por 15 dias." })),
-          el("a", { className: "bt oco", href: "https://wa.me/5534920043717?text=" + encodeURIComponent("Olá! Paguei o anúncio no Sariema Classificados (código " + txid + "): " + d.titulo), target: "_blank", rel: "noopener", textContent: "Mandar o comprovante no WhatsApp" }), el("a", { className: "bt oco", href: "../", textContent: "Ver os classificados" }));
+          el("a", { className: "bt oco", href: DIRECT, target: "_blank", rel: "noopener", textContent: "Mandar o comprovante (código " + txid + ") no direct do Instagram" }), el("a", { className: "bt oco", href: "../", textContent: "Ver os classificados" }));
       } catch (e) { diz.textContent = e.message; bt.disabled = false; } };
   }
   // destaque rotativo da capa: as 5 últimas; quem ainda não leu vê primeiro (lista "vistas" do próprio aparelho)

@@ -8,6 +8,11 @@ AQUI = Path(__file__).parent
 PUB = AQUI / "publico"
 import marcas, modulos
 CFG = json.loads((AQUI / "config.json").read_text("utf-8"))
+# 07/12/2026: o (34) 92004-3717 deixou de ser da Sariema (virou do Vazei). Mesmo que o painel (Config) ainda mande esse número, ele não aparece mais.
+if re.sub(r"\D", "", str(CFG.get("whatsapp", ""))).endswith("920043717"):
+    CFG["whatsapp"], CFG["whatsapp_mostra"] = "", ""
+TEM_ZAP = bool(re.sub(r"\D", "", str(CFG.get("whatsapp", ""))))
+CONTATO = f"WhatsApp {CFG['whatsapp_mostra']}" if TEM_ZAP else f"Direct do Instagram @{CFG['instagram']}"
 NOME, SOBRE = CFG["nome"], CFG["sobrenome"]
 TM = f'<sup class="tm">{CFG.get("simbolo", "")}</sup>'
 W = lambda k: CFG.get("widgets", {}).get(k, next(w[3] for w in marcas.WIDGETS if w[0] == k))
@@ -101,7 +106,20 @@ def carregar():
     return sorted(out, key=lambda n: n["data"], reverse=True)
 
 
+PARCEIRO = CFG.get("parceiro") or {"nome": "Vazei", "texto": "Corridas e entregas de Coromandel e região", "link": "https://www.appvazei.com.br"}
+SELO_PARC = (f'<a class="parceiro" href="{PARCEIRO["link"]}" target="_blank" rel="noopener"><small>Aplicativo parceiro</small><b>{PARCEIRO["nome"]}</b><span>{PARCEIRO["texto"]}</span></a>') if PARCEIRO.get("link") else ""
 N = carregar()
+# 07/12/2026: o telefone antigo sai também do texto das matérias já publicadas (troca de número)
+_TEL = re.compile(r"(?:(?:pelo|no|via)\s+)?(?:WhatsApp|whatsapp|Zap|telefone)?[\s:,]*\(?\b34\)?\s*9?\s*2004[\s.-]?3717", re.I)
+def _sem_tel(v):
+    if isinstance(v, str):
+        return _TEL.sub(" pelo direct do Instagram @" + CFG["instagram"], v).replace("  ", " ") if "3717" in v else v
+    if isinstance(v, list):
+        return [_sem_tel(x) for x in v]
+    if isinstance(v, dict):
+        return {k: _sem_tel(x) for k, x in v.items()}
+    return v
+N = [_sem_tel(n) for n in N]
 COM = {n["editoria"] for n in N}
 MENU = {k: v for k, v in EDIT.items() if (k in COM or k in ("cidades", "estradas")) and not any(c["k"] == k and c.get("menu") is False for c in CATS)}
 URL = CFG.get("endereco", "").rstrip("/")  # endereço público; vazio enquanto não há domínio
@@ -142,7 +160,10 @@ def VISITA(destino):
 
 
 def zap(texto):
-    return f"https://wa.me/{CFG['whatsapp']}?text={quote(texto)}"
+    """Contato da redação: WhatsApp se houver número em config.json; sem número, o direct do Instagram (07/12/2026, troca de telefone)."""
+    if TEM_ZAP:
+        return f"https://wa.me/{CFG['whatsapp']}?text={quote(texto)}"
+    return f"https://ig.me/m/{CFG['instagram']}"
 
 
 TOLDO = '<svg viewBox="0 0 120 92" aria-hidden="true"><path class="d1" d="M14 40h92v50H14z"/><path class="d2" d="M22 50h34v40H22zM64 50h34v24H64z"/><path class="d3" d="M10 6h100l8 30a11 11 0 0 1-22 0 11 11 0 0 1-22 0 11 11 0 0 1-22 0 11 11 0 0 1-22 0 11 11 0 0 1-28 0z"/><path class="d4" d="M30 6h20l-2 30a11 11 0 0 1-22 0zM70 6h20l6 30a11 11 0 0 1-22 0z"/></svg>'
@@ -185,7 +206,8 @@ def URG(raiz):
 
 
 _n = re.sub(r"\D", "", WC("botao_zap", "numero", CFG["whatsapp"]))
-BT_ZAP = f'<a class="zapf" href="https://wa.me/{_n if len(_n) > 11 else "55" + _n}?text={quote(WC("botao_zap", "frase", "Olá! Vim pelo portal."))}" target="_blank" rel="noopener" aria-label="Falar no WhatsApp">{IC["zap"]}</a>' if W("botao_zap") else ""
+_n = "" if _n.endswith("920043717") else _n
+BT_ZAP = "" if not _n else f'<a class="zapf" href="https://wa.me/{_n if len(_n) > 11 else "55" + _n}?text={quote(WC("botao_zap", "frase", "Olá! Vim pelo portal."))}" target="_blank" rel="noopener" aria-label="Falar no WhatsApp">{IC["zap"]}</a>' if W("botao_zap") else ""
 LEITOR_LGPD = "<tr><td>Nome, contato e mensagem que você envia em Participe ou nos comentários, guardados no Supabase</td><td>Responder, publicar o comentário aprovado ou manter a lista</td><td>Consentimento (art. 7º, I)</td></tr><tr><td>Código embaralhado da conexão, ao votar ou enviar</td><td>Impedir voto em dobro e abuso</td><td>Legítimo interesse (art. 7º, IX)</td></tr>"
 API = str(CFG.get("api") or "https://sariema-noticias-api.portalsariema.workers.dev").rstrip("/")
 _audio = WC("radio", "audio", CFG.get("radio", ""))
@@ -221,16 +243,16 @@ def pagina(destino, titulo, miolo, desc="", raiz="", img="", extra="", classe=""
 <link rel="stylesheet" href="{raiz}estilo.css?v={VERSAO}">{extra}</head><body class="{(classe + " ") if classe else ""}skin-{SKIN}" data-v="{VISITA(destino)}" data-oi="{1 if W("grito_entrada") else 0}">
 <a class="pular" href="#miolo">Ir para o conteúdo</a>
 {"" if destino == "radio/index.html" else RADIO_TOPO(raiz)}<header class="topo"><div class="linha caixa"><span id="data"></span>{f'<a class="clima" id="clima" data-c="{_tc}" data-la="{_la}" data-lo="{_lo}" href="{raiz}editoria/tempo/">{_tc}</a><span class="pat" data-patrocinio="clima"></span>' if W("tempo") else ""}
-{TR_TOPO}<span class="redes">{f'<button type="button" id="grito" aria-pressed="false">{IC["sino"]}<span>Gritar notícia nova</span></button>' if W("grito_novo") else ""}<a href="https://www.instagram.com/{CFG['instagram']}/" target="_blank" rel="noopener">{IC['ig']}@{CFG['instagram']}</a><a href="{zap('Olá! Tenho uma notícia para mandar.')}" target="_blank" rel="noopener">{IC['zap']}Mandar notícia</a><a class="red" href="{raiz}redacao/" rel="nofollow">Painel</a></span></div>
+{TR_TOPO}<span class="redes">{f'<button type="button" id="grito" aria-pressed="false">{IC["sino"]}<span>Gritar notícia nova</span></button>' if W("grito_novo") else ""}<a href="https://www.instagram.com/{CFG['instagram']}/" target="_blank" rel="noopener">{IC['ig']}@{CFG['instagram']}</a><a href="{zap('Olá! Tenho uma notícia para mandar.')}" target="_blank" rel="noopener">{IC['zap' if TEM_ZAP else 'ig']}Mandar notícia</a><a class="red" href="{raiz}redacao/" rel="nofollow">Painel</a></span></div>
 <div class="marca caixa"><a class="logo" href="{raiz}index.html" aria-label="{NOME} {SOBRE}, início">{AVE}<span><b>{NOME}{TM}</b><em>{SOBRE}</em></span></a><p class="lema">{LEMA}{'<span class="festas">Boas festas!</span>' if NATAL else ""}</p>
 <form class="busca" role="search" action="{raiz}busca/"><label class="so-leitor" for="q">Buscar notícia</label><input id="q" name="q" type="search" placeholder="Buscar notícia"><button aria-label="Buscar">{IC['busca']}</button></form>
 <a class="bt anun" href="{raiz}anuncie/">Anuncie</a><button class="abre" aria-expanded="false" aria-controls="menu">Menu</button></div>
-<nav id="menu" class="menu" aria-label="Editorias"><div class="caixa">{menu}<a href="{raiz}classificados/">Classificados</a><a href="{raiz}guia/">Guia comercial</a><a href="{raiz}servicos/">Utilidades</a>{f'<a href="{raiz}radio/">Rádio ao vivo</a>' if TEM_RADIO else ""}{f'<a href="{raiz}app/">Baixe o app</a>' if W("app") else ""}{"".join(f'<a href="{e(u)}" target="_blank" rel="noopener">{e(t)}</a>' for t, u in EXTRA_MENU)}<a class="radar-l" href="{CFG['radar']}" target="_blank" rel="noopener">Radar BR-365</a></div></nav>
+<nav id="menu" class="menu" aria-label="Editorias"><div class="caixa">{menu}<a href="{raiz}classificados/">Classificados</a><a href="{raiz}guia/">Guia comercial</a><a href="{raiz}servicos/">Utilidades</a>{f'<a href="{raiz}radio/">Rádio ao vivo</a>' if TEM_RADIO else ""}{f'<a href="{raiz}app/">Baixe o app</a>' if W("app") else ""}{"".join(f'<a href="{e(u)}" target="_blank" rel="noopener">{e(t)}</a>' for t, u in EXTRA_MENU)}{f'<a href="{PARCEIRO["link"]}" target="_blank" rel="noopener">{PARCEIRO["nome"]}: app parceiro</a>' if SELO_PARC else ""}<a class="radar-l" href="{CFG['radar']}" target="_blank" rel="noopener">Radar BR-365</a></div></nav>
 <div class="cidades" aria-label="Cidades"><div class="caixa"><span>Sua região</span>{"".join(f'<a class="rg" href="{raiz}regiao/{slugar(r)}/">{r}</a>' for r in REGIOES)}<span>Sua cidade</span>{cid}</div></div></header>{URG(raiz)}{APURA}
 <main id="miolo">{miolo}</main>
 <footer class="pe"><div class="caixa"><div><span class="logo claro">{AVE}<span><b>{NOME}{TM}</b><em>{SOBRE}</em></span></span><p class="slogan">{LEMA}</p><p>Jornalismo do Cerrado mineiro, feito em Coromandel.</p>{'<p class="natalmsg">🎄 A Sariema Notícias deseja a você e à sua família um Feliz Natal e um Ano Novo de muitas boas notícias!</p>' if NATAL else ""}</div>
-<div><h2>Editorias</h2>{menu}</div><div><h2>Conecte-se</h2><a href="https://www.instagram.com/{CFG['instagram']}/">Instagram @{CFG['instagram']}</a><a href="{zap('Olá!')}">WhatsApp {CFG['whatsapp_mostra']}</a>{"".join(f'<a href="{e(u)}" target="_blank" rel="noopener">{r}</a>' for r, u in (("Facebook", CFG.get("facebook")), ("YouTube", CFG.get("youtube")), ("TikTok @" + CFG.get("tiktok", ""), "https://www.tiktok.com/@" + CFG["tiktok"] if CFG.get("tiktok") else "")) if u)}<a href="{CFG['radar']}">Radar BR-365</a><a href="{raiz}links/">Todos os canais</a><a href="{raiz}rss.xml">RSS</a><a href="{raiz}leve/">Leve para o seu site</a></div>
-<div><h2>Sua empresa</h2><a href="{raiz}anuncie/">Anuncie no portal</a><a href="{raiz}classificados/">Sariema Classificados</a><a href="{raiz}guia/">Guia comercial</a>{f'<a href="{raiz}participe/">Participe</a>' if W("leitor_painel") else ""}{f'<a href="{raiz}app/">Baixe o app</a>' if W("app") else ""}<a href="{raiz}privacidade/">Privacidade e LGPD</a><a href="{raiz}termos/">Termos de uso</a>{'<button type="button" id="mudo">Tirar o grito da entrada</button>' if W("grito_entrada") else ""}</div></div>
+<div><h2>Editorias</h2>{menu}</div><div><h2>Conecte-se</h2><a href="https://www.instagram.com/{CFG['instagram']}/">Instagram @{CFG['instagram']}</a><a href="{zap('Olá!')}">{CONTATO}</a>{"".join(f'<a href="{e(u)}" target="_blank" rel="noopener">{r}</a>' for r, u in (("Facebook", CFG.get("facebook")), ("YouTube", CFG.get("youtube")), ("TikTok @" + CFG.get("tiktok", ""), "https://www.tiktok.com/@" + CFG["tiktok"] if CFG.get("tiktok") else "")) if u)}<a href="{CFG['radar']}">Radar BR-365</a><a href="{raiz}links/">Todos os canais</a><a href="{raiz}rss.xml">RSS</a><a href="{raiz}leve/">Leve para o seu site</a></div>
+{SELO_PARC}<div><h2>Sua empresa</h2><a href="{raiz}anuncie/">Anuncie no portal</a><a href="{raiz}classificados/">Sariema Classificados</a><a href="{raiz}guia/">Guia comercial</a>{f'<a href="{raiz}participe/">Participe</a>' if W("leitor_painel") else ""}{f'<a href="{raiz}app/">Baixe o app</a>' if W("app") else ""}<a href="{raiz}privacidade/">Privacidade e LGPD</a><a href="{raiz}termos/">Termos de uso</a>{'<button type="button" id="mudo">Tirar o grito da entrada</button>' if W("grito_entrada") else ""}</div></div>
 <nav class="caixa inst" aria-label="Institucional"><a href="{raiz}sobre/">Quem somos</a><a href="{raiz}sobre/#principios">Princípios editoriais</a><a href="{raiz}sobre/#correcoes">Correções</a><a href="{raiz}sobre/#expediente">Expediente</a><a href="{raiz}sobre/#contato">Fale com a redação</a><span>Coromandel, Minas Gerais</span></nav>{SINO}{"" if TR_TOPO else TRAD}<p class="caixa cred">Canto da sariema: <a href="https://commons.wikimedia.org/wiki/File:Cariama_cristata_call.flac">gravação de Zyoute</a>, trechos editados, licença <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br">CC BY-SA 4.0</a>. Mapa: IBGE. Tempo: <a href="https://open-meteo.com/">Open-Meteo</a>.</p><p class="caixa dir">© {datetime.now().year} {TITULAR}{", " + CFG["documento"] if CFG.get("documento") else ""}. Todos os direitos reservados. {NOME} {SOBRE}{CFG.get("simbolo", "")} e a logo da sariema são marcas do portal. É proibido copiar matérias, fotos e artes sem autorização; para citar, use um trecho curto com o link. Fotos e textos de terceiros pertencem aos seus autores e são creditados.</p></footer>
 {'<aside class="vaga vaga-rodape" data-vaga="rodape" aria-label="Publicidade" hidden></aside>' if W("rodape_anuncio") else ""}{BT_ZAP}{RADIO}{"" if destino == "radio/index.html" else RADIO_BARRA(raiz)}{BLOQ}
 {'<aside id="nova" role="status" hidden></aside>' if W("grito_novo") else ""}<script src="{raiz}site.js?v={VERSAO}" defer></script><script src="{raiz}som.js?v={VERSAO}" defer></script></body></html>'''
@@ -356,7 +378,7 @@ def home():
               '<a class="bt" href="classificados/">Abrir os classificados</a></div></section>')
     if pat:
         m += secao("Conteúdo de marca", f'<div class="quatro larga">{"".join(card(n, "") for n in pat)}</div>', "", "", "clara")
-    m += f'''<section class="conecta"><div class="caixa"><div><h2>Viu algo na sua rua?</h2><p>Mande foto ou vídeo. A redação confere e publica. <a href="privacidade/#envio">Como cuidamos do que você manda</a>.</p></div><a class="bt" href="{zap("Olá! Tenho uma notícia para mandar.")}" target="_blank" rel="noopener">{IC["zap"]}{CFG["whatsapp_mostra"]}</a><a class="bt oco" href="https://www.instagram.com/{CFG["instagram"]}/" target="_blank" rel="noopener">{IC["ig"]}@{CFG["instagram"]}</a></div></section>'''
+    m += f'''<section class="conecta"><div class="caixa"><div><h2>Viu algo na sua rua?</h2><p>Mande foto ou vídeo. A redação confere e publica. <a href="privacidade/#envio">Como cuidamos do que você manda</a>.</p></div><a class="bt" href="{zap("Olá! Tenho uma notícia para mandar.")}" target="_blank" rel="noopener">{IC["zap" if TEM_ZAP else "ig"]}{CONTATO}</a><a class="bt oco" href="https://www.instagram.com/{CFG["instagram"]}/" target="_blank" rel="noopener">{IC["ig"]}@{CFG["instagram"]}</a></div></section>'''
     rs = [f"https://www.instagram.com/{CFG['instagram']}/"] + ([CFG["facebook"]] if str(CFG.get("facebook", "")).startswith("https://") else [])
     g = dados_ld({"@type": "NewsMediaOrganization", "name": f"{NOME} {SOBRE}", "url": URL + "/", "logo": URL + "/icone-512.png", "sameAs": rs, "areaServed": [{"@type": "City", "name": f"{c}, Minas Gerais"} for c in NOMES_MAPA]}, {"@type": "WebSite", "name": f"{NOME} {SOBRE}", "url": URL + "/", "inLanguage": "pt-BR", "potentialAction": {"@type": "SearchAction", "target": URL + "/busca/?q={search_term_string}", "query-input": "required name=search_term_string"}}) if URL else ""
     pagina("index.html", "", m, "Notícias de Coromandel, Patos de Minas, Patrocínio, Uberlândia e de 85 cidades do Alto Paranaíba, Triângulo Mineiro e Noroeste de Minas, todos os dias.", extra=g)
@@ -428,7 +450,7 @@ def materia(n):
     m = f'''<article class="materia caixa"><header>{trilha}<span class="meta">{chapeu(n)}</span><h1>{e(n["titulo"])}</h1><p class="linhafina">{e(n["linha"])}</p>
 <div class="assina"><span class="autor">{AVE}<span><b>Por {autor}</b>{datas}</span></span><small class="leitura">{max(1, round(palavras / 200))} min de leitura</small>{f'<button id="ouvir">{IC["som"]}Ouvir</button>' if W("leitor") else ""}</div>{compartilhar(n, link, raiz)}</header>
 {f'<p class="marca-pat">Conteúdo pago por {e(n["patrocinado"])}</p>' if n.get("patrocinado") else ""}<figure>{capa(n, raiz, True, True)}{"<figcaption>Imagem ilustrativa feita por IA</figcaption>" if n.get("ia") else f'<figcaption>{e(n["credito"])}</figcaption>' if n.get("credito") else ""}</figure><div class="grade"><div class="texto">{"".join(blocos)}
-{selo}{compartilhar(n, link, raiz, True)}{CONVITE}<a class="cta" href="{zap("Sobre a matéria: " + n["titulo"])}" target="_blank" rel="noopener">{IC["zap"]}<span><b>Sabe mais sobre este assunto?</b>Fale com a redação: {CFG["whatsapp_mostra"]}</span></a>{comentarios(n)}</div>
+{selo}{compartilhar(n, link, raiz, True)}{CONVITE}<a class="cta" href="{zap("Sobre a matéria: " + n["titulo"])}" target="_blank" rel="noopener">{IC["zap" if TEM_ZAP else "ig"]}<span><b>Sabe mais sobre este assunto?</b>Fale com a redação: {CONTATO}</span></a>{comentarios(n)}</div>
 <div class="lado">{vaga("lateral", "300 × 250", "Quadro lateral", serio=serio)}{MAIS_LIDAS(raiz, n["slug"])}<div class="cab"><h2>Leia também</h2></div><div class="lista curta">{"".join(card(x, raiz, "deitado") for x in par)}</div></div></div></article>'''
     pagina(f"noticia/{n['slug']}/index.html", n["titulo"], m, n["linha"], raiz, url_capa(n, raiz), ld(n), "serio" if serio else "")
 
@@ -645,7 +667,7 @@ def guia(pagos=()):
     ICO = {"Comer e beber": "prato", "Mercados e padarias": "carrinho", "Saúde": "remedio", "Campo e agro": "trigo", "Carro e moto": "carro", "Casa e construção": "casa", "Moda e beleza": "tesoura", "Lojas": "sacolas", "Educação": "formatura", "Hospedagem": "cama", "Lazer e cultura": "festa", "Transporte": "caminhao", "Imóveis": "chave", "Bancos e finanças": "banco", "Tecnologia": "notebook", "Atacado e distribuição": "pacote", "Indústria": "fabrica", "Serviços": "ferramentas", "Outros": "alfinete"}
     ic = lambda nome, raiz="../../": f'<img src="{raiz}icones3d/{ICO.get(nome, "alfinete")}.webp" alt="" width="40" height="40" loading="lazy">'
     cads = zap("Olá! Quero cadastrar ou atualizar minha empresa no Guia Comercial da Sariema.\n\nNome da empresa:\nCidade:\nRamo:\nEndereço:\nWhatsApp:\nInstagram:\nFacebook:\nSite:\nHorário:")
-    fonte = f'<p class="regra">Empresas ativas no Cadastro Nacional da Pessoa Jurídica (Receita Federal, dados abertos de {mes}). Não listamos MEI nem empresário individual, para proteger o endereço e o nome das pessoas. Achou um erro ou é o dono? <a href="{cads}" target="_blank" rel="noopener">Atualize grátis pelo WhatsApp</a>. Quer aparecer em destaque? <a href="../anuncie/">Anuncie</a>.</p>'
+    fonte = f'<p class="regra">Empresas ativas no Cadastro Nacional da Pessoa Jurídica (Receita Federal, dados abertos de {mes}). Não listamos MEI nem empresário individual, para proteger o endereço e o nome das pessoas. Achou um erro ou é o dono? <a href="{cads}" target="_blank" rel="noopener">Atualize grátis falando com a gente</a>. Quer aparecer em destaque? <a href="../anuncie/">Anuncie</a>.</p>'
     ordem = sorted(I["cidades"].items(), key=lambda kv: (kv[0] != "Coromandel", -kv[1]["n"]))
     for cid, v in ordem:
         if not v["n"]:
@@ -682,7 +704,7 @@ def guia_vazio():
 def links():
     L = [("Últimas notícias", "../index.html"), (f"Instagram @{CFG['instagram']}", f"https://www.instagram.com/{CFG['instagram']}/"),
          *([("TikTok @" + CFG["tiktok"], "https://www.tiktok.com/@" + CFG["tiktok"])] if CFG.get("tiktok") else []), *([("YouTube", CFG["youtube"])] if CFG.get("youtube") else []), *([("Facebook", CFG["facebook"])] if CFG.get("facebook") else []), *([("Rádio ao vivo", CFG["radio"])] if CFG.get("radio") else []),
-         ("Mandar notícia no WhatsApp", zap("Olá! Tenho uma notícia para mandar.")), ("Radar BR-365", CFG["radar"]),
+         ("Mandar notícia no WhatsApp" if TEM_ZAP else "Mandar notícia no direct do Instagram", zap("Olá! Tenho uma notícia para mandar.")), ("Radar BR-365", CFG["radar"]),
          ("Guia comercial", "../guia/"), ("Anuncie", "../anuncie/")]
     pagina("links/index.html", "Todos os canais", f'<section class="links"><div class="caixa"><h1>Tudo num lugar só</h1>{"".join(f"<a href={chr(34)}{u}{chr(34)}>{t}</a>" for t, u in L)}</div></section>', "", "../")
 
@@ -909,17 +931,17 @@ def radio():
 def fixas():
     """Quem somos, privacidade e página de erro."""
     tx = lambda tit, corpo: f'<section class="sec"><div class="caixa"><div class="cab grande"><h1>{tit}</h1></div><div class="texto">{corpo}</div></div></section>'
-    w, ms = zap("Olá! Falo sobre o portal."), CFG["whatsapp_mostra"]
+    w, ms = zap("Olá! Falo sobre o portal."), CONTATO
     quem_s = f'{e(TITULAR)}{", " + e(CFG["documento"]) if CFG.get("documento") else ""}'
     pagina("sobre/index.html", "Quem somos", tx("Quem somos", f'''<p>{NOME} {SOBRE} cobre o Cerrado mineiro: Alto Paranaíba, Triângulo Mineiro e Noroeste de Minas, a partir de Coromandel. É feito em Coromandel.</p>
 {"".join(f"<p>{e(x)}</p>" for x in CFG.get("texto_sobre", "").splitlines() if x.strip())}<nav class="ancoras" aria-label="Nesta página"><a href="#principios">Princípios editoriais</a><a href="#correcoes">Correções</a><a href="#expediente">Expediente</a><a href="#contato">Fale com a redação</a></nav>
 <h2 id="principios">Princípios editoriais</h2><ul><li><b>Fonte sempre à vista.</b> Toda matéria diz de onde veio a informação e, quando há documento ou órgão oficial, aponta para ele.</li><li><b>Notícia separada de opinião e de anúncio.</b> Conteúdo pago leva o selo “Conteúdo de marca” e o nome de quem pagou. Anunciar não compra nem muda notícia.</li><li><b>Ouvir os dois lados.</b> Quem é citado pode responder, e a resposta entra na matéria.</li><li><b>Inteligência artificial com aviso.</b> Imagem feita por IA leva aviso na legenda; texto feito com apoio de IA leva aviso no fim.</li><li><b>Cuidado com quem sofre.</b> Em acidente e crime, preservamos vítimas e crianças, e a página não leva anúncio de brincadeira.</li><li><b>Data clara.</b> Toda matéria mostra quando foi publicada e quando foi atualizada.</li></ul>
-<h2 id="correcoes">Política de correções</h2><p>Errou, corrige. Mande o link da matéria e o que está errado para o <a href="{w}">WhatsApp {ms}</a>. Conferimos e, quando a mudança altera a informação, avisamos no próprio texto o que foi corrigido e quando. Pedido de direito de resposta segue o mesmo caminho.</p>
+<h2 id="correcoes">Política de correções</h2><p>Errou, corrige. Mande o link da matéria e o que está errado para o <a href="{w}">{ms}</a>. Conferimos e, quando a mudança altera a informação, avisamos no próprio texto o que foi corrigido e quando. Pedido de direito de resposta segue o mesmo caminho.</p>
 <h2 id="expediente">Expediente</h2><ul>{"".join(f"<li>{e(x)}</li>" for x in CFG["expediente"].splitlines() if x.strip()) if CFG.get("expediente") else f"<li>Redação: {NOME} {SOBRE}, Coromandel (MG)</li><li>Área de cobertura: Alto Paranaíba, Triângulo Mineiro e Noroeste de Minas</li>"}{f"<li>Responsável: {quem_s}</li>" if CFG.get("titular") else ""}</ul>
-<h2 id="contato">Fale com a redação</h2><p>Notícia, foto, vídeo, sugestão ou correção: <a href="{w}">WhatsApp {ms}</a>. Instagram: <a href="https://www.instagram.com/{CFG["instagram"]}/">@{CFG["instagram"]}</a>. Para anunciar, veja <a href="../anuncie/">Anuncie</a>.</p>'''), "Quem faz o portal, princípios editoriais, correções e expediente.", "../")
+<h2 id="contato">Fale com a redação</h2><p>Notícia, foto, vídeo, sugestão ou correção: <a href="{w}">{ms}</a>. Instagram: <a href="https://www.instagram.com/{CFG["instagram"]}/">@{CFG["instagram"]}</a>. Para anunciar, veja <a href="../anuncie/">Anuncie</a>.</p>'''), "Quem faz o portal, princípios editoriais, correções e expediente.", "../")
     lg = zap("Olá! Quero exercer um direito da LGPD sobre os meus dados. Meu pedido é: ")
     quem = f'{e(TITULAR)}{", " + e(CFG["documento"]) if CFG.get("documento") else ""}'
-    cont = e(CFG.get("contato_lgpd")) or f"WhatsApp {ms}"
+    cont = e(CFG.get("contato_lgpd")) or f"{ms}"
     pagina("privacidade/index.html", "Privacidade e LGPD", tx("Privacidade e LGPD", f"""<p>Você lê o portal sem cadastro. Esta página explica, conforme a Lei Geral de Proteção de Dados (Lei 13.709/2018), quais dados são usados, para quê e como você pede qualquer coisa sobre eles.</p>
 <h2>Quem responde pelos dados</h2><p>{quem}, em Coromandel (MG). Canal para assuntos de dados pessoais: {cont}.</p>
 <p><a class="bt" href="{lg}" target="_blank" rel="noopener">Fazer um pedido sobre os meus dados</a></p>
