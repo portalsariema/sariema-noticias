@@ -143,16 +143,28 @@ def write_wav_atomically(output: Path, audio: bytes) -> float:
         return wav.getnframes() / float(wav.getframerate())
 
 
-def write_mp3_atomically(output: Path, audio: bytes, bitrate: str = "128k") -> float:
-    """Converte WAV validado para MP3 com ffmpeg e substitui a saída atomicamente."""
-    validate_wav_bytes(audio)
-    output = Path(output)
-    if output.suffix.lower() != ".mp3":
-        raise ValueError("A saída MP3 precisa ter extensão .mp3.")
+def validate_output_target(output: Path) -> tuple[str, str | None]:
+    """Valida o formato de saída e verifica dependências antes de chamar a API."""
+    extension = Path(output).suffix.lower()
+    if extension == ".wav":
+        return extension, None
+    if extension != ".mp3":
+        raise ValueError("Use extensão .wav ou .mp3 para identificar corretamente o áudio.")
 
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
         raise RuntimeError("ffmpeg não encontrado; instale-o para gerar MP3.")
+    return extension, ffmpeg
+
+
+def write_mp3_atomically(output: Path, audio: bytes, bitrate: str = "128k") -> float:
+    """Converte WAV validado para MP3 com ffmpeg e substitui a saída atomicamente."""
+    validate_wav_bytes(audio)
+    output = Path(output)
+    extension, ffmpeg = validate_output_target(output)
+    if extension != ".mp3":
+        raise ValueError("A saída MP3 precisa ter extensão .mp3.")
+    assert ffmpeg is not None
 
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary_path: Path | None = None
@@ -192,7 +204,7 @@ def write_mp3_atomically(output: Path, audio: bytes, bitrate: str = "128k") -> f
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Gera um boletim WAV da Rádio Sariema com Gemini 3.8 Flash TTS."
+        description="Gera um boletim WAV ou MP3 da Rádio Sariema com Gemini 3.8 Flash TTS."
     )
     src = parser.add_mutually_exclusive_group(required=True)
     src.add_argument("--text", help="Texto do boletim.")
@@ -214,6 +226,12 @@ def main() -> int:
         transcript = validate_transcript(raw_text)
     except (OSError, UnicodeError, ValueError) as exc:
         print(f"Texto inválido: {exc}", file=sys.stderr)
+        return 2
+
+    try:
+        output_extension, _ = validate_output_target(args.output)
+    except (ValueError, RuntimeError) as exc:
+        print(f"Destino de áudio inválido: {exc}", file=sys.stderr)
         return 2
 
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
@@ -246,7 +264,7 @@ def main() -> int:
         return 1
 
     try:
-        extension = args.output.suffix.lower()
+        extension = output_extension
         if extension == ".wav":
             duration = write_wav_atomically(args.output, audio)
         elif extension == ".mp3":
