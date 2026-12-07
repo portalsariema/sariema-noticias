@@ -83,7 +83,7 @@ def gravar_falas(falas, tmp):
     conversa = {"contents": [{"parts": [{"text": ESTILO + "\n\n" + "\n".join(f"{q}: {t}" for q, t in falas)}]}],
                 "generationConfig": config}
     erros, prazo = [], time.time() + 200   # no máximo uns 3 min no Gemini: o GitHub corta o passo do jornal em 9 min
-    for m in modelos(k)[:3]:
+    for m in modelos(k)[:1]:   # só o modelo mais novo (07/12): o Fola só existe nele e o Fenrir muda de timbre nos antigos
         espera = int(prazo - time.time())
         if espera < 30:
             erros.append("sem tempo para outro modelo")
@@ -222,7 +222,7 @@ def _falar(texto, voz_cfg, tmp, nome, prazo=280):
     corpo = {"contents": [{"parts": [{"text": texto}]}],
              "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {"languageCode": "pt-BR", "voiceConfig": voz_cfg}}}
     erros = []
-    for m in modelos(k)[:3]:
+    for m in modelos(k)[:1]:   # só o modelo mais novo (07/12): o Fola só existe nele e o Fenrir muda de timbre nos antigos
         try:
             parte = _pedir(f"{API}/models/{m}:generateContent", corpo, k, prazo)["candidates"][0]["content"]["parts"][0]["inlineData"]
             pcm, wav = Path(tmp) / f"{nome}.pcm", Path(tmp) / f"{nome}.wav"
