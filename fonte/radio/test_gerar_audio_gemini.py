@@ -2,12 +2,15 @@
 from __future__ import annotations
 
 import base64
+import os
+import sys
 import unittest
+from contextlib import redirect_stderr
 import tempfile
 import wave
 import subprocess
 from pathlib import Path
-from io import BytesIO
+from io import BytesIO, StringIO
 from unittest.mock import patch
 from types import SimpleNamespace
 
@@ -20,6 +23,8 @@ from gerar_audio_gemini import (
     validate_transcript,
     write_wav_atomically,
     write_mp3_atomically,
+    validate_output_target,
+    main,
 )
 
 
@@ -160,6 +165,67 @@ class Mp3SaveTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "extensão .mp3"):
                     write_mp3_atomically(output, sample_wav())
                 which.assert_not_called()
+
+
+
+class OutputPreflightTests(unittest.TestCase):
+    def test_wav_target_does_not_require_ffmpeg(self):
+        with patch("gerar_audio_gemini.shutil.which") as which:
+            self.assertEqual(
+                validate_output_target(Path("boletim.WAV")),
+                (".wav", None),
+            )
+            which.assert_not_called()
+
+    def test_mp3_target_returns_available_ffmpeg(self):
+        with patch("gerar_audio_gemini.shutil.which", return_value="/usr/bin/ffmpeg") as which:
+            self.assertEqual(
+                validate_output_target(Path("boletim.mp3")),
+                (".mp3", "/usr/bin/ffmpeg"),
+            )
+            which.assert_called_once_with("ffmpeg")
+
+    def test_mp3_target_rejects_missing_ffmpeg(self):
+        with patch("gerar_audio_gemini.shutil.which", return_value=None):
+            with self.assertRaisesRegex(RuntimeError, "ffmpeg não encontrado"):
+                validate_output_target(Path("boletim.mp3"))
+
+    def test_unknown_extension_is_rejected(self):
+        with patch("gerar_audio_gemini.shutil.which") as which:
+            with self.assertRaisesRegex(ValueError, "extensão .wav ou .mp3"):
+                validate_output_target(Path("boletim.ogg"))
+            which.assert_not_called()
+
+    def test_cli_rejects_unknown_extension_before_api_import(self):
+        stderr = StringIO()
+        with patch.object(
+            sys, "argv",
+            ["gerar_audio_gemini.py", "--text", "Boletim público", "--output", "boletim.ogg"],
+        ), patch.dict(os.environ, {"GEMINI_API_KEY": "placeholder"}), patch(
+            "gerar_audio_gemini.shutil.which"
+        ) as which:
+            with redirect_stderr(stderr):
+                result = main()
+
+        self.assertEqual(result, 2)
+        self.assertIn("Destino de áudio inválido", stderr.getvalue())
+        self.assertIn("extensão .wav ou .mp3", stderr.getvalue())
+        which.assert_not_called()
+
+    def test_cli_rejects_missing_ffmpeg_before_api_import(self):
+        stderr = StringIO()
+        with patch.object(
+            sys, "argv",
+            ["gerar_audio_gemini.py", "--text", "Boletim público", "--output", "boletim.mp3"],
+        ), patch.dict(os.environ, {"GEMINI_API_KEY": "placeholder"}), patch(
+            "gerar_audio_gemini.shutil.which", return_value=None
+        ) as which:
+            with redirect_stderr(stderr):
+                result = main()
+
+        self.assertEqual(result, 2)
+        self.assertIn("ffmpeg não encontrado", stderr.getvalue())
+        which.assert_called_once_with("ffmpeg")
 
 
 class DecodeAudioTests(unittest.TestCase):
