@@ -9,7 +9,7 @@ config/.env da pasta FluxoViral. Este script lê a chave sozinho e nunca a mostr
 
 python radio_gemini.py demo      grava uma demonstração em radio-demo/jornal-gemini-demo.mp3, com as matérias de hoje
 """
-import base64, json, os, subprocess, sys, tempfile, urllib.error, urllib.request
+import base64, json, os, subprocess, sys, tempfile, time, urllib.error, urllib.request
 from pathlib import Path
 
 import numpy as np
@@ -40,10 +40,10 @@ def chave():
     return None
 
 
-def _pedir(url, corpo=None, k=None):
+def _pedir(url, corpo=None, k=None, espera=60):
     req = urllib.request.Request(url, data=json.dumps(corpo).encode() if corpo else None,
                                  headers={"Content-Type": "application/json", "x-goog-api-key": k})
-    return json.loads(urllib.request.urlopen(req, timeout=300).read())
+    return json.loads(urllib.request.urlopen(req, timeout=espera).read())
 
 
 def modelos(k):
@@ -81,11 +81,15 @@ def gravar_falas(falas, tmp):
                 "generationConfig": config}
     conversa = {"contents": [{"parts": [{"text": ESTILO + "\n\n" + "\n".join(f"{q}: {t}" for q, t in falas)}]}],
                 "generationConfig": config}
-    erros = []
-    for m in modelos(k):
+    erros, prazo = [], time.time() + 200   # no máximo uns 3 min no Gemini: o GitHub corta o passo do jornal em 9 min
+    for m in modelos(k)[:3]:
+        espera = int(prazo - time.time())
+        if espera < 30:
+            erros.append("sem tempo para outro modelo")
+            break
         try:
             try:
-                r = _pedir(f"{API}/models/{m}:generateContent", por_fala, k)
+                r = _pedir(f"{API}/models/{m}:generateContent", por_fala, k, espera)
             except urllib.error.HTTPError as e:
                 if e.code != 400:
                     raise
@@ -93,7 +97,7 @@ def gravar_falas(falas, tmp):
                     erros.append(f"{m} (por fala): " + json.loads(e.read()).get("error", {}).get("message", "")[:200])
                 except Exception:
                     pass
-                r = _pedir(f"{API}/models/{m}:generateContent", conversa, k)
+                r = _pedir(f"{API}/models/{m}:generateContent", conversa, k, max(30, int(prazo - time.time())))
             parte = r["candidates"][0]["content"]["parts"][0]["inlineData"]
             pcm = Path(tmp) / "gemini.pcm"
             pcm.write_bytes(base64.b64decode(parte["data"]))
@@ -158,8 +162,104 @@ def demo():
     print(f"ok: {saida} ({d:.0f} s, {len(sel)} notícias)")
 
 
+# ---------- hora certa com as vozes novas (07/12/2026) ----------
+def _falar(texto, voz_cfg, tmp, nome, prazo=280):
+    """Uma gravação do Gemini (um locutor só); devolve o áudio cru (sem aparar)."""
+    k = chave()
+    if not k:
+        raise RuntimeError("falta a chave GEMINI_API_KEY")
+    corpo = {"contents": [{"parts": [{"text": texto}]}],
+             "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {"languageCode": "pt-BR", "voiceConfig": voz_cfg}}}
+    erros = []
+    for m in modelos(k)[:3]:
+        try:
+            parte = _pedir(f"{API}/models/{m}:generateContent", corpo, k, prazo)["candidates"][0]["content"]["parts"][0]["inlineData"]
+            pcm, wav = Path(tmp) / f"{nome}.pcm", Path(tmp) / f"{nome}.wav"
+            pcm.write_bytes(base64.b64decode(parte["data"]))
+            taxa = int((parte.get("mimeType", "").split("rate=") + ["24000"])[1].split(";")[0])
+            subprocess.run([R.ffmpeg(), "-v", "error", "-y", "-f", "s16le", "-ar", str(taxa), "-ac", "1", "-i", str(pcm), str(wav)], check=True)
+            print("  modelo:", m)
+            return R.ler(wav)
+        except urllib.error.HTTPError as e:
+            erros.append(f"{m}: {e.code} {e.read()[:150]}")
+        except Exception as e:
+            erros.append(f"{m}: {e}")
+    raise RuntimeError("Gemini não gravou (" + "; ".join(erros) + ")")
+
+
+def cortar(x, n, minimo=0.35):
+    """Corta a gravação nas pausas e devolve exatamente n falas (ou None se não achar n)."""
+    mono = np.abs(x).mean(axis=1) if x.ndim > 1 else np.abs(x)
+    jan = int(R.SR * 0.02)
+    env = np.array([mono[i:i + jan].max() for i in range(0, len(mono), jan)])
+    voz = env > max(env.max() * 0.04, 1e-3)
+    blocos, ini, quieto = [], None, 0
+    for i, v in enumerate(voz):
+        if v:
+            if ini is None:
+                ini = i
+            quieto = 0
+        elif ini is not None:
+            quieto += 1
+            if quieto * 0.02 >= minimo:
+                blocos.append((ini, i - quieto + 1)); ini, quieto = None, 0
+    if ini is not None:
+        blocos.append((ini, len(voz)))
+    blocos = [b for b in blocos if (b[1] - b[0]) * 0.02 > 0.25]   # tira estalos
+    while len(blocos) > n:   # junta a menor pausa (uma fala que saiu com respiro no meio)
+        g = min(range(len(blocos) - 1), key=lambda i: blocos[i + 1][0] - blocos[i][1])
+        blocos[g:g + 2] = [(blocos[g][0], blocos[g + 1][1])]
+    if len(blocos) != n:
+        return None
+    return [x[max(0, a * jan - int(R.SR * 0.04)):min(len(x), b * jan + int(R.SR * 0.08))] for a, b in blocos]
+
+
+def relogio_hora(h, tmp):
+    """60 falas da hora h ("Dez e vinte e sete, em Coromandel!") numa gravação só, cortadas nas pausas."""
+    quem = (LOCUTOR, LOCUTORA)[h % 2]
+    falas = [R.falar_texto(f"{R.hora_falada(h, m)}, em Coromandel!") for m in range(60)]
+    texto = ("Locutor de rádio jornalística, voz clara e confiante, energia de hora certa, sotaque mineiro leve. "
+             "Leia cada linha abaixo como uma hora certa separada, com uma pausa de um segundo inteiro entre uma linha e outra. "
+             "Leia exatamente as linhas, na ordem, sem acrescentar nada.\n\n" + "\n".join(falas))
+    for tent in range(2):
+        x = _falar(texto, {"prebuiltVoiceConfig": {"voiceName": quem}}, tmp, f"h{h}")
+        partes = cortar(x, 60) or cortar(x, 60, 0.25) or cortar(x, 60, 0.5)
+        if partes:
+            return partes
+        print("  não deu 60 falas certinhas; tentando de novo")
+    raise RuntimeError(f"hora {h}: não consegui cortar as 60 falas")
+
+
+def relogio(horas):
+    """Regrava a hora certa das horas pedidas e atualiza fonte/radio/radio.json (as outras horas ficam como estão)."""
+    meta_arq = R.FONTE / "radio.json"
+    meta = json.loads(meta_arq.read_text("utf-8"))
+    with tempfile.TemporaryDirectory() as tmp:
+        for h in horas:
+            partes = relogio_hora(h, tmp)
+            pedacos, marcas, t = [], [], 0.0
+            for x in partes:
+                x = R.nivel(R.aparar(x), -16)
+                marcas.append([round(t, 2), round(len(x) / R.SR, 2)])
+                pedacos += [x, R.silencio(0.8)]
+                t += len(x) / R.SR + 0.8
+            R.gravar(np.concatenate(pedacos), R.FONTE / "relogio" / f"{h:02d}.mp3", 32, mono=True)
+            meta["relogio"][f"{h:02d}"] = marcas
+            meta.setdefault("relogio_gemini", [])
+            if h not in meta["relogio_gemini"]:
+                meta["relogio_gemini"].append(h)
+            meta_arq.write_text(json.dumps(meta, ensure_ascii=False), "utf-8")
+            print(f"hora certa {h:02d}h: ok")
+
+
 if __name__ == "__main__":
     if sys.argv[1:2] == ["demo"]:
         demo()
+    elif sys.argv[1:2] == ["relogio"]:   # python radio_gemini.py relogio 7 8 9  (ou "falta": as que ainda estão na voz antiga)
+        a = sys.argv[2:]
+        if a == ["falta"]:
+            feitas = set(json.loads((R.FONTE / "radio.json").read_text("utf-8")).get("relogio_gemini", []))
+            a = [h for h in range(24) if h not in feitas][:3]
+        relogio([int(h) for h in a])
     else:
         print(__doc__)

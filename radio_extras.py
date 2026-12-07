@@ -389,7 +389,7 @@ def vinhetas_natal():
             for quem, txt in falas:
                 v, tom = NATAL_VOZ[quem]
                 voz += [R.voz(txt, tmp, v, tom), R.silencio(0.12)]
-            voz = eco(R.nivel(np.concatenate(voz), -14))
+            voz = R.nivel(np.concatenate(voz), -14)   # sem eco (pedido dela, 07/12)
             cama = trilha_natal(max(6.0, len(voz) / R.SR + 3.2), tom=(0, 2, -3, 5)[i % 4])
             x = cama * 0.55
             ini = int(R.SR * 1.1)
@@ -398,7 +398,7 @@ def vinhetas_natal():
             x[ini:fim] *= 1.0  # voz por cima
             cab = np.concatenate([R.sariema(0.8) * 0.8, whoosh[: int(R.SR * 0.6)]])
             out = np.concatenate([cab, x, brilho[: int(R.SR * 1.2)]])
-            d = R.gravar(R.rampa(np.tanh(out * 1.1) / np.tanh(1.1), 0, 0.5), pasta / f"{i + 1}.mp3", 128)
+            d = R.gravar(R.rampa(out * (0.89 / max(np.abs(out).max(), 1e-6)), 0, 0.5), pasta / f"{i + 1}.mp3", 128)
             L.append(dict(f=f"vinhetas/natal/{i + 1}.mp3", d=d, t="Rádio Sariema", a=" ".join(t for _, t in falas)[:70]))
             print("vinheta de Natal", i + 1, d)
     return L
@@ -577,14 +577,14 @@ def vinhetas_slogan():
             for quem, txt in falas:
                 v, tom = NATAL_VOZ[quem]
                 voz += [R.voz(txt, tmp, v, tom), R.silencio(0.1)]
-            voz = eco(R.nivel(np.concatenate(voz), -14))
+            voz = R.nivel(np.concatenate(voz), -14)   # sem eco (pedido dela, 07/12)
             n = len(voz) + int(R.SR * 2.2)
             cama = np.concatenate([cama0] * (n // len(cama0) + 1))[:n] * 0.6
             cama = R.rampa(cama, 0.05, 1.0)
             ini = int(R.SR * 0.5)
             cama[ini:ini + len(voz)] += voz[: n - ini]
             out = np.concatenate([R.sariema(0.9) * 0.8, whoosh[: int(R.SR * 0.5)], cama, impacto[: int(R.SR * 0.8)]])
-            d = R.gravar(R.rampa(np.tanh(out * 1.1) / np.tanh(1.1), 0, 0.4), pasta / f"{i + 1}.mp3", 128)
+            d = R.gravar(R.rampa(out * (0.89 / max(np.abs(out).max(), 1e-6)), 0, 0.4), pasta / f"{i + 1}.mp3", 128)
             L.append(dict(f=f"vinhetas/slogan/{i + 1}.mp3", d=d, t="Rádio Sariema", a="A Sariema cantou, a notícia chegou!"))
             print("vinheta slogan", i + 1, d)
     return L
@@ -617,7 +617,7 @@ def oferecimento():
             fim = min(len(cama), ini + len(voz))
             cama[ini:fim] += voz[: fim - ini]
             out = np.concatenate([R.sariema(0.8) * 0.8, cama, brilho[: int(R.SR * 1.0)]])
-            d = R.gravar(R.rampa(np.tanh(out * 1.1) / np.tanh(1.1), 0, 0.5), pasta / f"{i + 1}.mp3", 128)
+            d = R.gravar(R.rampa(out * (0.89 / max(np.abs(out).max(), 1e-6)), 0, 0.5), pasta / f"{i + 1}.mp3", 128)
             L.append(dict(f=f"vinhetas/oferece/{i + 1}.mp3", d=d, t="Oferecimento", a="Radar BR-365, ZapCoró e Sariema Notícias"))
             print("oferecimento", i + 1, d)
     return L
@@ -643,12 +643,12 @@ def vinhetas_rapidas():
             for quem, txt in falas:
                 v, tom = NATAL_VOZ[quem]
                 voz += [R.voz(txt, tmp, v, dict(tom, rate="+14%")), R.silencio(0.05)]
-            voz = eco(R.nivel(np.concatenate(voz), -13))
+            voz = R.nivel(np.concatenate(voz), -13)   # sem eco (pedido dela, 07/12)
             guizo = trilha_natal(len(voz) / R.SR + 1.2, tom=(0, 2, 4, 5)[i % 4]) * 0.4
             guizo[int(R.SR * 0.15): int(R.SR * 0.15) + len(voz)] += voz[: len(guizo) - int(R.SR * 0.15)]
             cab = [R.sariema(0.6) * 0.7] if i % 2 == 0 else [whoosh]
             out = np.concatenate(cab + [guizo, (impacto if i % 3 == 0 else brilho)[: int(R.SR * 0.7)]])
-            d = R.gravar(R.rampa(np.tanh(out * 1.1) / np.tanh(1.1), 0, 0.3), pasta / f"{i + 1}.mp3", 128)
+            d = R.gravar(R.rampa(out * (0.89 / max(np.abs(out).max(), 1e-6)), 0, 0.3), pasta / f"{i + 1}.mp3", 128)
             L.append(dict(f=f"vinhetas/rapidas/{i + 1}.mp3", d=d, t="Rádio Sariema", a=" ".join(t for _, t in falas)))
             print("rápida", i + 1, d)
     return L
@@ -736,7 +736,7 @@ def agro(tmp, agora):
         print("agro: Canal Rural falhou", e)
     if len(P) < 3:
         return None
-    P += [("sting", None), ("voz", R.voz("Esse foi o Sariema Agro. Bom trabalho, produtor! E se a estrada aí da roça precisa de atenção, manda foto pro WhatsApp da Sariema.", tmp, B, R.MANCHETE))]
+    P += [("sting", None), ("voz", R.voz("Esse foi o Sariema Agro. Bom trabalho, produtor! E se a estrada aí da roça precisa de atenção, manda foto pra Sariema Notícias no Instagram.", tmp, B, R.MANCHETE))]
     return P
 
 

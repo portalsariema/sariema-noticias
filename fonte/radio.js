@@ -128,6 +128,8 @@
     const OF = META.oferecimento || [];
     if (OF.length) { const x = OF[(ini.getDate() + h) % OF.length]; por({ k: "oferecimento", f: x.f, d: x.d, t: "Oferecimento", a: x.a }); }
     por({ k: "sinal", f: META.bipes.f, d: META.bipes.d, t: "Rádio Sariema", a: "Hora certa" });
+    const VZ = META.vazei || {}, vz = x => x && { k: "vinheta", f: x.f, d: x.d, t: "Hora certa", a: "Oferecimento: Vazei" }; // hora certa com oferecimento do app Vazei (07/12)
+    por(vz(VZ.cheia));
     const hc = hora(new Date(ini.getTime() + t * 1000)); if (hc) por({ ...hc, cheia: 1 });
     // Programa de Fé: 6h, 12h e 18h
     const FE = META.fe; if (FE) { const x = h === 6 ? FE.manha && FE.manha[(ini.getDay() + 6) % 7] : h === 12 ? FE.angelus : h === 18 ? FE.ave : null; if (x) por({ k: "fe", f: x.f, d: x.d, t: x.t, a: x.a }); }
@@ -163,7 +165,7 @@
       }
       por({ k: "musica", f: m.f, d: m.d, t: m.t, a: m.a, ...(m.fila ? { fila: 1, qi: m.qi } : {}) });
       n++;
-      if (n % 3 === 0 && FIM - t > 240) { por(hora(new Date(ini.getTime() + t * 1000))); por(vinhetaDa(ini, nv++)); } // a cada 3 músicas: hora certa + vinheta
+      if (n % 3 === 0 && FIM - t > 240) { por(vz(VZ.curta)); por(hora(new Date(ini.getTime() + t * 1000))); por(vz(VZ.fim)); por(vinhetaDa(ini, nv++)); } // a cada 3 músicas: hora certa + vinheta
     }
     return { L, cursor, ini, T: FIM };
   }

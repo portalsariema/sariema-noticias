@@ -328,10 +328,10 @@ def relogio():
 CHAMADAS = [
     "Siga a Sariema Notícias no Instagram: arroba sariema notícias! É lá que as notícias de Coromandel e da região chegam primeiro.",
     "Curta a página da Sariema Notícias no Facebook, e compartilhe com quem é daqui. Notícia boa é notícia que corre!",
-    "Viu alguma coisa acontecendo na sua cidade? Grava, tira foto e manda pelo WhatsApp da Sariema: trinta e quatro... nove... vinte, zero quatro... trinta e sete, dezessete!",
+    "Viu alguma coisa acontecendo na sua cidade? Grava, tira foto e manda pra Sariema Notícias, no Instagram ou no Facebook!",
     "Notícia de Coromandel e região, a qualquer hora: sariema ponto com ponto bê érre. Entra lá, e baixa o aplicativo!",
     "Quer anunciar a sua empresa para toda a região? Fale com a Sariema Notícias: sariema ponto com ponto bê érre, na página Anuncie.",
-    "Sua loja merece ser ouvida! Anuncie na Rádio Sariema: a rádio que toca o dia todo em Coromandel e região. Chama no WhatsApp da Sariema: trinta e quatro... nove... vinte, zero quatro... trinta e sete, dezessete!",
+    "Sua loja merece ser ouvida! Anuncie na Rádio Sariema: a rádio que toca o dia todo em Coromandel e região. Chama a Sariema Notícias no Instagram!",
     "Atenção, comerciante! Enquanto você lê isso, tem gente ouvindo a Rádio Sariema. Que tal o nome da sua empresa aqui, entre uma música e outra? Rádio Sariema: anúncio que vira cliente.",
     "Promoção, inauguração, liquidação? Conte pra cidade inteira! Comercial na Rádio Sariema e no portal Sariema Notícias, num pacote só. Fale com a gente: sariema ponto com ponto bê érre, página Anuncie.",
     "A Sariema cantou, o cliente chegou! Anuncie na Rádio Sariema e coloque a sua marca na boca do povo de Coromandel e região.",
@@ -436,7 +436,7 @@ def jornal(sel, tmp, completo=True, troca=False, clima=""):
         # a fonte não é lida no ar (pedido da pessoa em 01/12/2026); ela continua na matéria do site
     partes.append(("sting", None))
     partes.append(("voz", voz("A matéria completa está em sariema ponto com ponto bê érre. E siga a Sariema Notícias no Instagram e no Facebook!", tmp, B, MANCHETE)))
-    partes.append(("voz", voz("Viu alguma coisa acontecendo na sua cidade? Manda pro WhatsApp da Sariema: trinta e quatro... nove... vinte, zero quatro... trinta e sete, dezessete.", tmp, B)))
+    partes.append(("voz", voz("Viu alguma coisa acontecendo na sua cidade? Manda pra Sariema Notícias, no Instagram ou no Facebook.", tmp, B)))
     partes.append(("pausa", 0.2))
     partes.append(("voz", voz("Você ouviu o Jornal da Sariema. Daqui a pouco, tem mais!", tmp, A, MANCHETE)))
     return partes
