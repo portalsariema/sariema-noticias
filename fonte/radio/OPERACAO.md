@@ -126,3 +126,15 @@ Referências:
 O gerador valida novamente o WAV antes de gravar e usa um arquivo temporário no mesmo diretório, seguido de substituição atômica. Se a gravação ou a substituição falhar, o arquivo anterior permanece intacto e o temporário é removido. Essa proteção evita deixar um boletim parcialmente gravado no caminho de saída.
 
 A validação automatizada cobre gravação válida, rejeição de áudio inválido sem sobrescrever a saída anterior e falha simulada de substituição. Esses testes não chamam a API Gemini nem exigem chave.
+
+## Pré-validação do formato de áudio
+
+Antes de consultar a API Gemini, o gerador verifica o destino informado:
+
+- `.wav`: não depende do FFmpeg.
+- `.mp3`: exige que o executável `ffmpeg` esteja disponível no `PATH`.
+- Qualquer outra extensão é rejeitada.
+
+Se o destino for inválido ou faltar o FFmpeg para MP3, o comando termina com código 2 **antes de importar/inicializar o cliente Gemini e antes de consumir uma solicitação de TTS**. A rotina de gravação também repete a validação para proteger chamadas feitas diretamente pelos testes ou por outros módulos.
+
+Os testes cobrem formatos aceitos, extensão inválida, ausência do FFmpeg e a ordem da validação no comando principal. Eles usam mocks e não chamam a API nem exigem chave.
