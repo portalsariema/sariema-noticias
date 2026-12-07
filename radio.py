@@ -609,6 +609,14 @@ def boletim(saida, rss=None):
                     print(tit, out[k]["d"], "s")
             except Exception as e:
                 print(tit, "falhou:", e)
+        # edições principais (7h, 12h e 18h) com o Fenrir e a Fola do Gemini; se falhar, toca o jornal de sempre
+        try:
+            import radio_gemini
+            p = radio_gemini.edicao(saida, sel, agora, clima, tmp)
+            if p:
+                out["p"] = p
+        except Exception as e:
+            print("edição principal (Gemini) falhou:", e)
     out.update(d=out["a"]["d"], manchetes=out["a"]["manchetes"])
     try:
         arquivo(saida, out, agora)

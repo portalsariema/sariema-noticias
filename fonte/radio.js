@@ -132,7 +132,9 @@
     // Programa de Fé: 6h, 12h e 18h
     const FE = META.fe; if (FE) { const x = h === 6 ? FE.manha && FE.manha[(ini.getDay() + 6) % 7] : h === 12 ? FE.angelus : h === 18 ? FE.ave : null; if (x) por({ k: "fe", f: x.f, d: x.d, t: x.t, a: x.a }); }
     // ~5 min de notícias
-    const j = J[h % 2 ? "b" : "a"] || J.a; if (j) por({ k: "jornal", f: j.f + v, d: j.d, t: "Jornal da Sariema", a: "Notícias de Coromandel e região" });
+    // edições principais (7h, 12h e 18h): jornal com as vozes do Gemini, se foi gravado para este dia e hora
+    const P = J.p, dd = ini.getFullYear() + "-" + String(ini.getMonth() + 1).padStart(2, "0") + "-" + String(ini.getDate()).padStart(2, "0");
+    const j = (P && P.h === h && P.dia === dd ? P : null) || J[h % 2 ? "b" : "a"] || J.a; if (j) por({ k: "jornal", f: j.f + v, d: j.d, t: "Jornal da Sariema", a: "Notícias de Coromandel e região" });
     por(vinhetaDa(ini, nv++));
     // ~5 min de comerciais (os do painel primeiro, depois as chamadas da casa)
     // intervalo comercial: UM comercial por hora até termos anunciantes (pedido de 01/12): campanha da casa ativa, ou os do painel, ou uma chamada da casa, sempre diferente da hora anterior
