@@ -10,6 +10,7 @@ config/.env da pasta FluxoViral. Este script lê a chave sozinho e nunca a mostr
 python radio_gemini.py demo      grava uma demonstração em radio-demo/jornal-gemini-demo.mp3, com as matérias de hoje
 """
 import base64, json, os, subprocess, sys, tempfile, time, urllib.error, urllib.request
+from datetime import timedelta
 from pathlib import Path
 
 import numpy as np
@@ -131,8 +132,9 @@ def edicao(saida, sel, agora, clima, tmp):
         no_ar = json.loads(urllib.request.urlopen(R.SITE + "/radio/boletim.json", timeout=20).read()).get("p")
     except Exception:
         no_ar = None
-    def manter():  # a edição gravada hoje continua no ar até a hora dela terminar
-        if not no_ar or no_ar.get("dia") != dia or no_ar.get("h", -1) < agora.hour:
+    def manter():  # 07/12 (decisão dela): a última edição fica no ar e repete em toda hora até a próxima; a das 18h vai até as 7h do dia seguinte
+        ontem = (agora - timedelta(days=1)).strftime("%Y-%m-%d")
+        if not no_ar or not (no_ar.get("dia") == dia or (no_ar.get("dia") == ontem and agora.hour < EDICOES[0])):
             return None
         try:
             (Path(saida) / no_ar["f"]).write_bytes(urllib.request.urlopen(f"{R.SITE}/radio/{no_ar['f']}", timeout=60).read())
@@ -148,6 +150,52 @@ def edicao(saida, sel, agora, clima, tmp):
     print("edição principal (Gemini):", alvo, "h,", d, "s")
     return dict(f=nome, d=d, h=alvo, dia=dia, t="Jornal da Sariema",
                 manchetes=[dict(t=n["titulo"], u=n.get("link") or f"{R.SITE}/noticia/{n.get('slug', '')}/", c=R.cidade_de(n)) for n in sel])
+
+
+# ---------- programetes com as vozes novas, 1 gravação por dia cada (07/12/2026, pedido dela: tudo nas vozes novas) ----------
+PROGRAMETES = {"e": 8, "g": 9, "r": 10, "c": 13}   # hora do dia em que cada um é gravado; repete até a gravação do dia seguinte
+_bol = {}
+
+
+def _no_ar():
+    if "b" not in _bol:
+        try:
+            _bol["b"] = json.loads(urllib.request.urlopen(R.SITE + "/radio/boletim.json", timeout=20).read())
+        except Exception:
+            _bol["b"] = {}
+    return _bol["b"]
+
+
+def programete(k, nome, fazer, tit, saida, tmp, agora):
+    """Esporte, agro, radar e classificados com Fenrir e Fola. Grava uma vez por dia (no máximo um por rodada do GitHub,
+    e nunca na hora de gravar o jornal), e no resto do tempo repete a última gravação. Sem gravação nova, devolve None."""
+    dia, ontem = agora.strftime("%Y-%m-%d"), (agora - timedelta(days=1)).strftime("%Y-%m-%d")
+    atual = _no_ar().get(k) or {}
+    feito_hoje = atual.get("gem") == dia
+    pode = (not feito_hoje and agora.hour >= PROGRAMETES[k] and chave() and not _bol.get("gravou")
+            and not any(agora.hour == e - 1 for e in EDICOES))
+    if pode:
+        falas, orig = [], R.voz
+        R.voz = lambda texto, tmp_, voz_=R.VOZ, tom=None: (falas.append((LOCUTOR if voz_ == R.VOZ else LOCUTORA, R.falar_texto(texto))), R.silencio(0.01))[1]
+        try:
+            ok = fazer(tmp, agora)
+        finally:
+            R.voz = orig
+        if ok and falas:
+            _bol["gravou"] = True
+            try:
+                d = R.gravar(R.mixar([("voz", gravar_falas(falas, tmp))]), Path(saida) / nome, 128)
+                print(tit, "(vozes novas):", d, "s")
+                return dict(f=nome, d=d, t=tit, gem=dia)
+            except Exception as e:
+                print(tit, "(vozes novas) falhou:", e)
+    if atual.get("gem") in (dia, ontem):
+        try:
+            (Path(saida) / nome).write_bytes(urllib.request.urlopen(f"{R.SITE}/radio/{atual['f']}", timeout=60).read())
+            return atual
+        except Exception:
+            pass
+    return None
 
 
 def demo():

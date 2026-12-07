@@ -136,7 +136,10 @@
     // ~5 min de notícias
     // edições principais (7h, 12h e 18h): jornal com as vozes do Gemini, se foi gravado para este dia e hora
     const P = J.p, dd = ini.getFullYear() + "-" + String(ini.getMonth() + 1).padStart(2, "0") + "-" + String(ini.getDate()).padStart(2, "0");
-    const j = (P && P.h === h && P.dia === dd ? P : null) || J[h % 2 ? "b" : "a"] || J.a; if (j) por({ k: "jornal", f: j.f + v, d: j.d, t: "Jornal da Sariema", a: "Notícias de Coromandel e região" });
+    // 07/12/2026 (decisão dela): a última edição com as vozes novas repete em toda hora até a próxima (7h, 12h, 18h; de madrugada, a das 18h de ontem)
+    const ont = new Date(ini.getTime() - 864e5), dOnt = ont.getFullYear() + "-" + String(ont.getMonth() + 1).padStart(2, "0") + "-" + String(ont.getDate()).padStart(2, "0");
+    const valeP = P && (P.dia === dd || (P.dia === dOnt && h < 7));   // a edição é gravada 1 h antes: na hora da gravação ela já entra (é a mais nova)
+    const j = (valeP ? P : null) || J[h % 2 ? "b" : "a"] || J.a; if (j) por({ k: "jornal", f: j.f + v, d: j.d, t: "Jornal da Sariema", a: "Notícias de Coromandel e região" });
     por(vinhetaDa(ini, nv++));
     // ~5 min de comerciais (os do painel primeiro, depois as chamadas da casa)
     // intervalo comercial: UM comercial por hora até termos anunciantes (pedido de 01/12): campanha da casa ativa, ou os do painel, ou uma chamada da casa, sempre diferente da hora anterior
@@ -315,7 +318,7 @@
     if (jornal && typeof jornal === "object") sobDemanda = { k: "jornal", a: "Rádio Sariema", pos: 0, fim: jornal.d, ...jornal, id: "sob-" + Date.now() }; // um áudio escolhido na lista
     else if (jornal) { // ouvir quando quiser: jornal completo (a), giro (b), esporte (e), radar (r) ou um causo da Hora do Riso (h)
       const k = jornal === true ? "a" : jornal, NOME = { a: ["Jornal da Sariema", "Últimas notícias"], b: ["Giro de notícias", "Jornal da Sariema"], e: ["Sariema Esportes", "Resultados e próximos jogos"], r: ["Radar BR-365", "O balanço da rodovia"], g: ["Sariema Agro", "Campo e mercado"], c: ["Classificados Sariema", "Compre, venda e troque"], h: ["As Presepadas do Doutor Pequi", "Humor da Rádio Sariema"] }[k];
-      const H = META.humor || [], j = k === "h" ? H[Math.floor(Math.random() * H.length)] : JORNAL && JORNAL[k];
+      const H = META.humor || [], j = k === "h" ? H[Math.floor(Math.random() * H.length)] : JORNAL && ((k === "a" && JORNAL.p) || JORNAL[k]);  // "Últimas notícias" = a edição nova, se houver
       if (j && NOME) sobDemanda = { k: k === "h" ? "humor" : "jornal", f: j.f + (k === "h" ? "" : "?v=" + encodeURIComponent(JORNAL.gerado)), d: j.d, t: NOME[0], a: NOME[1], pos: 0, fim: j.d, id: "sob-" + k + "-" + Date.now() };
     }
     atual = null;

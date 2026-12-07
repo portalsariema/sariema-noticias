@@ -603,6 +603,11 @@ def boletim(saida, rss=None):
         # programetes do dia: Sariema Esportes e Radar BR-365 (se a fonte falhar, fica de fora)
         for k, nome, fazer, tit in (("e", "esporte.mp3", X.esporte, "Sariema Esportes"), ("r", "radar.mp3", X.radar, "Radar BR-365"), ("g", "agro.mp3", X.agro, "Sariema Agro"), ("c", "classificados.mp3", X.classificados, "Classificados Sariema")):
             try:
+                import radio_gemini
+                novo = radio_gemini.programete(k, nome, fazer, tit, saida, tmp, agora)   # 07/12: vozes novas, 1 gravação por dia
+                if novo:
+                    out[k] = novo
+                    continue
                 p = fazer(tmp, agora)
                 if p:
                     out[k] = dict(f=nome, d=gravar(mixar(p), saida / nome, 128), t=tit)
