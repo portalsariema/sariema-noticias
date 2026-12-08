@@ -134,7 +134,9 @@ Antes de consultar a API Gemini, o gerador verifica o destino informado:
 - `.wav`: não depende do FFmpeg.
 - `.mp3`: exige que o executável `ffmpeg` esteja disponível no `PATH`.
 - Qualquer outra extensão é rejeitada.
+- O destino não pode ser um diretório ou outro tipo de objeto que não seja arquivo regular.
+- O diretório pai é criado quando necessário e testado com um arquivo temporário removido imediatamente; o arquivo de destino não é alterado nessa verificação.
 
-Se o destino for inválido ou faltar o FFmpeg para MP3, o comando termina com código 2 **antes de importar/inicializar o cliente Gemini e antes de consumir uma solicitação de TTS**. A rotina de gravação também repete a validação para proteger chamadas feitas diretamente pelos testes ou por outros módulos.
+Se o destino for inválido, o diretório não permitir gravação ou faltar o FFmpeg para MP3, o comando termina com código 2 **antes de importar/inicializar o cliente Gemini e antes de consumir uma solicitação de TTS**. A rotina de gravação também repete a validação para proteger chamadas feitas diretamente pelos testes ou por outros módulos.
 
 Os testes cobrem formatos aceitos, extensão inválida, ausência do FFmpeg e a ordem da validação no comando principal. Eles usam mocks e não chamam a API nem exigem chave.
