@@ -25,15 +25,9 @@ Esta é a voz de referência aprovada para os próximos testes. A integração t
 
 ## Opções gratuitas para avaliação
 
-### 1. Tiny Voca PT-BR — candidato para operação local
+### 1. Tiny Voca PT-BR — descartado
 
-- Demonstração no navegador: https://huggingface.co/spaces/semfence/tiny-voca-ptbr-demo
-- Tem uma voz sintética masculina (M_sm4) e uma feminina (F_s4).
-- Roda no próprio navegador; o texto digitado na demonstração não sai do aparelho.
-- Pesos sob CC BY 4.0, com crédito obrigatório a SemFence (Gustavo Toledo); código Apache-2.0.
-- Limitações declaradas: modelo pequeno, sem fala em fluxo, sem sotaques regionais modelados e sem avaliação auditiva humana publicada.
-
-**Uso recomendado:** alternativa gratuita para teste e possível integração local/servidor próprio, após avaliação auditiva. Não presumir qualidade de locutor profissional sem ouvir.
+Esta alternativa foi avaliada e rejeitada pelo responsável pelo projeto. Não considerar para a operação, não integrar ao pipeline e não voltar a sugeri-la como substituta da voz Algenib.
 
 ### 2. TTSMaker — candidato para audição manual
 
