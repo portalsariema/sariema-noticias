@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import builtins
 import os
 import sys
 import unittest
@@ -169,6 +170,47 @@ class Mp3SaveTests(unittest.TestCase):
 
 
 class OutputPreflightTests(unittest.TestCase):
+    def test_rejects_existing_directory_as_audio_target(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "boletim.wav"
+            output.mkdir()
+            with self.assertRaisesRegex(ValueError, "não é um arquivo regular"):
+                validate_output_target(output)
+
+    def test_rejects_unwritable_output_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "boletim.wav"
+            with patch(
+                "gerar_audio_gemini.tempfile.NamedTemporaryFile",
+                side_effect=PermissionError("negado"),
+            ):
+                with self.assertRaisesRegex(RuntimeError, "sem permissão de gravação"):
+                    validate_output_target(output)
+
+    def test_cli_rejects_unwritable_directory_before_google_import(self):
+        stderr = StringIO()
+        real_import = builtins.__import__
+
+        def guarded_import(name, *args, **kwargs):
+            if name == "google":
+                raise AssertionError("O SDK não deveria ser importado no pré-check.")
+            return real_import(name, *args, **kwargs)
+
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "boletim.wav"
+            with patch.object(
+                sys, "argv",
+                ["gerar_audio_gemini.py", "--text", "Boletim público", "--output", str(output)],
+            ), patch.dict(os.environ, {"GEMINI_API_KEY": "placeholder"}), patch(
+                "gerar_audio_gemini.tempfile.NamedTemporaryFile",
+                side_effect=PermissionError("negado"),
+            ), patch("builtins.__import__", side_effect=guarded_import):
+                with redirect_stderr(stderr):
+                    result = main()
+
+        self.assertEqual(result, 2)
+        self.assertIn("Diretório de saída sem permissão", stderr.getvalue())
+
     def test_wav_target_does_not_require_ffmpeg(self):
         with patch("gerar_audio_gemini.shutil.which") as which:
             self.assertEqual(
