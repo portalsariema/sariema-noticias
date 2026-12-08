@@ -144,16 +144,39 @@ def write_wav_atomically(output: Path, audio: bytes) -> float:
 
 
 def validate_output_target(output: Path) -> tuple[str, str | None]:
-    """Valida o formato de saída e verifica dependências antes de chamar a API."""
-    extension = Path(output).suffix.lower()
+    """Valida formato, dependências e possibilidade de gravação antes de chamar a API."""
+    output = Path(output)
+    extension = output.suffix.lower()
+
+    if output.exists() and not output.is_file():
+        raise ValueError("O destino de áudio existe e não é um arquivo regular.")
+
     if extension == ".wav":
-        return extension, None
-    if extension != ".mp3":
+        ffmpeg = None
+    elif extension == ".mp3":
+        ffmpeg = shutil.which("ffmpeg")
+        if not ffmpeg:
+            raise RuntimeError("ffmpeg não encontrado; instale-o para gerar MP3.")
+    else:
         raise ValueError("Use extensão .wav ou .mp3 para identificar corretamente o áudio.")
 
-    ffmpeg = shutil.which("ffmpeg")
-    if not ffmpeg:
-        raise RuntimeError("ffmpeg não encontrado; instale-o para gerar MP3.")
+    # Testa o diretório pai sem tocar no arquivo de destino. Isso evita consumir
+    # uma chamada TTS quando o destino não pode receber o áudio gerado.
+    try:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(
+            mode="wb",
+            prefix=f".{output.name}.preflight.",
+            suffix=".tmp",
+            dir=output.parent,
+            delete=True,
+        ):
+            pass
+    except OSError as exc:
+        raise RuntimeError(
+            f"Diretório de saída sem permissão de gravação: {output.parent}"
+        ) from exc
+
     return extension, ffmpeg
 
 
