@@ -26,16 +26,16 @@ fonte/radio/gerar_audio_gemini.py é um gerador independente:
 
 ## 3. Adaptador WAV para o contrato do pipeline
 
-Foi criado `adaptador_audio.py` sem acoplamento a `radio.py`, para permitir validação antes da reconciliação das branches.
+Foi criado \`adaptador_audio.py\` sem acoplamento a \`radio.py\`, para permitir validação antes da reconciliação das branches.
 
 - Recebe bytes de um WAV PCM completo.
 - Valida cabeçalho, parâmetros e quantidade de quadros antes de executar o FFmpeg.
-- Converte para PCM float32, estéreo, a 44.100 Hz, no mesmo formato retornado por `radio.py:ler()`.
+- Converte para PCM float32, estéreo, a 44.100 Hz, no mesmo formato retornado por \`radio.py:ler()\`.
 - Rejeita saída vazia, quadros estéreo incompletos e amostras NaN/infinitas.
 - Aplica tempo limite ao FFmpeg e converte falhas do processo em erros explícitos.
-- Não normaliza o áudio. Na integração futura, a camada chamadora deve manter `R.aparar()` e `R.nivel(..., -16)`, como no fluxo existente.
+- Não normaliza o áudio. Na integração futura, a camada chamadora deve manter \`R.aparar()\` e \`R.nivel(..., -16)\`, como no fluxo existente.
 
-O módulo é isolado: não altera `radio.py`, `radio_gemini.py`, a grade, os boletins publicados ou o workflow de produção. A execução de FFmpeg é local e não faz chamadas a serviços externos.
+O módulo é isolado: não altera \`radio.py\`, \`radio_gemini.py\`, a grade, os boletins publicados ou o workflow de produção. A execução de FFmpeg é local e não faz chamadas a serviços externos.
 
 ## 4. Ponto de integração recomendado
 
@@ -44,8 +44,8 @@ A integração futura deve ser feita por um adaptador de voz de um único locuto
 1. Receber o texto jornalístico já revisado e aprovado.
 2. Gerar WAV com Algenib por meio do gerador desta PR.
 3. Validar o WAV antes de decodificar.
-4. Converter os bytes WAV por `wav_to_radio_audio()`.
-5. Aplicar `R.aparar` e `R.nivel(..., -16)` e devolver a matriz estéreo float32 esperada pelo montador `radio.mixar`.
+4. Converter os bytes WAV por \`wav_to_radio_audio()\`.
+5. Aplicar \`R.aparar\` e \`R.nivel(..., -16)\` e devolver a matriz estéreo float32 esperada pelo montador \`radio.mixar\`.
 6. Se a chave estiver ausente, a quota acabar, houver timeout ou a resposta for inválida, registrar a falha e manter o fallback Edge TTS existente.
 7. Manter a seleção Algenib desativada por padrão até o teste auditivo e a revisão editorial serem aprovados.
 
@@ -53,8 +53,11 @@ Não alterar a configuração multi-speaker de Fenrir/Fola para tentar encaixar 
 
 ## 5. Testes de aceitação antes de ativar
 
-- Testes unitários sem chave: montagem da requisição, resposta WAV, conversão simulada para o formato de áudio interno e fallback.
-- Os testes do adaptador simulam a saída do FFmpeg; não substituem um teste integrado com o binário real.
+- Testes unitários sem chave: montagem da requisição, resposta WAV, conversão para o formato de áudio interno e fallback.
+- O adaptador possui 10 testes determinísticos com FFmpeg simulado e um teste de integração opcional que usa o binário real quando disponível.
+- O CI desta revisão executou 37 testes: 36 aprovados e um teste real de FFmpeg ignorado porque o executável não estava instalado no runner.
+- Em validação local separada, os 11 testes do adaptador passaram, incluindo a conversão real com FFmpeg instalado.
+- Esses resultados não substituem um teste real de TTS com Gemini.
 - Teste real, manual e curto, com texto jornalístico público já aprovado.
 - Conferir pronúncia de Coromandel, nomes próprios, siglas, datas e números.
 - Ouvir a amostra e comparar com a referência original pt-BR-Chirp3-HD-Algenib; a aprovação de uma voz não transfere automaticamente para a outra.
