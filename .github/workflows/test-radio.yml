@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   testar-gerador:
-    name: Validar gerador Gemini TTS
+    name: Validar geradores e adaptador de áudio
     runs-on: ubuntu-latest
     steps:
       - name: Baixar código
@@ -27,12 +27,12 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Instalar SDK Gemini 2.x suportado
-        run: python -m pip install "google-genai>=2.33.0,<3.0.0"
+      - name: Instalar dependências necessárias aos testes
+        run: python -m pip install "numpy>=1.26,<3.0" "google-genai>=2.33.0,<3.0.0"
       - name: Verificar cliente SDK sem chamada de rede
         run: >-
           python -c 'from google import genai; client = genai.Client(api_key="ci-placeholder", http_options={"api_version": "v1beta"}); assert callable(client.interactions.create); print("SDK Gemini e API Interactions disponíveis")'
       - name: Verificar sintaxe
-        run: python -m py_compile fonte/radio/gerar_audio_gemini.py fonte/radio/test_gerar_audio_gemini.py
+        run: python -m py_compile fonte/radio/gerar_audio_gemini.py fonte/radio/test_gerar_audio_gemini.py fonte/radio/adaptador_audio.py fonte/radio/test_adaptador_audio.py
       - name: Executar testes sem chave/API
         run: python -m unittest discover -s fonte/radio -p "test_*.py" -v
