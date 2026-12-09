@@ -1,6 +1,7 @@
 """Testes do adaptador WAV -> float32 estéreo, sem rede e sem chave Gemini."""
 from __future__ import annotations
 
+import shutil
 import subprocess
 import unittest
 import wave
@@ -19,7 +20,7 @@ def sample_wav() -> bytes:
         wav.setnchannels(1)
         wav.setsampwidth(2)
         wav.setframerate(24_000)
-        wav.writeframes(b"\\x00\\x00" * 240)
+        wav.writeframes(b"\x00\x00" * 240)
     return buffer.getvalue()
 
 
@@ -106,6 +107,14 @@ class WavToRadioAudioTests(unittest.TestCase):
 
     def test_default_sample_rate_matches_radio_pipeline(self):
         self.assertEqual(SAMPLE_RATE, 44_100)
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg não está disponível neste ambiente")
+    def test_real_ffmpeg_conversion_when_available(self):
+        result = wav_to_radio_audio(sample_wav())
+        self.assertEqual(result.dtype, np.float32)
+        self.assertEqual(result.shape[1], 2)
+        self.assertGreater(result.shape[0], 0)
+        self.assertTrue(np.isfinite(result).all())
 
 
 if __name__ == "__main__":
