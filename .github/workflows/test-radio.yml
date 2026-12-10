@@ -33,6 +33,6 @@ jobs:
         run: >-
           python -c 'from google import genai; client = genai.Client(api_key="ci-placeholder", http_options={"api_version": "v1beta"}); assert callable(client.interactions.create); print("SDK Gemini e API Interactions disponíveis")'
       - name: Verificar sintaxe
-        run: python -m py_compile fonte/radio/gerar_audio_gemini.py fonte/radio/test_gerar_audio_gemini.py fonte/radio/adaptador_audio.py fonte/radio/test_adaptador_audio.py
+        run: python -m py_compile fonte/radio/gerar_audio_gemini.py fonte/radio/test_gerar_audio_gemini.py fonte/radio/adaptador_audio.py fonte/radio/test_adaptador_audio.py fonte/radio/voz_algenib.py fonte/radio/test_voz_algenib.py
       - name: Executar testes sem chave/API
         run: python -m unittest discover -s fonte/radio -p "test_*.py" -v
