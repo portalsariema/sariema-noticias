@@ -105,6 +105,19 @@ class WavToRadioAudioTests(unittest.TestCase):
                 )
         run.assert_not_called()
 
+    def test_rejects_non_finite_or_invalid_timeout_before_ffmpeg(self):
+        invalid_timeouts = (0, -1, float("nan"), float("inf"), float("-inf"), True, "120")
+        with patch("adaptador_audio.subprocess.run") as run:
+            for timeout in invalid_timeouts:
+                with self.subTest(timeout=timeout):
+                    with self.assertRaisesRegex(ValueError, "número finito positivo"):
+                        wav_to_radio_audio(
+                            sample_wav(),
+                            ffmpeg_path="/usr/bin/ffmpeg",
+                            timeout_seconds=timeout,
+                        )
+        run.assert_not_called()
+
     def test_default_sample_rate_matches_radio_pipeline(self):
         self.assertEqual(SAMPLE_RATE, 44_100)
 
