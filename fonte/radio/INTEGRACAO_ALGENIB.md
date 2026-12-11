@@ -42,6 +42,7 @@ Foi criado `voz_algenib.py`, que compõe o gerador TTS e o adaptador de áudio s
 - Recebe um cliente Gemini já configurado e o texto aprovado do boletim.
 - Usa Algenib por padrão e permite informar outra voz explicitamente.
 - Verifica texto, taxa de amostragem, tempo limite e presença do FFmpeg antes de solicitar o áudio ao Gemini.
+- O tempo limite configurado nessa ponte se aplica somente à conversão FFmpeg; o timeout de rede do Gemini depende das opções HTTP do cliente fornecido.
 - Devolve uma matriz NumPy `float32`, estéreo, no formato que o pipeline de rádio consome.
 - Não apara nem normaliza; o chamador deve aplicar `R.nivel(R.aparar(audio), -16)`.
 - Não captura falhas do Gemini ou do FFmpeg. Isso permite que o chamador registre a falha e invoque explicitamente a função Edge TTS atual como fallback.
