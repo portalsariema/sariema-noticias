@@ -6,6 +6,7 @@ função propaga a exceção para que o pipeline mantenha a voz atual.
 """
 from __future__ import annotations
 
+import math
 import shutil
 from typing import Any
 
@@ -30,6 +31,9 @@ def synthesize_radio_voice(
     mesmas etapas do fluxo Edge atual, por exemplo:
     R.nivel(R.aparar(audio), -16).
 
+    `timeout_seconds` limita somente a conversão FFmpeg; o tempo de rede do
+    Gemini é controlado pelas opções HTTP do cliente fornecido.
+
     A função não captura falhas do Gemini ou do FFmpeg: isso é intencional.
     O chamador pode registrar o erro e executar o fallback Edge TTS existente.
     """
@@ -39,8 +43,13 @@ def synthesize_radio_voice(
         raise ValueError("A voz precisa ser identificada por um nome não vazio.")
     if isinstance(sample_rate, bool) or not isinstance(sample_rate, int) or sample_rate <= 0:
         raise ValueError("A taxa de amostragem precisa ser um inteiro positivo.")
-    if timeout_seconds <= 0:
-        raise ValueError("O tempo limite precisa ser positivo.")
+    if (
+        isinstance(timeout_seconds, bool)
+        or not isinstance(timeout_seconds, (int, float))
+        or not math.isfinite(timeout_seconds)
+        or timeout_seconds <= 0
+    ):
+        raise ValueError("O tempo limite precisa ser um número finito positivo.")
 
     executable = ffmpeg_path or shutil.which("ffmpeg")
     if not executable:
