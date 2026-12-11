@@ -6,6 +6,7 @@ o adaptador isoladamente antes da reconciliação das branches.
 """
 from __future__ import annotations
 
+import math
 import shutil
 import subprocess
 import wave
@@ -53,15 +54,21 @@ def wav_to_radio_audio(
     """Retorna áudio float32 estéreo no formato esperado pelo pipeline da rádio.
 
     O resultado tem shape (quadros, 2), taxa padrão de 44.100 Hz e não é
-    normalizado. A integração com radio.py deve aplicar R.aparar e R.nivel
-    como já faz a função voz() existente.
+    normalizado. `timeout_seconds` limita somente o processo FFmpeg.
+    A integração com radio.py deve aplicar R.aparar e R.nivel como já faz
+    a função voz() existente.
     """
     _validate_wav_source(audio)
 
     if isinstance(sample_rate, bool) or not isinstance(sample_rate, int) or sample_rate <= 0:
         raise ValueError("A taxa de amostragem precisa ser um inteiro positivo.")
-    if timeout_seconds <= 0:
-        raise ValueError("O tempo limite precisa ser positivo.")
+    if (
+        isinstance(timeout_seconds, bool)
+        or not isinstance(timeout_seconds, (int, float))
+        or not math.isfinite(timeout_seconds)
+        or timeout_seconds <= 0
+    ):
+        raise ValueError("O tempo limite precisa ser um número finito positivo.")
 
     executable = ffmpeg_path or shutil.which("ffmpeg")
     if not executable:
