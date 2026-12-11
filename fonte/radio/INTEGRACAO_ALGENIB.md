@@ -41,7 +41,7 @@ Foi criado `voz_algenib.py`, que compõe o gerador TTS e o adaptador de áudio s
 
 - Recebe um cliente Gemini já configurado e o texto aprovado do boletim.
 - Usa Algenib por padrão e permite informar outra voz explicitamente.
-- Verifica texto, taxa de amostragem, tempo limite e presença do FFmpeg antes de solicitar o áudio ao Gemini.
+- Verifica texto, taxa de amostragem, timeout finito positivo e presença do FFmpeg antes de solicitar o áudio ao Gemini.
 - O tempo limite configurado nessa ponte se aplica somente à conversão FFmpeg; o timeout de rede do Gemini depende das opções HTTP do cliente fornecido.
 - Devolve uma matriz NumPy `float32`, estéreo, no formato que o pipeline de rádio consome.
 - Não apara nem normaliza; o chamador deve aplicar `R.nivel(R.aparar(audio), -16)`.
@@ -53,9 +53,9 @@ O módulo é uma ponte testável, não uma integração ativada. O código princ
 ## 5. Testes de aceitação antes de ativar
 
 - Testes unitários sem chave: montagem da requisição, resposta WAV, conversão para o formato de áudio interno, validação da ponte e propagação de falhas para o fallback.
-- `adaptador_audio.py` possui 10 testes determinísticos com FFmpeg simulado e um teste de integração opcional que usa o binário real quando disponível.
-- `voz_algenib.py` possui 9 testes com cliente Gemini simulado; nenhum faz chamada de rede ou consome quota.
-- A execução anterior do CI executou 37 testes: 36 aprovados e um teste real de FFmpeg ignorado porque o executável não estava instalado no runner. A nova suíte da ponte será validada pela execução iniciada por este commit.
+- `adaptador_audio.py` possui 11 testes determinísticos com FFmpeg simulado e um teste de integração opcional que usa o binário real quando disponível.
+- `voz_algenib.py` possui 10 testes com cliente Gemini simulado; nenhum faz chamada de rede ou consome quota.
+- A execução 74 do GitHub Actions executou 48 testes: 47 aprovados e um teste real de FFmpeg ignorado porque o executável não estava instalado no runner. A verificação do SDK, a sintaxe e a suíte automatizada concluíram com sucesso.
 - Em validação local anterior, os 11 testes do adaptador passaram, incluindo a conversão real com FFmpeg instalado.
 - Esses resultados não substituem um teste real de TTS com Gemini.
 - Teste real, manual e curto, com texto jornalístico público já aprovado.
