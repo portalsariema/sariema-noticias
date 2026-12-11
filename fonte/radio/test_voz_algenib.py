@@ -98,6 +98,17 @@ class AlgenibRadioBridgeTests(unittest.TestCase):
         self.assertEqual(self.client.interactions.calls, [])
         convert.assert_not_called()
 
+    def test_rejects_invalid_timeout_before_calling_gemini(self):
+        invalid_timeouts = (0, -1, float("nan"), float("inf"), float("-inf"), True, "120")
+        for timeout in invalid_timeouts:
+            with self.subTest(timeout=timeout):
+                with self.assertRaisesRegex(ValueError, "número finito positivo"):
+                    synthesize_radio_voice(
+                        self.client, "Teste.", timeout_seconds=timeout
+                    )
+
+        self.assertEqual(self.client.interactions.calls, [])
+
     @patch("voz_algenib.wav_to_radio_audio")
     def test_conversion_error_propagates_for_caller_fallback(self, convert):
         convert.side_effect = RuntimeError("FFmpeg indisponível")
