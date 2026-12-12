@@ -1,0 +1,307 @@
+#!/usr/bin/env python3
+"""Gera boletins WAV da Rádio Sariema com Gemini 3.8 Flash TTS.
+
+Usa a Gemini Developer API (chave do Google AI Studio), sem configurar
+Google Cloud Text-to-Speech. A disponibilidade gratuita depende da conta,
+da região e das quotas vigentes. No nível gratuito, o Google pode usar o
+conteúdo enviado para melhorar seus produtos: envie apenas textos públicos,
+aprovados e sem dados pessoais ou confidenciais.
+
+As interações são enviadas com store=False para evitar que o objeto da
+solicitação fique retido no histórico de Interactions da API. Isso não
+altera as regras de uso de dados do nível gratuito.
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import os
+import sys
+import shutil
+import subprocess
+import tempfile
+import wave
+from io import BytesIO
+from pathlib import Path
+from typing import Any
+
+MODEL = "gemini-3.8-flash-tts"
+VOICE = "Algenib"
+STYLE = (
+    "Locução jornalística regional em português brasileiro, com tom firme e "
+    "confiável, dicção clara, ritmo dinâmico mas controlado e pausas naturais. "
+    "Sem sensacionalismo ou teatralidade."
+)
+MAX_BYTES = 8000
+
+
+def validate_transcript(transcript: str) -> str:
+    """Normaliza e valida o texto antes de enviar à API."""
+    transcript = transcript.strip()
+    if not transcript:
+        raise ValueError("O texto está vazio.")
+    if len(transcript.encode("utf-8")) > MAX_BYTES:
+        raise ValueError(
+            f"Texto acima do limite de {MAX_BYTES} bytes; divida em boletins menores."
+        )
+    return transcript
+
+
+def build_interaction_request(transcript: str, voice: str = VOICE) -> dict[str, Any]:
+    """Monta um pedido TTS stateless conforme a API Interactions do Google."""
+    return {
+        "model": MODEL,
+        "input": [{
+            "type": "user_input",
+            "content": [{
+                "type": "text",
+                "text": transcript,
+                "annotations": [{
+                    "type": "speech_metadata",
+                    "style": STYLE,
+                }],
+            }],
+        }],
+        "response_format": {"type": "audio"},
+        "generation_config": {
+            "speech_config": [{"voice": voice}],
+        },
+        "store": False,
+    }
+
+
+def validate_wav_bytes(audio: bytes) -> None:
+    """Confere cabeçalho, parâmetros e quantidade real de quadros PCM."""
+    with wave.open(BytesIO(audio), "rb") as wav:
+        channels = wav.getnchannels()
+        sample_width = wav.getsampwidth()
+        sample_rate = wav.getframerate()
+        frames_count = wav.getnframes()
+
+        if min(channels, sample_width, sample_rate, frames_count) <= 0:
+            raise ValueError("O WAV não contém parâmetros ou quadros válidos.")
+        if wav.getcomptype() != "NONE":
+            raise ValueError("O WAV retornado usa compressão não suportada.")
+
+        expected_bytes = frames_count * channels * sample_width
+        actual_frames = wav.readframes(frames_count)
+        if len(actual_frames) != expected_bytes:
+            raise ValueError("O conteúdo de áudio WAV está incompleto ou truncado.")
+
+
+def decode_wav_response(response: Any) -> bytes:
+    """Extrai e valida o WAV retornado pela API antes de gravá-lo em disco."""
+    output_audio = getattr(response, "output_audio", None)
+    encoded = getattr(output_audio, "data", None)
+    if not encoded:
+        raise RuntimeError("A API não retornou dados de áudio.")
+
+    try:
+        audio = base64.b64decode(encoded, validate=True)
+        validate_wav_bytes(audio)
+    except (ValueError, wave.Error, EOFError, OSError) as exc:
+        raise RuntimeError(
+            "A API não retornou um WAV válido; o cabeçalho ou os dados podem estar truncados."
+        ) from exc
+    return audio
+
+
+def generate_audio(client: Any, transcript: str, voice: str = VOICE) -> bytes:
+    """Executa uma chamada TTS e devolve somente áudio WAV validado."""
+    request = build_interaction_request(validate_transcript(transcript), voice)
+    interaction = client.interactions.create(**request)
+    return decode_wav_response(interaction)
+
+
+def write_wav_atomically(output: Path, audio: bytes) -> float:
+    """Valida e grava o WAV por substituição atômica, preservando a saída anterior."""
+    validate_wav_bytes(audio)
+    output = Path(output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path: Path | None = None
+
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb",
+            prefix=f".{output.name}.",
+            suffix=".tmp",
+            dir=output.parent,
+            delete=False,
+        ) as temporary:
+            temporary_path = Path(temporary.name)
+            temporary.write(audio)
+            temporary.flush()
+            os.fsync(temporary.fileno())
+
+        os.replace(temporary_path, output)
+        temporary_path = None
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+
+    with wave.open(BytesIO(audio), "rb") as wav:
+        return wav.getnframes() / float(wav.getframerate())
+
+
+def validate_output_target(output: Path) -> tuple[str, str | None]:
+    """Valida formato, dependências e possibilidade de gravação antes de chamar a API."""
+    output = Path(output)
+    extension = output.suffix.lower()
+
+    if output.exists() and not output.is_file():
+        raise ValueError("O destino de áudio existe e não é um arquivo regular.")
+
+    if extension == ".wav":
+        ffmpeg = None
+    elif extension == ".mp3":
+        ffmpeg = shutil.which("ffmpeg")
+        if not ffmpeg:
+            raise RuntimeError("ffmpeg não encontrado; instale-o para gerar MP3.")
+    else:
+        raise ValueError("Use extensão .wav ou .mp3 para identificar corretamente o áudio.")
+
+    # Testa o diretório pai sem tocar no arquivo de destino. Isso evita consumir
+    # uma chamada TTS quando o destino não pode receber o áudio gerado.
+    try:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(
+            mode="wb",
+            prefix=f".{output.name}.preflight.",
+            suffix=".tmp",
+            dir=output.parent,
+            delete=True,
+        ):
+            pass
+    except OSError as exc:
+        raise RuntimeError(
+            f"Diretório de saída sem permissão de gravação: {output.parent}"
+        ) from exc
+
+    return extension, ffmpeg
+
+
+def write_mp3_atomically(output: Path, audio: bytes, bitrate: str = "128k") -> float:
+    """Converte WAV validado para MP3 com ffmpeg e substitui a saída atomicamente."""
+    validate_wav_bytes(audio)
+    output = Path(output)
+    extension, ffmpeg = validate_output_target(output)
+    if extension != ".mp3":
+        raise ValueError("A saída MP3 precisa ter extensão .mp3.")
+    assert ffmpeg is not None
+
+    output.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb",
+            prefix=f".{output.name}.",
+            suffix=".tmp",
+            dir=output.parent,
+            delete=False,
+        ) as temporary:
+            temporary_path = Path(temporary.name)
+
+        subprocess.run(
+            [
+                ffmpeg, "-v", "error", "-y",
+                "-f", "wav", "-i", "pipe:0",
+                "-vn", "-c:a", "libmp3lame", "-b:a", bitrate,
+                "-f", "mp3", str(temporary_path),
+            ],
+            input=audio,
+            check=True,
+            capture_output=True,
+        )
+        if not temporary_path.is_file() or temporary_path.stat().st_size == 0:
+            raise RuntimeError("ffmpeg não produziu um arquivo MP3 válido.")
+
+        os.replace(temporary_path, output)
+        temporary_path = None
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+
+    with wave.open(BytesIO(audio), "rb") as wav:
+        return wav.getnframes() / float(wav.getframerate())
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Gera um boletim WAV ou MP3 da Rádio Sariema com Gemini 3.8 Flash TTS."
+    )
+    src = parser.add_mutually_exclusive_group(required=True)
+    src.add_argument("--text", help="Texto do boletim.")
+    src.add_argument("--input", type=Path, help="Arquivo UTF-8 com o boletim.")
+    parser.add_argument(
+        "--output", type=Path, default=Path("boletim-sariema-algenib.wav")
+    )
+    parser.add_argument(
+        "--voice", default=VOICE,
+        help=f"Voz predefinida ou ID de voz disponível na conta (padrão: {VOICE}).",
+    )
+    args = parser.parse_args()
+
+    try:
+        raw_text = (
+            args.text if args.text is not None
+            else args.input.read_text(encoding="utf-8")
+        )
+        transcript = validate_transcript(raw_text)
+    except (OSError, UnicodeError, ValueError) as exc:
+        print(f"Texto inválido: {exc}", file=sys.stderr)
+        return 2
+
+    try:
+        output_extension, _ = validate_output_target(args.output)
+    except (ValueError, RuntimeError) as exc:
+        print(f"Destino de áudio inválido: {exc}", file=sys.stderr)
+        return 2
+
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        print(
+            "Falta GEMINI_API_KEY. Crie uma chave no Google AI Studio e "
+            "configure-a como variável de ambiente; não a grave no repositório.",
+            file=sys.stderr,
+        )
+        return 2
+
+    try:
+        from google import genai
+    except ImportError:
+        print(
+            "Dependência ausente. Instale com: "
+            "python -m pip install -r fonte/radio/requirements.txt",
+            file=sys.stderr,
+        )
+        return 2
+
+    try:
+        client = genai.Client(
+            api_key=api_key,
+            http_options={"api_version": "v1beta"},
+        )
+        audio = generate_audio(client, transcript, args.voice)
+    except Exception as exc:
+        print(f"Falha na geração Gemini TTS: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        extension = output_extension
+        if extension == ".wav":
+            duration = write_wav_atomically(args.output, audio)
+        elif extension == ".mp3":
+            duration = write_mp3_atomically(args.output, audio)
+        else:
+            raise ValueError("Use extensão .wav ou .mp3 para identificar corretamente o áudio.")
+    except (OSError, wave.Error, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+        print(f"Não foi possível salvar o áudio: {exc}", file=sys.stderr)
+        return 1
+
+    print(f"Áudio gerado: {args.output} ({len(audio)} bytes de WAV de origem; {duration:.1f}s)")
+    print(f"Modelo: {MODEL} | voz: {args.voice} | caracteres: {len(transcript)}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

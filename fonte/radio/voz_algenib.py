@@ -1,0 +1,75 @@
+"""Ponte reversível entre o TTS Algenib e o formato consumido por radio.py.
+
+Não importa radio.py nem ativa geração automática. O chamador fornece um
+cliente Gemini já configurado e decide o fallback. Em caso de erro, esta
+função propaga a exceção para que o pipeline mantenha a voz atual.
+"""
+from __future__ import annotations
+
+import math
+import shutil
+from typing import Any
+
+import numpy as np
+
+from adaptador_audio import SAMPLE_RATE, wav_to_radio_audio
+from gerar_audio_gemini import VOICE, generate_audio, validate_transcript
+
+
+def synthesize_radio_voice(
+    client: Any,
+    transcript: str,
+    *,
+    voice: str = VOICE,
+    ffmpeg_path: str | None = None,
+    sample_rate: int = SAMPLE_RATE,
+    timeout_seconds: float = 120,
+) -> np.ndarray:
+    """Gera uma locução e devolve matriz float32 estéreo para o pipeline.
+
+    A saída é bruta, sem aparar nem normalizar. O chamador deve aplicar as
+    mesmas etapas do fluxo Edge atual, por exemplo:
+    R.nivel(R.aparar(audio), -16).
+
+    `timeout_seconds` limita somente a conversão FFmpeg; o tempo de rede do
+    Gemini é controlado pelas opções HTTP do cliente fornecido.
+
+    A função não captura falhas do Gemini ou do FFmpeg: isso é intencional.
+    O chamador pode registrar o erro e executar o fallback Edge TTS existente.
+    """
+    text = validate_transcript(transcript)
+
+    if not isinstance(voice, str) or not voice.strip():
+        raise ValueError("A voz precisa ser identificada por um nome não vazio.")
+    if isinstance(sample_rate, bool) or not isinstance(sample_rate, int) or sample_rate <= 0:
+        raise ValueError("A taxa de amostragem precisa ser um inteiro positivo.")
+    if (
+        isinstance(timeout_seconds, bool)
+        or not isinstance(timeout_seconds, (int, float))
+        or not math.isfinite(timeout_seconds)
+        or timeout_seconds <= 0
+    ):
+        raise ValueError("O tempo limite precisa ser um número finito positivo.")
+
+    executable = ffmpeg_path or shutil.which("ffmpeg")
+    if not executable:
+        raise RuntimeError("ffmpeg não encontrado; a locução não foi solicitada ao Gemini.")
+
+    wav_bytes = generate_audio(client, text, voice)
+    audio = wav_to_radio_audio(
+        wav_bytes,
+        ffmpeg_path=executable,
+        sample_rate=sample_rate,
+        timeout_seconds=timeout_seconds,
+    )
+
+    if not isinstance(audio, np.ndarray):
+        raise RuntimeError("O adaptador não retornou uma matriz NumPy.")
+    if audio.ndim != 2 or audio.shape[1] != 2 or audio.shape[0] == 0:
+        raise RuntimeError("A locução não está no formato de áudio estéreo esperado.")
+    if audio.dtype != np.float32:
+        raise RuntimeError("A locução precisa estar no formato float32.")
+    if not np.isfinite(audio).all():
+        raise RuntimeError("A locução contém amostras não finitas.")
+
+    return audio

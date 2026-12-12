@@ -1,0 +1,123 @@
+# Integração da voz Algenib ao pipeline atual
+
+**Status:** ponte reversível e adaptador de integração implementados e testados por unidade; ativação no pipeline principal ainda não realizada.  
+**Referência do repositório:** branch main, código consultado em 10/12/2026.
+
+## 1. Como o pipeline funciona hoje
+
+A leitura do código atual de `radio.py`, `radio_gemini.py` e `.github/workflows/deploy-pages.yml` identificou estes pontos:
+
+- `radio.py` define `VOZ = "pt-BR-AntonioNeural"` e `VOZ2 = "pt-BR-FranciscaNeural"`.
+- A função `ler()` decodifica arquivos com FFmpeg e devolve áudio como matriz estéreo float32 a 44.100 Hz.
+- A função `voz()` usa `edge-tts`, converte o arquivo por FFmpeg e devolve áudio normalizado por `R.nivel(R.aparar(R.ler(...)), -16)`.
+- `radio.py boletim` monta os jornais e chama `radio_gemini` para alguns programetes e para as edições principais.
+- `radio_gemini.py` usa a Gemini Developer API por `generateContent`, com configuração de dois locutores (Fenrir e Fola). As edições principais estão programadas para 7h, 12h e 18h. Se a síntese Gemini falhar, o fluxo atual mantém a alternativa Edge TTS.
+- O workflow de publicação instala `edge-tts`, `numpy` e `pypdf`, disponibiliza o segredo `GEMINI_API_KEY` ao passo do boletim e executa `python radio.py boletim`. Esse workflow pertence à `main`; não foi alterado nesta PR.
+
+## 2. O que a implementação desta PR entrega
+
+`gerar_audio_gemini.py` é um gerador independente:
+
+- Usa o SDK `google-genai` e a API Interactions (v1beta).
+- Solicita o modelo `gemini-3.8-flash-tts`, com a voz predefinida Algenib.
+- Recebe WAV PCM completo, valida os quadros e permite salvar WAV ou converter para MP3.
+- Não lê notícias, não monta a grade, não publica arquivos e não transmite áudio.
+- A voz Algenib desta API não é tecnicamente a mesma implementação `pt-BR-Chirp3-HD-Algenib` do Google Cloud TTS, aprovada auditivamente como referência original.
+
+## 3. Adaptador WAV para o contrato do pipeline
+
+Foi criado `adaptador_audio.py` sem acoplamento a `radio.py`, para permitir validação antes da reconciliação das branches.
+
+- Recebe bytes de um WAV PCM completo.
+- Valida cabeçalho, parâmetros e quantidade de quadros antes de executar o FFmpeg.
+- Converte para PCM float32, estéreo, a 44.100 Hz, no mesmo formato retornado por `radio.py:ler()`.
+- Rejeita saída vazia, quadros estéreo incompletos e amostras NaN/infinitas.
+- Aplica tempo limite ao FFmpeg e converte falhas do processo em erros explícitos.
+- Não normaliza o áudio. Na integração futura, a camada chamadora deve manter `R.aparar()` e `R.nivel(..., -16)`, como no fluxo existente.
+
+## 4. Ponte reversível de locução Algenib
+
+Foi criado `voz_algenib.py`, que compõe o gerador TTS e o adaptador de áudio sem importar `radio.py`:
+
+- Recebe um cliente Gemini já configurado e o texto aprovado do boletim.
+- Usa Algenib por padrão e permite informar outra voz explicitamente.
+- Verifica texto, taxa de amostragem, timeout finito positivo e presença do FFmpeg antes de solicitar o áudio ao Gemini.
+- O tempo limite configurado nessa ponte se aplica somente à conversão FFmpeg; o timeout de rede do Gemini depende das opções HTTP do cliente fornecido.
+- Devolve uma matriz NumPy `float32`, estéreo, no formato que o pipeline de rádio consome.
+- Não apara nem normaliza; o chamador deve aplicar `R.nivel(R.aparar(audio), -16)`.
+- Não captura falhas do Gemini ou do FFmpeg. Isso permite que o chamador registre a falha e invoque explicitamente a função Edge TTS atual como fallback.
+- Não cria cliente, não lê segredo, não altera a grade e não chama o streaming.
+
+O módulo é uma ponte testável, não uma integração ativada. O código principal de `radio.py` e `radio_gemini.py` permanece inalterado nesta PR.
+
+## 5. Testes de aceitação antes de ativar
+
+- Testes unitários sem chave: montagem da requisição, resposta WAV, conversão para o formato de áudio interno, validação da ponte e propagação de falhas para o fallback.
+- `adaptador_audio.py` possui 11 testes determinísticos com FFmpeg simulado e um teste de integração opcional que usa o binário real quando disponível.
+- `voz_algenib.py` possui 10 testes com cliente Gemini simulado; nenhum faz chamada de rede ou consome quota.
+- A execução 74 do GitHub Actions executou 48 testes: 47 aprovados e um teste real de FFmpeg ignorado porque o executável não estava instalado no runner. A verificação do SDK, a sintaxe e a suíte automatizada concluíram com sucesso.
+- Em validação local anterior, os 11 testes do adaptador passaram, incluindo a conversão real com FFmpeg instalado.
+- Esses resultados não substituem um teste real de TTS com Gemini.
+- Teste real, manual e curto, com texto jornalístico público já aprovado.
+- Conferir pronúncia de Coromandel, nomes próprios, siglas, datas e números.
+- Ouvir a amostra e comparar com a referência original `pt-BR-Chirp3-HD-Algenib`; a aprovação de uma voz não transfere automaticamente para a outra.
+- Medir duração, nível, silêncio inicial/final e ausência de clipping.
+- Simular chave ausente, HTTP 429, timeout, erro de API e WAV truncado; todos devem preservar o boletim anterior e acionar o fallback.
+- Somente depois da revisão, habilitar a voz por configuração explícita, mantendo Edge TTS como padrão/fallback.
+
+## 6. Privacidade, custo e operação
+
+- A chave deve existir somente em variável de ambiente ou segredo privado; nunca no código, HTML, logs ou histórico de commits.
+- A faixa gratuita da Gemini API está sujeita a quotas, elegibilidade e termos de dados. `store=False` não altera esses termos. Enviar apenas textos públicos e aprovados.
+- Não presumir que o uso gratuito dispense cartão em toda conta ou região; confirmar na própria conta antes de qualquer teste real.
+- Não ativar Google Cloud Billing nem serviço pago para esta integração.
+- Nenhum arquivo musical deve ser incorporado por este adaptador. A seleção de música depende de licença comprovada para composição, fonograma e execução pública.
+
+## 7. Bloqueios atuais
+
+1. Chave `GEMINI_API_KEY`: ainda necessária para produzir uma amostra real. Sem ela, somente os testes simulados podem ser executados.
+2. Avaliação auditiva: a variante Algenib do Gemini ainda precisa ser ouvida e aprovada separadamente da Chirp 3 HD.
+3. Reconciliação da branch: a PR está divergente da `main`; integrar diretamente agora pode conflitar com o pipeline atual. Não foi feito merge nem atualização automática da branch.
+4. Streaming e música: credenciais do servidor de transmissão e comprovação de licenças continuam pendentes.
+
+Este documento registra a ponte isolada e os critérios de segurança; não declara a voz integrada nem a rádio em transmissão.
+
+
+## 8. Adaptador opt-in para o jornal atual
+
+Foi acrescentado integracao_radio.py, que captura o roteiro produzido por radio.py:jornal() sem executar Edge TTS, restaura a função voz() original em um bloco finally e reúne as falas em um único texto para Algenib.
+
+- montar_roteiro() reaproveita os títulos, resumos, chamadas e texto meteorológico já preparados pelo jornal atual.
+- A grafia fonética Koromandéu, usada na preparação de texto do Edge, é convertida para Coromandéu antes do envio ao Gemini. Essa correção segue a convenção de pronúncia já adotada em radio_gemini.py.
+- O boletim inteiro é enviado em uma única solicitação TTS para reduzir chamadas e consumo de quota. Se o roteiro ultrapassar o limite de 8.000 bytes, estiver vazio, faltar a chave ou ocorrer falha na API/conversão, o adaptador devolve o resultado do jornal Edge original.
+- O log de fallback registra apenas a classe da exceção; não registra texto da chave, cabeçalhos ou detalhes potencialmente sensíveis.
+- O áudio Algenib passa por R.aparar() e R.nivel(..., -16) e é devolvido como [("voz", audio)], formato aceito por radio.mixar().
+- Como o TTS gera o jornal inteiro em um único bloco, os stings intermediários entre notícias não são inseridos nessa variante; a abertura, a cama e a assinatura continuam sob responsabilidade de radio.mixar().
+- A captura substitui temporariamente radio_module.voz; portanto, deve ser chamada de forma síncrona e não concorrente no mesmo módulo radio. O fluxo atual de radio.py boletim é sequencial.
+
+O ponto de entrada raiz radio_algenib.py evita importar uma segunda instância de radio.py quando o script é executado como __main__. O chamador passa explicitamente o módulo da rádio.
+
+A opção só é considerada habilitada quando RADIO_TTS_PROVIDER=gemini-algenib. O padrão é edge; esta PR não altera radio.py, não define essa variável e não ativa a locução automaticamente.
+
+Exemplo para uma futura alteração controlada no chamador:
+
+~~~python
+import sys
+import radio_algenib
+
+if radio_algenib.habilitado():
+    partes = radio_algenib.jornal(
+        sys.modules[__name__], sel, tmp,
+        completo=True, troca=False, clima=clima,
+    )
+else:
+    partes = jornal(sel, tmp, completo=True, troca=False, clima=clima)
+~~~
+
+Esse trecho é apenas o ponto de integração documentado; não foi inserido no radio.py nesta etapa. A ativação continua condicionada à chave privada, à amostra auditiva aprovada e à reconciliação da branch.
+
+### Testes do adaptador
+
+test_integracao_radio.py cobre captura do roteiro, restauração da função original, normalização de Coromandel, chamada única de Algenib, fallback Edge, chave ausente, texto vazio e limite de tamanho. test_radio_algenib.py verifica que Edge continua sendo o padrão e que o módulo só encaminha a integração quando chamado explicitamente.
+
+Os testes usam rádio e cliente simulados; não enviam chamadas à Gemini API nem geram áudio real.
