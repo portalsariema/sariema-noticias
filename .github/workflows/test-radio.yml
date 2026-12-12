@@ -6,19 +6,21 @@ on:
     paths:
       - "fonte/radio/**"
       - ".github/workflows/test-radio.yml"
+      - "radio_algenib.py"
   push:
     branches:
       - feature/radio-sariema-online
     paths:
       - "fonte/radio/**"
       - ".github/workflows/test-radio.yml"
+      - "radio_algenib.py"
 
 permissions:
   contents: read
 
 jobs:
   testar-gerador:
-    name: Validar geradores e adaptador de áudio
+    name: Validar locução e integração Algenib
     runs-on: ubuntu-latest
     steps:
       - name: Baixar código
@@ -34,5 +36,11 @@ jobs:
           python -c 'from google import genai; client = genai.Client(api_key="ci-placeholder", http_options={"api_version": "v1beta"}); assert callable(client.interactions.create); print("SDK Gemini e API Interactions disponíveis")'
       - name: Verificar sintaxe
         run: python -m py_compile fonte/radio/gerar_audio_gemini.py fonte/radio/test_gerar_audio_gemini.py fonte/radio/adaptador_audio.py fonte/radio/test_adaptador_audio.py fonte/radio/voz_algenib.py fonte/radio/test_voz_algenib.py
+      - name: Verificar integração opt-in sem rede
+        run: >-
+          python -c 'import radio_algenib; assert not radio_algenib.habilitado({}); print("Algenib disponível como opção; Edge permanece padrão")'
+      - name: Compilar integração Algenib
+        run: >-
+          python -m py_compile radio_algenib.py fonte/radio/integracao_radio.py fonte/radio/test_integracao_radio.py fonte/radio/test_radio_algenib.py
       - name: Executar testes sem chave/API
         run: python -m unittest discover -s fonte/radio -p "test_*.py" -v

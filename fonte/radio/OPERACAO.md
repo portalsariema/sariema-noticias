@@ -140,3 +140,17 @@ Antes de consultar a API Gemini, o gerador verifica o destino informado:
 Se o destino for inválido, o diretório não permitir gravação ou faltar o FFmpeg para MP3, o comando termina com código 2 **antes de importar/inicializar o cliente Gemini e antes de consumir uma solicitação de TTS**. A rotina de gravação também repete a validação para proteger chamadas feitas diretamente pelos testes ou por outros módulos.
 
 Os testes cobrem formatos aceitos, extensão inválida, ausência do FFmpeg e a ordem da validação no comando principal. Eles usam mocks e não chamam a API nem exigem chave.
+
+## Integração experimental Algenib (opt-in, ainda não ativada)
+
+Foi preparado um adaptador para reutilizar o roteiro de radio.py:jornal() com a voz Algenib, mantendo Edge TTS como fallback. O ponto de entrada radio_algenib.py só reconhece a opção quando RADIO_TTS_PROVIDER=gemini-algenib; o padrão permanece edge.
+
+A integração captura as falas do jornal, normaliza a pronúncia de Coromandel para a variante entendida pelo Gemini, gera o boletim em uma única solicitação e devolve áudio no formato consumido por radio.mixar(). Se a chave estiver ausente, o texto exceder 8.000 bytes ou houver falha de TTS/conversão, o jornal original Edge é usado. A versão Algenib em bloco único não insere os stings entre notícias.
+
+A captura da função voz() é síncrona e não deve ser executada em paralelo no mesmo módulo radio. O adaptador não altera radio.py, não grava arquivos, não publica e não transmite.
+
+Para ativação futura, o chamador deverá consultar radio_algenib.habilitado() e passar o próprio módulo da rádio a radio_algenib.jornal(...). Essa alteração não foi feita nesta PR; requer reconciliação da branch com a main, chave GEMINI_API_KEY em ambiente privado e aprovação auditiva de uma amostra Algenib.
+
+Execute os testes sem chave/API com:
+
+python -m unittest discover -s fonte/radio -p 'test_*.py' -v

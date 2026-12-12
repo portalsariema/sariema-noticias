@@ -1,6 +1,6 @@
 # Integração da voz Algenib ao pipeline atual
 
-**Status:** ponte reversível de locução implementada e testada por unidade; integração ao pipeline principal ainda não ativada.  
+**Status:** ponte reversível e adaptador de integração implementados e testados por unidade; ativação no pipeline principal ainda não realizada.  
 **Referência do repositório:** branch main, código consultado em 10/12/2026.
 
 ## 1. Como o pipeline funciona hoje
@@ -81,3 +81,43 @@ O módulo é uma ponte testável, não uma integração ativada. O código princ
 4. Streaming e música: credenciais do servidor de transmissão e comprovação de licenças continuam pendentes.
 
 Este documento registra a ponte isolada e os critérios de segurança; não declara a voz integrada nem a rádio em transmissão.
+
+
+## 8. Adaptador opt-in para o jornal atual
+
+Foi acrescentado integracao_radio.py, que captura o roteiro produzido por radio.py:jornal() sem executar Edge TTS, restaura a função voz() original em um bloco finally e reúne as falas em um único texto para Algenib.
+
+- montar_roteiro() reaproveita os títulos, resumos, chamadas e texto meteorológico já preparados pelo jornal atual.
+- A grafia fonética Koromandéu, usada na preparação de texto do Edge, é convertida para Coromandéu antes do envio ao Gemini. Essa correção segue a convenção de pronúncia já adotada em radio_gemini.py.
+- O boletim inteiro é enviado em uma única solicitação TTS para reduzir chamadas e consumo de quota. Se o roteiro ultrapassar o limite de 8.000 bytes, estiver vazio, faltar a chave ou ocorrer falha na API/conversão, o adaptador devolve o resultado do jornal Edge original.
+- O log de fallback registra apenas a classe da exceção; não registra texto da chave, cabeçalhos ou detalhes potencialmente sensíveis.
+- O áudio Algenib passa por R.aparar() e R.nivel(..., -16) e é devolvido como [("voz", audio)], formato aceito por radio.mixar().
+- Como o TTS gera o jornal inteiro em um único bloco, os stings intermediários entre notícias não são inseridos nessa variante; a abertura, a cama e a assinatura continuam sob responsabilidade de radio.mixar().
+- A captura substitui temporariamente radio_module.voz; portanto, deve ser chamada de forma síncrona e não concorrente no mesmo módulo radio. O fluxo atual de radio.py boletim é sequencial.
+
+O ponto de entrada raiz radio_algenib.py evita importar uma segunda instância de radio.py quando o script é executado como __main__. O chamador passa explicitamente o módulo da rádio.
+
+A opção só é considerada habilitada quando RADIO_TTS_PROVIDER=gemini-algenib. O padrão é edge; esta PR não altera radio.py, não define essa variável e não ativa a locução automaticamente.
+
+Exemplo para uma futura alteração controlada no chamador:
+
+~~~python
+import sys
+import radio_algenib
+
+if radio_algenib.habilitado():
+    partes = radio_algenib.jornal(
+        sys.modules[__name__], sel, tmp,
+        completo=True, troca=False, clima=clima,
+    )
+else:
+    partes = jornal(sel, tmp, completo=True, troca=False, clima=clima)
+~~~
+
+Esse trecho é apenas o ponto de integração documentado; não foi inserido no radio.py nesta etapa. A ativação continua condicionada à chave privada, à amostra auditiva aprovada e à reconciliação da branch.
+
+### Testes do adaptador
+
+test_integracao_radio.py cobre captura do roteiro, restauração da função original, normalização de Coromandel, chamada única de Algenib, fallback Edge, chave ausente, texto vazio e limite de tamanho. test_radio_algenib.py verifica que Edge continua sendo o padrão e que o módulo só encaminha a integração quando chamado explicitamente.
+
+Os testes usam rádio e cliente simulados; não enviam chamadas à Gemini API nem geram áudio real.
