@@ -132,6 +132,7 @@ O teste executa `radio.py:jornal()` com notícias sintéticas e substitui tempor
 - o texto produzido pelo pipeline atual é capturado sem chamar Edge TTS;
 - a pronúncia normalizada de Coromandel e o conteúdo de abertura, notícias, resumo e encerramento são verificados;
 - a função `voz()` original é restaurada mesmo após a captura;
-- um segundo teste passa o roteiro real capturado pela ponte Algenib com sintetizador simulado e verifica o formato estéreo `float32` entregue ao contrato de montagem.
+- um segundo teste passa o roteiro real pela ponte Algenib com sintetizador simulado e verifica a matriz estéreo `float32`;
+- um terceiro teste chama o `radio.py:mixar()` real com arquivos de áudio sintéticos e confirma que a saída é estéreo, não vazia e finita.
 
 O teste não faz merge nem altera `radio.py`, não chama a Gemini API, não gera áudio real e não ativa a transmissão. Ele serve como barreira de compatibilidade: se a assinatura ou a montagem do jornal mudar na `main`, o CI desta branch deverá acusar a divergência antes de uma futura ativação.
