@@ -8,9 +8,10 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import numpy as np
 
@@ -59,6 +60,30 @@ class CompatibilidadeRadioMainTests(unittest.TestCase):
             },
         ]
 
+    def gerar_partes_com_audio_simulado(self):
+        audio = np.ones((self.radio.SR // 5, 2), dtype=np.float32)
+        sintetizar = Mock(return_value=audio)
+        registrar = Mock()
+        partes = jornal_algenib_ou_edge(
+            self.radio,
+            self.noticias,
+            tmp=None,
+            completo=True,
+            troca=False,
+            clima="Tempo estável.",
+            client=object(),
+            sintetizar=sintetizar,
+            registrar=registrar,
+        )
+        sintetizar.assert_called_once()
+        self.assertEqual(sintetizar.call_args.kwargs["voice"], "Algenib")
+        self.assertEqual(len(partes), 1)
+        self.assertEqual(partes[0][0], "voz")
+        self.assertEqual(partes[0][1].shape, audio.shape)
+        self.assertEqual(partes[0][1].dtype, np.float32)
+        registrar.assert_not_called()
+        return partes
+
     def test_captura_roteiro_usa_assinatura_real_e_restaura_voz(self):
         voz_original = self.radio.voz
 
@@ -80,30 +105,47 @@ class CompatibilidadeRadioMainTests(unittest.TestCase):
 
     def test_ponte_devolve_parte_compativel_com_mixar_sem_chamar_edge(self):
         voz_original = self.radio.voz
-        audio = np.ones((self.radio.SR // 5, 2), dtype=np.float32)
-        sintetizar = Mock(return_value=audio)
-        registrar = Mock()
+        partes = self.gerar_partes_com_audio_simulado()
 
-        partes = jornal_algenib_ou_edge(
-            self.radio,
-            self.noticias,
-            tmp=None,
-            completo=True,
-            troca=False,
-            clima="Tempo estável.",
-            client=object(),
-            sintetizar=sintetizar,
-            registrar=registrar,
-        )
-
-        sintetizar.assert_called_once()
-        self.assertEqual(sintetizar.call_args.kwargs["voice"], "Algenib")
+        self.assertIs(self.radio.voz, voz_original)
         self.assertEqual(len(partes), 1)
         self.assertEqual(partes[0][0], "voz")
-        self.assertEqual(partes[0][1].shape, audio.shape)
-        self.assertEqual(partes[0][1].dtype, np.float32)
-        self.assertIs(self.radio.voz, voz_original)
-        registrar.assert_not_called()
+
+    def test_mixar_real_da_main_aceita_partes_algenib(self):
+        partes = self.gerar_partes_com_audio_simulado()
+
+        with tempfile.TemporaryDirectory() as temp:
+            fonte = Path(temp)
+            (fonte / "vinhetas").mkdir(parents=True)
+            for relative in (
+                "sting.mp3",
+                "vinhetas/abertura.mp3",
+                "cama.mp3",
+                "vinhetas/assinatura.mp3",
+            ):
+                (fonte / relative).touch()
+
+            def ler_simulado(path, *args, **kwargs):
+                nome = Path(path).name
+                if nome == "sting.mp3":
+                    return np.full((self.radio.SR // 5, 2), 0.02, dtype=np.float32)
+                if nome == "abertura.mp3":
+                    return np.full((self.radio.SR, 2), 0.05, dtype=np.float32)
+                if nome == "cama.mp3":
+                    return np.full((self.radio.SR * 4, 2), 0.005, dtype=np.float32)
+                if nome == "assinatura.mp3":
+                    return np.full((self.radio.SR // 5, 2), 0.03, dtype=np.float32)
+                raise AssertionError(f"Arquivo de áudio inesperado: {path}")
+
+            with patch.object(self.radio, "FONTE", fonte), patch.object(
+                self.radio, "ler", side_effect=ler_simulado
+            ):
+                mixado = self.radio.mixar(partes)
+
+        self.assertEqual(mixado.ndim, 2)
+        self.assertEqual(mixado.shape[1], 2)
+        self.assertGreater(mixado.shape[0], 0)
+        self.assertTrue(np.isfinite(mixado).all())
 
 
 if __name__ == "__main__":
