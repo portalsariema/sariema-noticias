@@ -76,7 +76,7 @@ class CompatibilidadeRadioMainTests(unittest.TestCase):
         self.assertIn("Prefeitura anuncia melhoria", roteiro)
         self.assertIn("Evento regional movimenta Patos de Minas", roteiro)
         self.assertIn("A administração municipal informou", roteiro)
-        self.assertIn("Você ouviu o Jornal da Sariema", roteiro)
+        self.assertIn("Você ouviu o Jornal da Sariêma", roteiro)
 
     def test_ponte_devolve_parte_compativel_com_mixar_sem_chamar_edge(self):
         voz_original = self.radio.voz
