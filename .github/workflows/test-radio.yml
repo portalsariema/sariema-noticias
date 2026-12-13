@@ -23,8 +23,13 @@ jobs:
     name: Validar locução e integração Algenib
     runs-on: ubuntu-latest
     steps:
-      - name: Baixar código
+      - name: Baixar código da branch em teste
         uses: actions/checkout@v4
+      - name: Baixar radio.py atual da main para teste de contrato
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: base-main
       - name: Preparar Python
         uses: actions/setup-python@v5
         with:
@@ -35,7 +40,7 @@ jobs:
         run: >-
           python -c 'from google import genai; client = genai.Client(api_key="ci-placeholder", http_options={"api_version": "v1beta"}); assert callable(client.interactions.create); print("SDK Gemini e API Interactions disponíveis")'
       - name: Verificar sintaxe
-        run: python -m py_compile fonte/radio/gerar_audio_gemini.py fonte/radio/test_gerar_audio_gemini.py fonte/radio/adaptador_audio.py fonte/radio/test_adaptador_audio.py fonte/radio/voz_algenib.py fonte/radio/test_voz_algenib.py
+        run: python -m py_compile fonte/radio/gerar_audio_gemini.py fonte/radio/test_gerar_audio_gemini.py fonte/radio/adaptador_audio.py fonte/radio/test_adaptador_audio.py fonte/radio/voz_algenib.py fonte/radio/test_voz_algenib.py fonte/radio/test_compatibilidade_radio_main.py
       - name: Verificar integração opt-in sem rede
         run: >-
           python -c 'import radio_algenib; assert not radio_algenib.habilitado({}); print("Algenib disponível como opção; Edge permanece padrão")'
