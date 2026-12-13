@@ -1,7 +1,7 @@
 # Integração da voz Algenib ao pipeline atual
 
 **Status:** ponte reversível e adaptador de integração implementados e testados por unidade; ativação no pipeline principal ainda não realizada.  
-**Referência do repositório:** branch main, código consultado em 10/12/2026.
+**Referência do repositório:** branch main, código consultado em 13/12/2026.
 
 ## 1. Como o pipeline funciona hoje
 
@@ -121,3 +121,17 @@ Esse trecho é apenas o ponto de integração documentado; não foi inserido no 
 test_integracao_radio.py cobre captura do roteiro, restauração da função original, normalização de Coromandel, chamada única de Algenib, fallback Edge, chave ausente, texto vazio e limite de tamanho. test_radio_algenib.py verifica que Edge continua sendo o padrão e que o módulo só encaminha a integração quando chamado explicitamente.
 
 Os testes usam rádio e cliente simulados; não enviam chamadas à Gemini API nem geram áudio real.
+
+
+## 9. Teste de contrato contra a versão atual da main
+
+Foi acrescentado `test_compatibilidade_radio_main.py`. O workflow baixa a branch `main` em uma pasta separada (`base-main/`) e carrega o `radio.py` real dessa revisão para verificar a integração.
+
+O teste executa `radio.py:jornal()` com notícias sintéticas e substitui temporariamente somente a função `voz()`, de modo que:
+- a assinatura e os argumentos reais de `jornal()` são exercitados;
+- o texto produzido pelo pipeline atual é capturado sem chamar Edge TTS;
+- a pronúncia normalizada de Coromandel e o conteúdo de abertura, notícias, resumo e encerramento são verificados;
+- a função `voz()` original é restaurada mesmo após a captura;
+- um segundo teste passa o roteiro real capturado pela ponte Algenib com sintetizador simulado e verifica o formato estéreo `float32` entregue ao contrato de montagem.
+
+O teste não faz merge nem altera `radio.py`, não chama a Gemini API, não gera áudio real e não ativa a transmissão. Ele serve como barreira de compatibilidade: se a assinatura ou a montagem do jornal mudar na `main`, o CI desta branch deverá acusar a divergência antes de uma futura ativação.
