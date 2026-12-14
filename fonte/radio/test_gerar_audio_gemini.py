@@ -22,6 +22,7 @@ from gerar_audio_gemini import (
     decode_wav_response,
     generate_audio,
     validate_transcript,
+    validate_voice,
     write_wav_atomically,
     write_mp3_atomically,
     validate_output_target,
@@ -51,6 +52,12 @@ class ValidateTranscriptTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "8000 bytes"):
             validate_transcript("á" * 4001)
 
+    def test_rejects_non_string_text(self):
+        for value in (None, 123, b"texto"):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(ValueError, "precisa ser uma string"):
+                    validate_transcript(value)
+
 
 class RequestTests(unittest.TestCase):
     def test_uses_documented_interactions_request_and_algenib(self):
@@ -75,6 +82,30 @@ class RequestTests(unittest.TestCase):
             request["generation_config"]["speech_config"],
             [{"voice": "Kore"}],
         )
+
+    def test_normalizes_voice_identifier(self):
+        request = build_interaction_request("Teste", "  Kore  ")
+        self.assertEqual(
+            request["generation_config"]["speech_config"],
+            [{"voice": "Kore"}],
+        )
+
+    def test_invalid_voice_is_rejected_before_api_call(self):
+        class FakeInteractions:
+            def __init__(self):
+                self.calls = []
+
+            def create(self, **kwargs):
+                self.calls.append(kwargs)
+                raise AssertionError("A API não deveria ser chamada.")
+
+        interactions = FakeInteractions()
+        client = SimpleNamespace(interactions=interactions)
+        for voice in ("", "   ", None, 123):
+            with self.subTest(voice=voice):
+                with self.assertRaisesRegex(ValueError, "identificador de texto não vazio"):
+                    generate_audio(client, "Boletim público", voice)
+        self.assertEqual(interactions.calls, [])
 
     def test_generate_audio_calls_interactions_and_validates_wav(self):
         expected = sample_wav()
@@ -186,6 +217,28 @@ class OutputPreflightTests(unittest.TestCase):
             ):
                 with self.assertRaisesRegex(RuntimeError, "sem permissão de gravação"):
                     validate_output_target(output)
+
+    def test_cli_rejects_blank_voice_before_google_import(self):
+        stderr = StringIO()
+        real_import = builtins.__import__
+
+        def guarded_import(name, *args, **kwargs):
+            if name == "google":
+                raise AssertionError("O SDK não deveria ser importado para uma voz inválida.")
+            return real_import(name, *args, **kwargs)
+
+        with patch.object(
+            sys, "argv",
+            ["gerar_audio_gemini.py", "--text", "Boletim público", "--voice", "   "],
+        ), patch.dict(os.environ, {"GEMINI_API_KEY": "placeholder"}), patch(
+            "builtins.__import__", side_effect=guarded_import
+        ):
+            with redirect_stderr(stderr):
+                result = main()
+
+        self.assertEqual(result, 2)
+        self.assertIn("Voz inválida", stderr.getvalue())
+        self.assertIn("identificador de texto não vazio", stderr.getvalue())
 
     def test_cli_rejects_unwritable_directory_before_google_import(self):
         stderr = StringIO()
