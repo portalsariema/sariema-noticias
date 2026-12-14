@@ -37,6 +37,8 @@ MAX_BYTES = 8000
 
 def validate_transcript(transcript: str) -> str:
     """Normaliza e valida o texto antes de enviar à API."""
+    if not isinstance(transcript, str):
+        raise ValueError("O texto precisa ser uma string.")
     transcript = transcript.strip()
     if not transcript:
         raise ValueError("O texto está vazio.")
@@ -47,8 +49,17 @@ def validate_transcript(transcript: str) -> str:
     return transcript
 
 
+def validate_voice(voice: str = VOICE) -> str:
+    """Valida e normaliza o identificador da voz antes de consumir a API."""
+    if not isinstance(voice, str) or not voice.strip():
+        raise ValueError("A voz precisa ser um identificador de texto não vazio.")
+    return voice.strip()
+
+
 def build_interaction_request(transcript: str, voice: str = VOICE) -> dict[str, Any]:
     """Monta um pedido TTS stateless conforme a API Interactions do Google."""
+    transcript = validate_transcript(transcript)
+    voice = validate_voice(voice)
     return {
         "model": MODEL,
         "input": [{
@@ -108,7 +119,7 @@ def decode_wav_response(response: Any) -> bytes:
 
 def generate_audio(client: Any, transcript: str, voice: str = VOICE) -> bytes:
     """Executa uma chamada TTS e devolve somente áudio WAV validado."""
-    request = build_interaction_request(validate_transcript(transcript), voice)
+    request = build_interaction_request(transcript, voice)
     interaction = client.interactions.create(**request)
     return decode_wav_response(interaction)
 
@@ -252,6 +263,12 @@ def main() -> int:
         return 2
 
     try:
+        voice = validate_voice(args.voice)
+    except ValueError as exc:
+        print(f"Voz inválida: {exc}", file=sys.stderr)
+        return 2
+
+    try:
         output_extension, _ = validate_output_target(args.output)
     except (ValueError, RuntimeError) as exc:
         print(f"Destino de áudio inválido: {exc}", file=sys.stderr)
@@ -281,7 +298,7 @@ def main() -> int:
             api_key=api_key,
             http_options={"api_version": "v1beta"},
         )
-        audio = generate_audio(client, transcript, args.voice)
+        audio = generate_audio(client, transcript, voice)
     except Exception as exc:
         print(f"Falha na geração Gemini TTS: {exc}", file=sys.stderr)
         return 1
