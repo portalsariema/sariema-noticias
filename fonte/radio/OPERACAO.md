@@ -154,3 +154,10 @@ Para ativação futura, o chamador deverá consultar radio_algenib.habilitado() 
 Execute os testes sem chave/API com:
 
 python -m unittest discover -s fonte/radio -p 'test_*.py' -v
+
+
+## Validação dos parâmetros de locução
+
+O gerador valida o tipo do roteiro e o identificador da voz antes de inicializar o cliente Gemini. Roteiros que não sejam texto e nomes de voz vazios ou não textuais são rejeitados localmente. Espaços externos no identificador da voz são removidos. Isso evita enviar solicitações inválidas e consumir quota por erro de entrada.
+
+Os testes cobrem os casos inválidos na função de geração e no CLI, incluindo a confirmação de que o SDK não é importado quando a voz informada é inválida. Essas verificações não fazem chamadas de rede e não exigem chave.
