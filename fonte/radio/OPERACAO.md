@@ -161,3 +161,12 @@ python -m unittest discover -s fonte/radio -p 'test_*.py' -v
 O gerador valida o tipo do roteiro e o identificador da voz antes de inicializar o cliente Gemini. Roteiros que não sejam texto e nomes de voz vazios ou não textuais são rejeitados localmente. Espaços externos no identificador da voz são removidos. Isso evita enviar solicitações inválidas e consumir quota por erro de entrada.
 
 Os testes cobrem os casos inválidos na função de geração e no CLI, incluindo a confirmação de que o SDK não é importado quando a voz informada é inválida. Essas verificações não fazem chamadas de rede e não exigem chave.
+
+
+## Catálogo experimental: pesquisa sem reprodução
+
+A página `fonte/radio/index.html` consulta somente os metadados públicos do Internet Archive e oferece links para abrir os registros originais. O player, a URL de download do áudio e qualquer chamada de reprodução foram removidos. A interface identifica a licença como metadado declarado e não verificado.
+
+Não usar nem retransmitir faixas com base apenas nesses metadados. Antes de considerar uma obra para a programação, verificar documentalmente os direitos da composição, do fonograma, dos intérpretes e do produtor, além do território, prazo, finalidade e condições de atribuição. O protótipo não aprova faixas para a rádio.
+
+O teste `test_acervo_seguro.py` impede a reintrodução do player, do endpoint de download e da chamada de reprodução. A pesquisa de metadados não faz download nem reprodução de música.
