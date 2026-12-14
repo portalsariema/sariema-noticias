@@ -14,7 +14,7 @@ class AcervoSemReproducaoTests(unittest.TestCase):
         html = self.html.lower()
         self.assertNotIn("<audio", html)
         self.assertNotIn("archive.org/download/", html)
-        self.assertNotRegex(html, r"\\.play\\s*\\(")
+        self.assertNotRegex(html, r"\.play\s*\(")
         self.assertNotIn("preload=", html)
 
     def test_pagina_identifica_metadados_como_nao_verificados(self):
