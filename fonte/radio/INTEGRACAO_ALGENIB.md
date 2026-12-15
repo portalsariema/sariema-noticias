@@ -136,3 +136,26 @@ O teste executa `radio.py:jornal()` com notícias sintéticas e substitui tempor
 - um terceiro teste chama o `radio.py:mixar()` real com arquivos de áudio sintéticos e confirma que a saída é estéreo, não vazia e finita.
 
 O teste não faz merge nem altera `radio.py`, não chama a Gemini API, não gera áudio real e não ativa a transmissão. Ele serve como barreira de compatibilidade: se a assinatura ou a montagem do jornal mudar na `main`, o CI desta branch deverá acusar a divergência antes de uma futura ativação.
+
+
+## 10. Proteção do opt-in no próprio ponto de entrada
+
+A revisão identificou que a primeira versão de `radio_algenib.jornal()` encaminhava a chamada ao adaptador Gemini mesmo quando `RADIO_TTS_PROVIDER` não estava configurada. A função `habilitado()` existia, mas dependia de o chamador lembrar de verificá-la antes.
+
+O ponto de entrada foi endurecido para que a própria função `jornal()` aplique a proteção:
+
+- Sem `RADIO_TTS_PROVIDER=gemini-algenib`, delega diretamente a `radio_module.jornal()` com os mesmos argumentos. Não monta roteiro, não cria cliente Gemini, não chama TTS e não consome quota.
+- Com o valor explícito `gemini-algenib`, encaminha para a integração Algenib e mantém o fallback Edge conforme a configuração.
+- Valores ausentes, `edge` ou desconhecidos permanecem no caminho Edge.
+- O parâmetro opcional `ambiente` permite testar a seleção sem alterar o ambiente global; em operação normal, a função consulta `os.environ`.
+
+O chamador futuro poderá usar diretamente:
+
+~~~python
+partes = radio_algenib.jornal(
+    sys.modules[__name__], sel, tmp,
+    completo=True, troca=False, clima=clima,
+)
+~~~
+
+A decisão de ativar continua sendo externa e explícita: enquanto a variável não estiver configurada, o caminho Edge original é usado automaticamente. Foram acrescentados testes que verificam tanto o caminho padrão quanto o encaminhamento quando a opção está habilitada.
