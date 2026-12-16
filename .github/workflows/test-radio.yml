@@ -38,7 +38,7 @@ jobs:
         run: python -m pip install "numpy>=1.26,<3.0" "google-genai>=2.33.0,<3.0.0"
       - name: Verificar cliente SDK sem chamada de rede
         run: >-
-          python -c 'from google import genai; client = genai.Client(api_key="ci-placeholder", http_options={"api_version": "v1beta"}); assert callable(client.interactions.create); print("SDK Gemini e API Interactions disponíveis")'
+          python -c 'from google import genai; client = genai.Client(api_key="ci-placeholder", http_options={"api_version": "v1beta"}); assert callable(client.models.generate_content); print("SDK Gemini e GenerateContent TTS disponíveis")'
       - name: Verificar sintaxe
         run: python -m py_compile fonte/radio/gerar_audio_gemini.py fonte/radio/test_gerar_audio_gemini.py fonte/radio/adaptador_audio.py fonte/radio/test_adaptador_audio.py fonte/radio/voz_algenib.py fonte/radio/test_voz_algenib.py fonte/radio/test_compatibilidade_radio_main.py
       - name: Verificar integração opt-in sem rede
