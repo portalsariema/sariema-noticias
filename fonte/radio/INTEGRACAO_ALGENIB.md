@@ -18,7 +18,7 @@ A leitura do código atual de `radio.py`, `radio_gemini.py` e `.github/workflows
 
 `gerar_audio_gemini.py` é um gerador independente:
 
-- Usa o SDK `google-genai` e a API GenerateContent (v1beta), por `client.models.generate_content`.
+- Usa o SDK `google-genai` e a Gemini Developer API pela API Interactions (v1beta), por `client.interactions.create`.
 - Solicita o modelo `gemini-3.8-flash-tts`, com a voz predefinida Algenib.
 - Recebe WAV PCM completo, valida os quadros e permite salvar WAV ou converter para MP3.
 - Não lê notícias, não monta a grade, não publica arquivos e não transmite áudio.
@@ -160,13 +160,14 @@ partes = radio_algenib.jornal(
 
 A decisão de ativar continua sendo externa e explícita: enquanto a variável não estiver configurada, o caminho Edge original é usado automaticamente. Foram acrescentados testes que verificam tanto o caminho padrão quanto o encaminhamento quando a opção está habilitada.
 
-## Correção de compatibilidade do endpoint TTS — 16/12/2026
 
-A revisão da documentação oficial do modelo `gemini-3.8-flash-tts` identificou que ele aceita a **GenerateContent API**, mas não a API Interactions. O gerador desta branch foi ajustado para chamar `client.models.generate_content()` com `response_modalities=["AUDIO"]`, `speech_config.voice_config.voice="Algenib"` e `speech_metadata.style`.
+## Escolha da API — 16/12/2026
 
-O áudio é lido do campo `candidates[].content.parts[].inline_data.data`, que o SDK Python entrega como bytes WAV. Os testes agora simulam exatamente essa estrutura de resposta. Não há `store=False` nessa chamada; as regras de retenção e uso de dados seguem a modalidade/termos da conta Gemini. A faixa gratuita listada na tabela de preços não garante elegibilidade individual nem disponibilidade contínua; não ativar billing para contornar bloqueios.
+A implementação desta branch usa a **Gemini Developer API do Google AI Studio**, autenticada por `GEMINI_API_KEY`, e segue o exemplo oficial de TTS com `client.interactions.create()` em `v1beta`. A resposta é lida de `interaction.output_audio.data` (base64) e validada como WAV.
 
-Referências:
-- Modelo e APIs suportadas: https://docs.cloud.google.com/gemini/platform/models/gemini/3-8-flash-tts
-- Guia de TTS e exemplo Python: https://docs.cloud.google.com/gemini/platform/models/text-to-speech
-- Preços e condições da faixa gratuita: https://ai.google.dev/gemini-api/docs/pricing
+Há também documentação do produto Gemini Enterprise / Vertex AI que apresenta uma rota GenerateContent com autenticação por projeto e localização (`genai.Client(enterprise=True, project=..., location=...)`). Essa é outra superfície de API e não deve ser misturada com a chave Gemini Developer do AI Studio. Para manter a opção de faixa gratuita sem habilitar billing, esta PR permanece na rota Developer API/Interactions.
+
+Referências oficiais:
+- Gemini API TTS — exemplo Python com Interactions: https://ai.google.dev/gemini-api/docs/speech-generation
+- Preços da Gemini Developer API: https://ai.google.dev/gemini-api/docs/pricing
+- Gemini Enterprise / Vertex AI — rota GenerateContent separada: https://docs.cloud.google.com/gemini/platform/models/gemini/3-8-flash-tts
