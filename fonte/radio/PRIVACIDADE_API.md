@@ -2,7 +2,7 @@
 
 ## Configuração aplicada
 
-O gerador `gerar_audio_gemini.py` envia os pedidos pela Gemini Developer API / API Interactions (`v1beta`) com `store=False`. Essa opção evita manter o objeto Interaction no histórico de interações para continuidade ou consulta posterior.
+O gerador `gerar_audio_gemini.py` envia os pedidos pela Gemini Developer API / API Interactions (`v1beta`) com `store=False`. Essa opção seleciona o modo sem estado: a interação não fica disponível como histórico de conversa no servidor para continuação posterior via `previous_interaction_id`.
 
 Isso **não muda por si só os termos de tratamento de dados do nível gratuito**. A tabela oficial da Gemini Developer API informa que o conteúdo do Free Tier pode ser usado para melhorar os produtos do Google.
 
@@ -19,7 +19,7 @@ Não enviar rascunhos internos, mensagens de fontes, documentos de vítimas, dad
 
 ## O que não é garantido
 
-- `store=False` não equivale a uma garantia de que o conteúdo nunca será processado para melhoria do serviço.
+- `store=False` não equivale a uma garantia de que o conteúdo nunca será processado para melhoria do serviço; ele controla o estado de conversa da API, não a política de dados do plano.
 - `store=False` não altera as condições de retenção, treinamento ou tratamento de dados aplicáveis ao plano/conta.
 - A faixa gratuita não oferece SLA e está sujeita a quotas, elegibilidade e disponibilidade da conta.
 - Não habilitar faturamento ou migrar para modalidade paga para contornar bloqueios.
