@@ -61,7 +61,7 @@ class AlgenibRadioBridgeTests(unittest.TestCase):
         self.assertEqual(result.shape, (240, 2))
         self.assertEqual(len(self.client.models.calls), 1)
         self.assertEqual(self.client.models.calls[0]["config"]["speech_config"]["voice_config"]["voice"], VOICE)
-        self.assertFalse(self.client.models.calls[0]["store"])
+        self.assertEqual(self.client.models.calls[0]["config"]["response_modalities"], ["AUDIO"])
         convert.assert_called_once()
 
     @patch("voz_algenib.wav_to_radio_audio")
