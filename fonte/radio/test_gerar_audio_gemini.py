@@ -1,6 +1,7 @@
 """Testes locais sem chave/API: python -m unittest discover -s fonte/radio -p 'test_*.py'."""
 from __future__ import annotations
 
+import base64
 import builtins
 import os
 import sys
@@ -17,7 +18,7 @@ from types import SimpleNamespace
 from gerar_audio_gemini import (
     MODEL,
     VOICE,
-    build_generate_content_request,
+    build_interaction_request,
     decode_wav_response,
     generate_audio,
     validate_transcript,
@@ -59,74 +60,71 @@ class ValidateTranscriptTests(unittest.TestCase):
 
 
 class RequestTests(unittest.TestCase):
-    def test_uses_documented_generate_content_request_and_algenib(self):
-        request = build_generate_content_request("Teste de locução")
+    def test_uses_documented_interactions_request_and_algenib(self):
+        request = build_interaction_request("Teste de locução")
         self.assertEqual(request["model"], MODEL)
-        part = request["contents"][0]["parts"][0]
-        self.assertEqual(part["text"], "Teste de locução")
-        self.assertTrue(part["speech_metadata"]["style"])
-        self.assertEqual(request["config"]["response_modalities"], ["AUDIO"])
         self.assertEqual(
-            request["config"]["speech_config"]["voice_config"]["voice"],
-            VOICE,
+            request["generation_config"]["speech_config"],
+            [{"voice": VOICE}],
         )
+        text_part = request["input"][0]["content"][0]
+        self.assertEqual(text_part["text"], "Teste de locução")
+        self.assertEqual(text_part["annotations"][0]["type"], "speech_metadata")
+        self.assertEqual(request["response_format"], {"type": "audio"})
+
+    def test_disables_interaction_storage(self):
+        request = build_interaction_request("Boletim público")
+        self.assertIs(request["store"], False)
 
     def test_allows_explicit_voice_override(self):
-        request = build_generate_content_request("Teste", "Kore")
+        request = build_interaction_request("Teste", "Kore")
         self.assertEqual(
-            request["config"]["speech_config"]["voice_config"]["voice"],
-            "Kore",
+            request["generation_config"]["speech_config"],
+            [{"voice": "Kore"}],
         )
 
     def test_normalizes_voice_identifier(self):
-        request = build_generate_content_request("Teste", "  Kore  ")
+        request = build_interaction_request("Teste", "  Kore  ")
         self.assertEqual(
-            request["config"]["speech_config"]["voice_config"]["voice"],
-            "Kore",
+            request["generation_config"]["speech_config"],
+            [{"voice": "Kore"}],
         )
 
     def test_invalid_voice_is_rejected_before_api_call(self):
-        class FakeModels:
+        class FakeInteractions:
             def __init__(self):
                 self.calls = []
 
-            def generate_content(self, **kwargs):
+            def create(self, **kwargs):
                 self.calls.append(kwargs)
                 raise AssertionError("A API não deveria ser chamada.")
 
-        models = FakeModels()
-        client = SimpleNamespace(models=models)
+        interactions = FakeInteractions()
+        client = SimpleNamespace(interactions=interactions)
         for voice in ("", "   ", None, 123):
             with self.subTest(voice=voice):
                 with self.assertRaisesRegex(ValueError, "identificador de texto não vazio"):
                     generate_audio(client, "Boletim público", voice)
-        self.assertEqual(models.calls, [])
+        self.assertEqual(interactions.calls, [])
 
-    def test_generate_audio_calls_generate_content_and_validates_wav(self):
+    def test_generate_audio_calls_interactions_and_validates_wav(self):
         expected = sample_wav()
 
-        class FakeModels:
+        class FakeInteractions:
             request = None
 
-            def generate_content(self, **kwargs):
+            def create(self, **kwargs):
                 self.request = kwargs
                 return SimpleNamespace(
-                    candidates=[SimpleNamespace(
-                        content=SimpleNamespace(parts=[
-                            SimpleNamespace(inline_data=SimpleNamespace(data=expected))
-                        ])
-                    )]
+                    output_audio=SimpleNamespace(
+                        data=base64.b64encode(expected).decode("ascii")
+                    )
                 )
 
-        models = FakeModels()
-        fake_client = SimpleNamespace(models=models)
+        fake_client = SimpleNamespace(interactions=FakeInteractions())
         self.assertEqual(generate_audio(fake_client, "Teste"), expected)
-        self.assertEqual(models.request["model"], MODEL)
-        self.assertEqual(models.request["config"]["response_modalities"], ["AUDIO"])
-        self.assertEqual(
-            models.request["config"]["speech_config"]["voice_config"]["voice"],
-            VOICE,
-        )
+        self.assertIs(fake_client.interactions.request["store"], False)
+        self.assertEqual(fake_client.interactions.request["model"], MODEL)
 
 
 
@@ -329,19 +327,17 @@ class OutputPreflightTests(unittest.TestCase):
 class DecodeAudioTests(unittest.TestCase):
     @staticmethod
     def response_with_audio(audio):
-        return SimpleNamespace(candidates=[SimpleNamespace(
-            content=SimpleNamespace(parts=[
-                SimpleNamespace(inline_data=SimpleNamespace(data=audio))
-            ])
-        )])
+        return SimpleNamespace(
+            output_audio=SimpleNamespace(data=base64.b64encode(audio).decode("ascii"))
+        )
 
-    def test_decodes_valid_wav_from_generate_content_candidate(self):
+    def test_decodes_valid_wav(self):
         expected = sample_wav()
         self.assertEqual(decode_wav_response(self.response_with_audio(expected)), expected)
 
     def test_rejects_missing_audio(self):
         with self.assertRaisesRegex(RuntimeError, "não retornou dados"):
-            decode_wav_response(SimpleNamespace(candidates=[]))
+            decode_wav_response(SimpleNamespace(output_audio=None))
 
     def test_rejects_invalid_audio(self):
         with self.assertRaisesRegex(RuntimeError, "WAV válido"):
@@ -351,10 +347,6 @@ class DecodeAudioTests(unittest.TestCase):
         truncated = sample_wav()[:-4]
         with self.assertRaisesRegex(RuntimeError, "truncados"):
             decode_wav_response(self.response_with_audio(truncated))
-
-    def test_rejects_non_bytes_audio_payload(self):
-        with self.assertRaisesRegex(RuntimeError, "formato de bytes inesperado"):
-            decode_wav_response(self.response_with_audio("texto-inesperado"))
 
 
 
