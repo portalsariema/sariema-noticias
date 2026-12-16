@@ -1,7 +1,6 @@
 """Testes da ponte Gemini Algenib -> matriz de áudio do pipeline da rádio."""
 from __future__ import annotations
 
-import base64
 import shutil
 import unittest
 import wave
@@ -25,19 +24,22 @@ def sample_wav() -> bytes:
     return buffer.getvalue()
 
 
-class FakeInteractions:
+class FakeModels:
     def __init__(self):
         self.calls = []
 
-    def create(self, **kwargs):
+    def generate_content(self, **kwargs):
         self.calls.append(kwargs)
-        encoded = base64.b64encode(sample_wav()).decode("ascii")
-        return SimpleNamespace(output_audio=SimpleNamespace(data=encoded))
+        return SimpleNamespace(candidates=[SimpleNamespace(
+            content=SimpleNamespace(parts=[
+                SimpleNamespace(inline_data=SimpleNamespace(data=sample_wav()))
+            ])
+        )])
 
 
 class FakeClient:
     def __init__(self):
-        self.interactions = FakeInteractions()
+        self.models = FakeModels()
 
 
 class AlgenibRadioBridgeTests(unittest.TestCase):
@@ -57,9 +59,9 @@ class AlgenibRadioBridgeTests(unittest.TestCase):
         self.assertIs(result, self.audio)
         self.assertEqual(result.dtype, np.float32)
         self.assertEqual(result.shape, (240, 2))
-        self.assertEqual(len(self.client.interactions.calls), 1)
-        self.assertEqual(self.client.interactions.calls[0]["generation_config"]["speech_config"][0]["voice"], VOICE)
-        self.assertFalse(self.client.interactions.calls[0]["store"])
+        self.assertEqual(len(self.client.models.calls), 1)
+        self.assertEqual(self.client.models.calls[0]["config"]["speech_config"]["voice_config"]["voice"], VOICE)
+        self.assertFalse(self.client.models.calls[0]["store"])
         convert.assert_called_once()
 
     @patch("voz_algenib.wav_to_radio_audio")
@@ -69,7 +71,7 @@ class AlgenibRadioBridgeTests(unittest.TestCase):
         synthesize_radio_voice(self.client, "Teste.", voice="Algenib")
 
         self.assertEqual(
-            self.client.interactions.calls[0]["generation_config"]["speech_config"][0]["voice"],
+            self.client.models.calls[0]["config"]["speech_config"]["voice_config"]["voice"],
             "Algenib",
         )
 
@@ -78,7 +80,7 @@ class AlgenibRadioBridgeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "texto está vazio"):
             synthesize_radio_voice(self.client, "   ")
 
-        self.assertEqual(self.client.interactions.calls, [])
+        self.assertEqual(self.client.models.calls, [])
         convert.assert_not_called()
 
     @patch("voz_algenib.wav_to_radio_audio")
@@ -87,7 +89,7 @@ class AlgenibRadioBridgeTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "ffmpeg não encontrado"):
                 synthesize_radio_voice(self.client, "Teste.")
 
-        self.assertEqual(self.client.interactions.calls, [])
+        self.assertEqual(self.client.models.calls, [])
         convert.assert_not_called()
 
     @patch("voz_algenib.wav_to_radio_audio")
@@ -95,7 +97,7 @@ class AlgenibRadioBridgeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "inteiro positivo"):
             synthesize_radio_voice(self.client, "Teste.", sample_rate=0)
 
-        self.assertEqual(self.client.interactions.calls, [])
+        self.assertEqual(self.client.models.calls, [])
         convert.assert_not_called()
 
     def test_rejects_invalid_timeout_before_calling_gemini(self):
@@ -107,7 +109,7 @@ class AlgenibRadioBridgeTests(unittest.TestCase):
                         self.client, "Teste.", timeout_seconds=timeout
                     )
 
-        self.assertEqual(self.client.interactions.calls, [])
+        self.assertEqual(self.client.models.calls, [])
 
     @patch("voz_algenib.wav_to_radio_audio")
     def test_conversion_error_propagates_for_caller_fallback(self, convert):
@@ -116,7 +118,7 @@ class AlgenibRadioBridgeTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "FFmpeg indisponível"):
             synthesize_radio_voice(self.client, "Teste.")
 
-        self.assertEqual(len(self.client.interactions.calls), 1)
+        self.assertEqual(len(self.client.models.calls), 1)
 
     @patch("voz_algenib.wav_to_radio_audio")
     def test_rejects_wrong_shape_from_converter(self, convert):
