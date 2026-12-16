@@ -116,6 +116,13 @@ def decode_wav_response(response: Any) -> bytes:
             return audio
     raise RuntimeError("A API não retornou dados de áudio WAV.")
 
+def generate_audio(client: Any, transcript: str, voice: str = VOICE) -> bytes:
+    """Executa GenerateContent TTS e devolve somente áudio WAV validado."""
+    request = build_generate_content_request(transcript, voice)
+    response = client.models.generate_content(**request)
+    return decode_wav_response(response)
+
+
 def write_wav_atomically(output: Path, audio: bytes) -> float:
     """Valida e grava o WAV por substituição atômica, preservando a saída anterior."""
     validate_wav_bytes(audio)
