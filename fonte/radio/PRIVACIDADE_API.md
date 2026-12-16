@@ -1,14 +1,14 @@
 # Privacidade na geração de locução — Rádio Sariema
 
-## Endpoint utilizado
+## Configuração aplicada
 
-O gerador `gerar_audio_gemini.py` usa a Gemini Developer API pela **GenerateContent API (`v1beta`)**, no modelo `gemini-3.8-flash-tts`. A documentação do modelo lista GenerateContent como compatível e a API Interactions como não compatível.
+O gerador `gerar_audio_gemini.py` envia os pedidos pela Gemini Developer API / API Interactions (`v1beta`) com `store=False`. Essa opção evita manter o objeto Interaction no histórico de interações para continuidade ou consulta posterior.
 
-Esta chamada não usa o parâmetro `store=False`: esse parâmetro pertence ao contrato da API Interactions e não deve ser apresentado como proteção desta integração.
+Isso **não muda por si só os termos de tratamento de dados do nível gratuito**. A tabela oficial da Gemini Developer API informa que o conteúdo do Free Tier pode ser usado para melhorar os produtos do Google.
 
 ## Regra para o conteúdo enviado
 
-A tabela oficial de preços informa que, na faixa gratuita, o conteúdo pode ser usado para melhorar os produtos do Google. Por isso, a rotina deve receber somente textos:
+A rotina deve receber somente textos:
 
 - já publicados ou aprovados editorialmente;
 - de caráter público;
@@ -19,16 +19,20 @@ Não enviar rascunhos internos, mensagens de fontes, documentos de vítimas, dad
 
 ## O que não é garantido
 
-- A validação local do WAV não altera os termos de tratamento de dados do plano utilizado.
-- A faixa gratuita e seus limites dependem da elegibilidade, região, quotas e regras vigentes da conta.
-- A indicação de preço gratuito na tabela não garante que toda conta tenha acesso irrestrito, nem oferece SLA.
-- Não habilitar faturamento ou migrar para modalidade paga para contornar bloqueios de acesso.
+- `store=False` não equivale a uma garantia de que o conteúdo nunca será processado para melhoria do serviço.
+- `store=False` não altera as condições de retenção, treinamento ou tratamento de dados aplicáveis ao plano/conta.
+- A faixa gratuita não oferece SLA e está sujeita a quotas, elegibilidade e disponibilidade da conta.
+- Não habilitar faturamento ou migrar para modalidade paga para contornar bloqueios.
 - A locução gerada exige revisão editorial e aprovação auditiva antes de qualquer publicação ou transmissão.
+
+## Separação entre APIs Google
+
+Esta rotina usa a Gemini Developer API, com chave do Google AI Studio e API Interactions. A documentação do Gemini Enterprise/Vertex AI apresenta uma rota GenerateContent separada, autenticada por projeto e localização. Não misturar os contratos nem as credenciais.
 
 ## Referências oficiais
 
-- Modelo TTS e APIs compatíveis: https://docs.cloud.google.com/gemini/platform/models/gemini/3-8-flash-tts
-- Guia de TTS: https://docs.cloud.google.com/gemini/platform/models/text-to-speech
+- Gemini API TTS e Interactions: https://ai.google.dev/gemini-api/docs/speech-generation
 - Preços e tratamento de dados por nível: https://ai.google.dev/gemini-api/docs/pricing
+- Gemini Enterprise / Vertex AI: https://docs.cloud.google.com/gemini/platform/models/gemini/3-8-flash-tts
 
 Documento técnico de apoio. Revisar novamente antes de uso operacional, pois modelos, preços, quotas e políticas podem mudar.
