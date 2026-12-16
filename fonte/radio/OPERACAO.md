@@ -90,7 +90,7 @@ O Google mantém uma faixa gratuita para modelos selecionados da Gemini Develope
 4. Instale as dependências: `python -m pip install -r fonte/radio/requirements.txt`.
 5. Gere um teste: `python fonte/radio/gerar_audio_gemini.py --input boletim.txt --output teste-algenib.wav`.
 
-O script usa a API **GenerateContent** (`v1beta`) por `client.models.generate_content`, com o modelo `gemini-3.8-flash-tts` e a voz predefinida `Algenib`. A requisição usa `contents[].parts[].text`, `speech_metadata` e `config.speech_config.voice_config.voice`; o WAV é extraído de `candidates[].content.parts[].inline_data.data` e validado antes de salvar. A documentação oficial do modelo lista GenerateContent como compatível e a API Interactions como não compatível. A voz Algenib do Gemini não é tecnicamente a mesma implementação `pt-BR-Chirp3-HD-Algenib` do Cloud Text-to-Speech; a avaliação auditiva continua necessária.
+O script usa a Gemini Developer API do Google AI Studio pela API **Interactions** (`v1beta`), por `client.interactions.create`, com o modelo `gemini-3.8-flash-tts` e a voz predefinida `Algenib`. A requisição usa `input[].content[].text`, anotação `speech_metadata`, `response_format={type: audio}` e `generation_config.speech_config`; o WAV é decodificado de `output_audio.data` e validado antes de salvar. A documentação oficial da Gemini API mostra esse contrato. A voz Algenib do Gemini não é tecnicamente a mesma implementação `pt-BR-Chirp3-HD-Algenib` do Cloud Text-to-Speech; a avaliação auditiva continua necessária.
 
 A faixa gratuita tem limites de taxa/uso, pode estar sujeita à elegibilidade da conta e pode mudar. O script aceita saída `.wav` (padrão) ou `.mp3`. Para gerar MP3 compatível com o pipeline atual de áudio, use `--output teste-algenib.mp3`; essa conversão requer `ffmpeg` instalado no ambiente. A gravação MP3 também é feita por arquivo temporário e substituição atômica, preservando o boletim anterior em caso de falha. Uma extensão diferente de `.wav` ou `.mp3` é rejeitada para evitar arquivo WAV com nome de MP3. O comando de conversão foi smoke-tested com o binário ffmpeg local usando um WAV sintético e produziu um arquivo reconhecido como MPEG Layer III; isso valida a linha de comando, mas não substitui um teste integrado com áudio retornado pelo Gemini.
 
@@ -112,9 +112,9 @@ Referências oficiais:
 
 ## Compatibilidade do SDK Gemini
 
-O gerador Gemini usa a API GenerateContent em v1beta. A dependência google-genai fica limitada à série 2.x (>=2.33.0,<3.0.0) para evitar mudanças de comportamento na versão principal 3.x. O workflow verifica a presença de `client.models.generate_content` sem enviar uma solicitação de rede.
+O gerador Gemini usa a API Interactions em v1beta. A dependência google-genai fica limitada à série 2.x (>=2.33.0,<3.0.0). O workflow verifica a presença de `client.interactions.create` sem enviar uma solicitação de rede.
 
-O workflow instala essa faixa do SDK e instancia um cliente com chave fictícia, sem fazer chamada de rede. Isso valida a disponibilidade local do método GenerateContent, mas não valida autenticação, quota, disponibilidade do modelo nem a qualidade auditiva do áudio.
+O workflow instala essa faixa do SDK e instancia um cliente com chave fictícia, sem fazer chamada de rede. Isso valida a disponibilidade local do método Interactions, mas não valida autenticação, quota, disponibilidade do modelo nem a qualidade auditiva do áudio.
 
 Referências:
 - Guia oficial de TTS: https://ai.google.dev/gemini-api/docs/speech-generation
