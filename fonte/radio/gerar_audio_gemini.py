@@ -7,7 +7,7 @@ da região e das quotas vigentes. No nível gratuito, o Google pode usar o
 conteúdo enviado para melhorar seus produtos: envie apenas textos públicos,
 aprovados e sem dados pessoais ou confidenciais.
 
-As solicitações usam a Gemini Developer API pela API Interactions (`v1beta`). O parâmetro `store=False` evita manter o objeto Interaction no histórico de continuidade, mas não altera os termos de uso de dados do nível gratuito.
+As solicitações usam a Gemini Developer API pela API Interactions (`v1beta`). `store=False` seleciona o modo sem estado: a interação não fica disponível como histórico de conversa no servidor para continuação posterior. Isso não altera os termos de uso de dados do nível gratuito.
 """
 from __future__ import annotations
 
