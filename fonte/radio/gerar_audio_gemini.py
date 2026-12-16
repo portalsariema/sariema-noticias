@@ -7,14 +7,12 @@ da região e das quotas vigentes. No nível gratuito, o Google pode usar o
 conteúdo enviado para melhorar seus produtos: envie apenas textos públicos,
 aprovados e sem dados pessoais ou confidenciais.
 
-As interações são enviadas com store=False para evitar que o objeto da
-solicitação fique retido no histórico de Interactions da API. Isso não
-altera as regras de uso de dados do nível gratuito.
+O modelo Gemini 3.8 Flash TTS é chamado pela GenerateContent API.
+A API unificada de interações não consta como compatível com este modelo.
 """
 from __future__ import annotations
 
 import argparse
-import base64
 import os
 import sys
 import shutil
@@ -56,30 +54,26 @@ def validate_voice(voice: str = VOICE) -> str:
     return voice.strip()
 
 
-def build_interaction_request(transcript: str, voice: str = VOICE) -> dict[str, Any]:
-    """Monta um pedido TTS stateless conforme a API Interactions do Google."""
+def build_generate_content_request(transcript: str, voice: str = VOICE) -> dict[str, Any]:
+    """Monta uma solicitação TTS pela GenerateContent API (v1beta)."""
     transcript = validate_transcript(transcript)
     voice = validate_voice(voice)
     return {
         "model": MODEL,
-        "input": [{
-            "type": "user_input",
-            "content": [{
-                "type": "text",
+        "contents": [{
+            "role": "user",
+            "parts": [{
                 "text": transcript,
-                "annotations": [{
-                    "type": "speech_metadata",
-                    "style": STYLE,
-                }],
+                "speech_metadata": {"style": STYLE},
             }],
         }],
-        "response_format": {"type": "audio"},
-        "generation_config": {
-            "speech_config": [{"voice": voice}],
+        "config": {
+            "response_modalities": ["AUDIO"],
+            "speech_config": {
+                "voice_config": {"voice": voice},
+            },
         },
-        "store": False,
     }
-
 
 def validate_wav_bytes(audio: bytes) -> None:
     """Confere cabeçalho, parâmetros e quantidade real de quadros PCM."""
@@ -101,28 +95,26 @@ def validate_wav_bytes(audio: bytes) -> None:
 
 
 def decode_wav_response(response: Any) -> bytes:
-    """Extrai e valida o WAV retornado pela API antes de gravá-lo em disco."""
-    output_audio = getattr(response, "output_audio", None)
-    encoded = getattr(output_audio, "data", None)
-    if not encoded:
-        raise RuntimeError("A API não retornou dados de áudio.")
-
-    try:
-        audio = base64.b64decode(encoded, validate=True)
-        validate_wav_bytes(audio)
-    except (ValueError, wave.Error, EOFError, OSError) as exc:
-        raise RuntimeError(
-            "A API não retornou um WAV válido; o cabeçalho ou os dados podem estar truncados."
-        ) from exc
-    return audio
-
-
-def generate_audio(client: Any, transcript: str, voice: str = VOICE) -> bytes:
-    """Executa uma chamada TTS e devolve somente áudio WAV validado."""
-    request = build_interaction_request(transcript, voice)
-    interaction = client.interactions.create(**request)
-    return decode_wav_response(interaction)
-
+    """Extrai e valida o WAV da primeira parte de áudio da GenerateContent API."""
+    candidates = getattr(response, "candidates", None) or []
+    for candidate in candidates:
+        content = getattr(candidate, "content", None)
+        for part in (getattr(content, "parts", None) or []):
+            inline_data = getattr(part, "inline_data", None)
+            audio = getattr(inline_data, "data", None)
+            if audio is None:
+                continue
+            if not isinstance(audio, (bytes, bytearray, memoryview)):
+                raise RuntimeError("A API retornou áudio em um formato de bytes inesperado.")
+            audio = bytes(audio)
+            try:
+                validate_wav_bytes(audio)
+            except (ValueError, wave.Error, EOFError, OSError) as exc:
+                raise RuntimeError(
+                    "A API não retornou um WAV válido; o cabeçalho ou os dados podem estar truncados."
+                ) from exc
+            return audio
+    raise RuntimeError("A API não retornou dados de áudio WAV.")
 
 def write_wav_atomically(output: Path, audio: bytes) -> float:
     """Valida e grava o WAV por substituição atômica, preservando a saída anterior."""
