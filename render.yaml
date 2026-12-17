@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: sariema-painel
+    runtime: docker
+    plan: starter
+    region: ohio
+    healthCheckPath: /
+    autoDeploy: true
+    disk:
+      name: sariema-painel-data
+      mountPath: /var/data
+      sizeGB: 1
