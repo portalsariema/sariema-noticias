@@ -85,14 +85,14 @@ Este documento registra a ponte isolada e os critérios de segurança; não decl
 
 ## 8. Adaptador opt-in para o jornal atual
 
-Foi acrescentado integracao_radio.py, que captura o roteiro produzido por radio.py:jornal() sem executar Edge TTS, restaura a função voz() original em um bloco finally e reúne as falas em um único texto para Algenib.
+Foi acrescentado integracao_radio.py, que captura a lista de partes produzida por radio.py:jornal() sem executar Edge TTS e restaura a função voz() original em um bloco finally. A captura associa cada texto à parte voz correspondente e valida a ordem das partes retornadas.
 
 - montar_roteiro() reaproveita os títulos, resumos, chamadas e texto meteorológico já preparados pelo jornal atual.
 - A grafia fonética Koromandéu, usada na preparação de texto do Edge, é convertida para Coromandéu antes do envio ao Gemini. Essa correção segue a convenção de pronúncia já adotada em radio_gemini.py.
-- O boletim inteiro é enviado em uma única solicitação TTS para reduzir chamadas e consumo de quota. Se o roteiro ultrapassar o limite de 8.000 bytes, estiver vazio, faltar a chave ou ocorrer falha na API/conversão, o adaptador devolve o resultado do jornal Edge original.
+- As falas consecutivas são agrupadas entre os stings. Cada bloco gera uma solicitação TTS, em vez de uma chamada por frase ou uma única chamada para o jornal inteiro. O limite padrão é de 12 solicitações por jornal e é verificado antes de criar o cliente Gemini; acima dele, o adaptador devolve o jornal Edge original sem consumir quota.
 - O log de fallback registra apenas a classe da exceção; não registra texto da chave, cabeçalhos ou detalhes potencialmente sensíveis.
 - O áudio Algenib passa por R.aparar() e R.nivel(..., -16) e é devolvido como [("voz", audio)], formato aceito por radio.mixar().
-- Como o TTS gera o jornal inteiro em um único bloco, os stings intermediários entre notícias não são inseridos nessa variante; a abertura, a cama e a assinatura continuam sob responsabilidade de radio.mixar().
+- Os stings originais são mantidos como partes separadas e na mesma posição, para que radio.mixar() continue inserindo os arquivos de identidade sonora entre os blocos de fala. As pausas internas são representadas por <short pause> ou <long pause>; a duração produzida pelo TTS é aproximada, não uma reprodução exata em milissegundos. A abertura, a cama e a assinatura continuam sob responsabilidade de radio.mixar().
 - A captura substitui temporariamente radio_module.voz; portanto, deve ser chamada de forma síncrona e não concorrente no mesmo módulo radio. O fluxo atual de radio.py boletim é sequencial.
 
 O ponto de entrada raiz radio_algenib.py evita importar uma segunda instância de radio.py quando o script é executado como __main__. O chamador passa explicitamente o módulo da rádio.
@@ -171,3 +171,20 @@ Referências oficiais:
 - Gemini API TTS — exemplo Python com Interactions: https://ai.google.dev/gemini-api/docs/speech-generation
 - Preços da Gemini Developer API: https://ai.google.dev/gemini-api/docs/pricing
 - Gemini Enterprise / Vertex AI — rota GenerateContent separada: https://docs.cloud.google.com/gemini/platform/models/gemini/3-8-flash-tts
+
+
+## 10. Preservação da identidade sonora — 17/12/2026
+
+A integração foi ajustada para não descartar os stings do jornal atual:
+
+- montar_partes() captura os textos e preserva a sequência de partes voz, sting e pausa retornada por radio.jornal(). Se a quantidade de textos não corresponder às partes de voz, a integração falha de forma segura e usa Edge TTS.
+- agrupar_falas_por_sting() agrupa falas consecutivas entre stings. Isso reduz o número de chamadas sem eliminar os stings existentes.
+- Cada bloco usa Algenib. O limite padrão de 12 solicitações por jornal é validado antes da criação do cliente Gemini; se o limite for excedido, Edge TTS é usado sem chamada à API.
+- Pausas internas são representadas com as tags <short pause> e <long pause> documentadas pelo Gemini TTS. A duração é aproximada pelo modelo; os stings, por sua vez, permanecem como partes separadas para radio.mixar().
+- Se qualquer bloco falhar depois de uma ou mais solicitações, o resultado parcial é descartado e o jornal Edge original é reconstruído. As solicitações já concluídas podem ter consumido quota, mas nenhum áudio parcial é gravado ou transmitido por esta função.
+
+A documentação oficial atual do Gemini TTS confirma o uso de tags de pausa em texto e a estrutura de múltiplos blocos de conteúdo. A tabela de preços consultada em 17/12/2026 lista o Standard do Gemini 3.8 Flash TTS como gratuito no Free Tier; o conteúdo do nível gratuito pode ser usado para melhoria dos produtos. O preço pago de referência muda em 01/01/2027. Quotas, elegibilidade e eventual exigência de cartão continuam dependentes da conta. Esta PR não habilita billing nem executa chamadas reais.
+
+Referências:
+- https://ai.google.dev/gemini-api/docs/speech-generation
+- https://ai.google.dev/gemini-api/docs/pricing

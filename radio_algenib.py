@@ -16,7 +16,7 @@ RADIO_SOURCE = Path(__file__).resolve().parent / "fonte" / "radio"
 if str(RADIO_SOURCE) not in sys.path:
     sys.path.insert(0, str(RADIO_SOURCE))
 
-from integracao_radio import jornal_algenib_ou_edge
+from integracao_radio import MAX_SOLICITACOES_TTS, jornal_algenib_ou_edge
 
 
 def habilitado(ambiente: Any = None) -> bool:
@@ -27,7 +27,8 @@ def habilitado(ambiente: Any = None) -> bool:
 
 def jornal(radio_module: Any, noticias: Any, tmp: Any, *, completo: bool = True,
            troca: bool = False, clima: str = "", client: Any = None,
-           fallback_edge: bool = True, ambiente: Any = None) -> list[tuple[str, Any]]:
+           fallback_edge: bool = True, ambiente: Any = None,
+           max_solicitacoes: int = MAX_SOLICITACOES_TTS) -> list[tuple[str, Any]]:
     """Gera o jornal com Algenib somente se a variável de ambiente autorizar.
 
     Sem RADIO_TTS_PROVIDER=gemini-algenib, delega diretamente ao jornal Edge
@@ -41,4 +42,5 @@ def jornal(radio_module: Any, noticias: Any, tmp: Any, *, completo: bool = True,
     return jornal_algenib_ou_edge(
         radio_module, noticias, tmp, completo=completo, troca=troca,
         clima=clima, client=client, fallback_edge=fallback_edge,
+        max_solicitacoes=max_solicitacoes,
     )

@@ -29,7 +29,7 @@ class RadioAlgenibEntryTests(unittest.TestCase):
         gerar.assert_not_called()
 
     @patch("radio_algenib.jornal_algenib_ou_edge")
-    def test_encaminha_modulo_e_parametros_quando_algenib_esta_habilitada(self, gerar):
+    def test_encaminha_modulo_parametros_e_limite_quando_algenib_esta_habilitada(self, gerar):
         fake_radio = object()
         noticias = ["Boletim de teste"]
         gerar.return_value = [("voz", "audio")]
@@ -38,12 +38,14 @@ class RadioAlgenibEntryTests(unittest.TestCase):
             fake_radio, noticias, "/tmp", completo=False, troca=True,
             clima="Tempo", client="cliente-falso",
             ambiente={"RADIO_TTS_PROVIDER": "gemini-algenib"},
+            max_solicitacoes=9,
         )
 
         self.assertEqual(resultado, [("voz", "audio")])
         gerar.assert_called_once_with(
             fake_radio, noticias, "/tmp", completo=False, troca=True,
             clima="Tempo", client="cliente-falso", fallback_edge=True,
+            max_solicitacoes=9,
         )
 
 
