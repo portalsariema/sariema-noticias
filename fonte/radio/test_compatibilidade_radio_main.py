@@ -75,12 +75,20 @@ class CompatibilidadeRadioMainTests(unittest.TestCase):
             sintetizar=sintetizar,
             registrar=registrar,
         )
-        sintetizar.assert_called_once()
-        self.assertEqual(sintetizar.call_args.kwargs["voice"], "Algenib")
-        self.assertEqual(len(partes), 1)
-        self.assertEqual(partes[0][0], "voz")
-        self.assertEqual(partes[0][1].shape, audio.shape)
-        self.assertEqual(partes[0][1].dtype, np.float32)
+        # A estrutura real do jornal tem abertura, duas matérias, transição
+        # regional e encerramento. Cada bloco entre stings usa uma chamada.
+        self.assertEqual(sintetizar.call_count, 5)
+        self.assertTrue(all(
+            chamada.kwargs["voice"] == "Algenib"
+            for chamada in sintetizar.call_args_list
+        ))
+        self.assertEqual(len(partes), 9)
+        self.assertEqual(sum(tipo == "voz" for tipo, _ in partes), 5)
+        self.assertEqual(sum(tipo == "sting" for tipo, _ in partes), 4)
+        self.assertTrue(all(
+            valor.shape == audio.shape and valor.dtype == np.float32
+            for tipo, valor in partes if tipo == "voz"
+        ))
         registrar.assert_not_called()
         return partes
 
@@ -103,15 +111,15 @@ class CompatibilidadeRadioMainTests(unittest.TestCase):
         self.assertIn("A administração municipal informou", roteiro)
         self.assertIn("Você ouviu o Jornal da Sariêma", roteiro)
 
-    def test_ponte_devolve_parte_compativel_com_mixar_sem_chamar_edge(self):
+    def test_ponte_devolve_partes_compativeis_com_mixar_e_stings_originais(self):
         voz_original = self.radio.voz
         partes = self.gerar_partes_com_audio_simulado()
 
         self.assertIs(self.radio.voz, voz_original)
-        self.assertEqual(len(partes), 1)
-        self.assertEqual(partes[0][0], "voz")
+        self.assertEqual(sum(tipo == "sting" for tipo, _ in partes), 4)
+        self.assertEqual(sum(tipo == "voz" for tipo, _ in partes), 5)
 
-    def test_mixar_real_da_main_aceita_partes_algenib(self):
+    def test_mixar_real_da_main_aceita_partes_algenib_e_stings(self):
         partes = self.gerar_partes_com_audio_simulado()
 
         with tempfile.TemporaryDirectory() as temp:
