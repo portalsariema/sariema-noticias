@@ -7,16 +7,20 @@ da região e das quotas vigentes. No nível gratuito, o Google pode usar o
 conteúdo enviado para melhorar seus produtos: envie apenas textos públicos,
 aprovados e sem dados pessoais ou confidenciais.
 
-As solicitações usam a Gemini Developer API pela API Interactions (`v1beta`). `store=False` seleciona o modo sem estado: a interação não fica disponível como histórico de conversa no servidor para continuação posterior. Isso não altera os termos de uso de dados do nível gratuito.
+As solicitações usam a Gemini Developer API pela API Interactions (`v1beta`).
+`store=False` seleciona o modo sem estado: a interação não fica disponível
+como histórico de conversa no servidor para continuação posterior. Isso não
+altera os termos de uso de dados do nível gratuito.
 """
 from __future__ import annotations
 
 import argparse
 import base64
+import math
 import os
-import sys
 import shutil
 import subprocess
+import sys
 import tempfile
 import wave
 from io import BytesIO
@@ -31,6 +35,7 @@ STYLE = (
     "Sem sensacionalismo ou teatralidade."
 )
 MAX_BYTES = 8000
+API_TIMEOUT_SECONDS = 120.0
 
 
 def validate_transcript(transcript: str) -> str:
@@ -52,6 +57,21 @@ def validate_voice(voice: str = VOICE) -> str:
     if not isinstance(voice, str) or not voice.strip():
         raise ValueError("A voz precisa ser um identificador de texto não vazio.")
     return voice.strip()
+
+
+def validate_api_timeout(timeout_seconds: float = API_TIMEOUT_SECONDS) -> float:
+    """Valida o limite de tempo total de uma chamada Interactions, em segundos."""
+    if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float)):
+        raise ValueError("O tempo limite da API precisa ser um número finito positivo.")
+    try:
+        timeout = float(timeout_seconds)
+    except (OverflowError, TypeError, ValueError) as exc:
+        raise ValueError(
+            "O tempo limite da API precisa ser um número finito positivo."
+        ) from exc
+    if not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError("O tempo limite da API precisa ser um número finito positivo.")
+    return timeout
 
 
 def build_interaction_request(transcript: str, voice: str = VOICE) -> dict[str, Any]:
@@ -77,6 +97,7 @@ def build_interaction_request(transcript: str, voice: str = VOICE) -> dict[str, 
         },
         "store": False,
     }
+
 
 def validate_wav_bytes(audio: bytes) -> None:
     """Confere cabeçalho, parâmetros e quantidade real de quadros PCM."""
@@ -118,10 +139,21 @@ def decode_wav_response(response: Any) -> bytes:
     return audio
 
 
-def generate_audio(client: Any, transcript: str, voice: str = VOICE) -> bytes:
-    """Executa TTS pela API Interactions e devolve somente WAV validado."""
+def generate_audio(
+    client: Any,
+    transcript: str,
+    voice: str = VOICE,
+    *,
+    timeout_seconds: float = API_TIMEOUT_SECONDS,
+) -> bytes:
+    """Executa TTS pela API Interactions e devolve somente WAV validado.
+
+    O timeout numérico é um orçamento de parede para toda a chamada create(),
+    incluindo continuações automáticas do SDK, e é expresso em segundos.
+    """
+    timeout = validate_api_timeout(timeout_seconds)
     request = build_interaction_request(transcript, voice)
-    interaction = client.interactions.create(**request)
+    interaction = client.interactions.create(**request, timeout=timeout)
     return decode_wav_response(interaction)
 
 
@@ -301,7 +333,13 @@ def main() -> int:
         )
         audio = generate_audio(client, transcript, voice)
     except Exception as exc:
-        print(f"Falha na geração Gemini TTS: {exc}", file=sys.stderr)
+        # Evita registrar corpo de resposta, texto do boletim ou outros dados
+        # potencialmente sensíveis incluídos em mensagens de erro do SDK.
+        print(
+            f"Falha na geração Gemini TTS ({type(exc).__name__}). "
+            "Consulte a configuração sem expor chaves ou o texto enviado.",
+            file=sys.stderr,
+        )
         return 1
 
     try:
