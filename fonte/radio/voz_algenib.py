@@ -13,7 +13,13 @@ from typing import Any
 import numpy as np
 
 from adaptador_audio import SAMPLE_RATE, wav_to_radio_audio
-from gerar_audio_gemini import VOICE, generate_audio, validate_transcript
+from gerar_audio_gemini import (
+    API_TIMEOUT_SECONDS,
+    VOICE,
+    generate_audio,
+    validate_api_timeout,
+    validate_transcript,
+)
 
 
 def synthesize_radio_voice(
@@ -24,6 +30,7 @@ def synthesize_radio_voice(
     ffmpeg_path: str | None = None,
     sample_rate: int = SAMPLE_RATE,
     timeout_seconds: float = 120,
+    api_timeout_seconds: float = API_TIMEOUT_SECONDS,
 ) -> np.ndarray:
     """Gera uma locução e devolve matriz float32 estéreo para o pipeline.
 
@@ -31,13 +38,16 @@ def synthesize_radio_voice(
     mesmas etapas do fluxo Edge atual, por exemplo:
     R.nivel(R.aparar(audio), -16).
 
-    `timeout_seconds` limita somente a conversão FFmpeg; o tempo de rede do
-    Gemini é controlado pelas opções HTTP do cliente fornecido.
+    `timeout_seconds` limita somente a conversão FFmpeg.
+    `api_timeout_seconds` limita a chamada Gemini Interactions completa,
+    incluindo as continuações automáticas do SDK; ambos são expressos em
+    segundos e validados antes de solicitar a locução.
 
     A função não captura falhas do Gemini ou do FFmpeg: isso é intencional.
     O chamador pode registrar o erro e executar o fallback Edge TTS existente.
     """
     text = validate_transcript(transcript)
+    api_timeout = validate_api_timeout(api_timeout_seconds)
 
     if not isinstance(voice, str) or not voice.strip():
         raise ValueError("A voz precisa ser identificada por um nome não vazio.")
@@ -55,7 +65,12 @@ def synthesize_radio_voice(
     if not executable:
         raise RuntimeError("ffmpeg não encontrado; a locução não foi solicitada ao Gemini.")
 
-    wav_bytes = generate_audio(client, text, voice)
+    wav_bytes = generate_audio(
+        client,
+        text,
+        voice,
+        timeout_seconds=api_timeout,
+    )
     audio = wav_to_radio_audio(
         wav_bytes,
         ffmpeg_path=executable,
