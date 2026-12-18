@@ -22,6 +22,8 @@ Não enviar rascunhos internos, mensagens de fontes, documentos de vítimas, dad
 - `store=False` não equivale a uma garantia de que o conteúdo nunca será processado para melhoria do serviço; ele controla o estado de conversa da API, não a política de dados do plano.
 - `store=False` não altera as condições de retenção, treinamento ou tratamento de dados aplicáveis ao plano/conta.
 - A faixa gratuita não oferece SLA e está sujeita a quotas, elegibilidade e disponibilidade da conta.
+- O timeout local de 120 segundos limita a espera do cliente pela chamada Interactions; não é uma garantia de cancelamento do processamento remoto.
+- O gerador CLI registra apenas a classe da exceção do SDK, evitando incluir o texto completo da resposta de erro nos logs.
 - Não habilitar faturamento ou migrar para modalidade paga para contornar bloqueios.
 - A locução gerada exige revisão editorial e aprovação auditiva antes de qualquer publicação ou transmissão.
 
