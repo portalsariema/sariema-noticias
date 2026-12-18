@@ -41,11 +41,12 @@ Foi criado `voz_algenib.py`, que compõe o gerador TTS e o adaptador de áudio s
 
 - Recebe um cliente Gemini já configurado e o texto aprovado do boletim.
 - Usa Algenib por padrão e permite informar outra voz explicitamente.
-- Verifica texto, taxa de amostragem, timeout finito positivo e presença do FFmpeg antes de solicitar o áudio ao Gemini.
-- O tempo limite configurado nessa ponte se aplica somente à conversão FFmpeg; o timeout de rede do Gemini depende das opções HTTP do cliente fornecido.
+- Verifica texto, taxa de amostragem, tempos limite finitos positivos e presença do FFmpeg antes de solicitar o áudio ao Gemini.
+- `timeout_seconds` limita somente a conversão FFmpeg; `api_timeout_seconds` limita a chamada Gemini Interactions completa, incluindo continuações automáticas do SDK. Ambos têm padrão de 120 segundos e são expressos em segundos.
 - Devolve uma matriz NumPy `float32`, estéreo, no formato que o pipeline de rádio consome.
 - Não apara nem normaliza; o chamador deve aplicar `R.nivel(R.aparar(audio), -16)`.
 - Não captura falhas do Gemini ou do FFmpeg. Isso permite que o chamador registre a falha e invoque explicitamente a função Edge TTS atual como fallback.
+- O gerador CLI registra somente a classe da exceção do SDK, evitando imprimir o texto completo da resposta de erro nos logs.
 - Não cria cliente, não lê segredo, não altera a grade e não chama o streaming.
 
 O módulo é uma ponte testável, não uma integração ativada. O código principal de `radio.py` e `radio_gemini.py` permanece inalterado nesta PR.
@@ -55,9 +56,8 @@ O módulo é uma ponte testável, não uma integração ativada. O código princ
 - Testes unitários sem chave: montagem da requisição, resposta WAV, conversão para o formato de áudio interno, validação da ponte e propagação de falhas para o fallback.
 - `adaptador_audio.py` possui 11 testes determinísticos com FFmpeg simulado e um teste de integração opcional que usa o binário real quando disponível.
 - `voz_algenib.py` possui 10 testes com cliente Gemini simulado; nenhum faz chamada de rede ou consome quota.
-- A execução 74 do GitHub Actions executou 48 testes: 47 aprovados e um teste real de FFmpeg ignorado porque o executável não estava instalado no runner. A verificação do SDK, a sintaxe e a suíte automatizada concluíram com sucesso.
-- Em validação local anterior, os 11 testes do adaptador passaram, incluindo a conversão real com FFmpeg instalado.
-- Esses resultados não substituem um teste real de TTS com Gemini.
+- `test_timeout_api_gemini.py` cobre a validação do timeout de rede, o encaminhamento ao método Interactions e a separação entre tempo limite da API e do FFmpeg.
+- Os testes usam clientes e respostas simulados; não fazem chamada real ao Gemini nem produzem amostra auditável.
 - Teste real, manual e curto, com texto jornalístico público já aprovado.
 - Conferir pronúncia de Coromandel, nomes próprios, siglas, datas e números.
 - Ouvir a amostra e comparar com a referência original `pt-BR-Chirp3-HD-Algenib`; a aprovação de uma voz não transfere automaticamente para a outra.
@@ -165,7 +165,7 @@ A decisão de ativar continua sendo externa e explícita: enquanto a variável n
 
 A implementação desta branch usa a **Gemini Developer API do Google AI Studio**, autenticada por `GEMINI_API_KEY`, e segue o exemplo oficial de TTS com `client.interactions.create()` em `v1beta`. A resposta é lida de `interaction.output_audio.data` (base64) e validada como WAV.
 
-Há também documentação do produto Gemini Enterprise / Vertex AI que apresenta uma rota GenerateContent com autenticação por projeto e localização (`genai.Client(enterprise=True, project=..., location=...)`). Essa é outra superfície de API e não deve ser misturada com a chave Gemini Developer do AI Studio. Para manter a opção de faixa gratuita sem habilitar billing, esta PR permanece na rota Developer API/Interactions.
+Há também documentação do produto Gemini Enterprise / Vertex AI que apresenta uma rota GenerateContent separada, autenticada por projeto e localização (`genai.Client(enterprise=True, project=..., location=...)`). Essa é outra superfície de API e não deve ser misturada com a chave Gemini Developer do AI Studio. Para manter a opção de faixa gratuita sem habilitar billing, esta PR permanece na rota Developer API/Interactions.
 
 Referências oficiais:
 - Gemini API TTS — exemplo Python com Interactions: https://ai.google.dev/gemini-api/docs/speech-generation
