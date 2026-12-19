@@ -36,6 +36,7 @@ STYLE = (
 )
 MAX_BYTES = 8000
 API_TIMEOUT_SECONDS = 120.0
+FFMPEG_TIMEOUT_SECONDS = 120.0
 
 
 def validate_transcript(transcript: str) -> str:
@@ -59,19 +60,28 @@ def validate_voice(voice: str = VOICE) -> str:
     return voice.strip()
 
 
-def validate_api_timeout(timeout_seconds: float = API_TIMEOUT_SECONDS) -> float:
-    """Valida o limite de tempo total de uma chamada Interactions, em segundos."""
+def _validate_timeout(timeout_seconds: float, label: str) -> float:
+    """Valida um limite de tempo positivo e finito, sempre em segundos."""
+    message = f"O tempo limite {label} precisa ser um número finito positivo."
     if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float)):
-        raise ValueError("O tempo limite da API precisa ser um número finito positivo.")
+        raise ValueError(message)
     try:
         timeout = float(timeout_seconds)
     except (OverflowError, TypeError, ValueError) as exc:
-        raise ValueError(
-            "O tempo limite da API precisa ser um número finito positivo."
-        ) from exc
+        raise ValueError(message) from exc
     if not math.isfinite(timeout) or timeout <= 0:
-        raise ValueError("O tempo limite da API precisa ser um número finito positivo.")
+        raise ValueError(message)
     return timeout
+
+
+def validate_api_timeout(timeout_seconds: float = API_TIMEOUT_SECONDS) -> float:
+    """Valida o limite total de uma chamada Gemini Interactions, em segundos."""
+    return _validate_timeout(timeout_seconds, "da API")
+
+
+def validate_ffmpeg_timeout(timeout_seconds: float = FFMPEG_TIMEOUT_SECONDS) -> float:
+    """Valida o limite de execução do FFmpeg, em segundos."""
+    return _validate_timeout(timeout_seconds, "do FFmpeg")
 
 
 def build_interaction_request(transcript: str, voice: str = VOICE) -> dict[str, Any]:
@@ -224,8 +234,15 @@ def validate_output_target(output: Path) -> tuple[str, str | None]:
     return extension, ffmpeg
 
 
-def write_mp3_atomically(output: Path, audio: bytes, bitrate: str = "128k") -> float:
-    """Converte WAV validado para MP3 com ffmpeg e substitui a saída atomicamente."""
+def write_mp3_atomically(
+    output: Path,
+    audio: bytes,
+    bitrate: str = "128k",
+    *,
+    timeout_seconds: float = FFMPEG_TIMEOUT_SECONDS,
+) -> float:
+    """Converte WAV validado para MP3 com timeout e substituição atômica."""
+    timeout = validate_ffmpeg_timeout(timeout_seconds)
     validate_wav_bytes(audio)
     output = Path(output)
     extension, ffmpeg = validate_output_target(output)
@@ -255,12 +272,15 @@ def write_mp3_atomically(output: Path, audio: bytes, bitrate: str = "128k") -> f
             input=audio,
             check=True,
             capture_output=True,
+            timeout=timeout,
         )
         if not temporary_path.is_file() or temporary_path.stat().st_size == 0:
             raise RuntimeError("ffmpeg não produziu um arquivo MP3 válido.")
 
         os.replace(temporary_path, output)
         temporary_path = None
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("ffmpeg excedeu o tempo limite ao gerar o MP3.") from exc
     finally:
         if temporary_path is not None:
             temporary_path.unlink(missing_ok=True)

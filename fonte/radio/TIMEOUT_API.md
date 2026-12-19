@@ -2,10 +2,11 @@
 
 ## Limites independentes
 
-A geração usa dois limites separados:
+A geração usa limites independentes, todos com padrão de 120 segundos:
 
-- **Gemini Interactions:** `api_timeout_seconds`, padrão de 120 segundos por bloco de locução. O valor é passado ao método `client.interactions.create(timeout=...)` e limita o orçamento total da chamada, incluindo continuações automáticas do SDK.
-- **FFmpeg:** `timeout_seconds`, também padrão de 120 segundos na ponte de áudio. Limita somente a conversão local do WAV para o formato estéreo usado pelo pipeline.
+- **Gemini Interactions:** `api_timeout_seconds` na ponte (ou `timeout_seconds` em `generate_audio()`). O valor é passado ao método `client.interactions.create(timeout=...)` e limita o orçamento total da chamada, incluindo continuações automáticas do SDK.
+- **FFmpeg — WAV para áudio da rádio:** `timeout_seconds` em `wav_to_radio_audio()`. Limita somente a conversão local para float32 estéreo.
+- **FFmpeg — WAV para MP3 no CLI:** `timeout_seconds` em `write_mp3_atomically()`. Limita a conversão manual e remove o temporário se o processo exceder o limite. O arquivo MP3 anterior permanece intacto.
 
 Os dois parâmetros aceitam apenas números positivos e finitos. Booleanos, zero, números negativos, NaN, infinito e tipos incorretos são rejeitados antes da etapa correspondente.
 
@@ -20,7 +21,7 @@ Os dois parâmetros aceitam apenas números positivos e finitos. Booleanos, zero
 
 A função `generate_audio()` usa `API_TIMEOUT_SECONDS = 120.0` como padrão e permite substituir por `timeout_seconds`.
 
-A ponte `synthesize_radio_voice()` expõe `api_timeout_seconds` para o limite de rede e mantém `timeout_seconds` para FFmpeg. Não confundir os dois.
+A ponte `synthesize_radio_voice()` expõe `api_timeout_seconds` para o limite de rede e mantém `timeout_seconds` para FFmpeg. O CLI usa `FFMPEG_TIMEOUT_SECONDS = 120.0` na conversão WAV→MP3. Os validadores rejeitam booleanos, zero, negativos, infinito, NaN, tipos incorretos e inteiros grandes demais para conversão finita.
 
 ## Validação
 
@@ -29,9 +30,10 @@ O arquivo `test_timeout_api_gemini.py` verifica:
 - rejeição de valores inválidos, inclusive inteiros grandes demais para conversão finita;
 - encaminhamento do timeout para `interactions.create`;
 - interrupção antes da chamada ao cliente quando o limite é inválido;
-- separação dos tempos limite de API e FFmpeg.
+- separação dos tempos limite de API e FFmpeg;
+- timeout do conversor MP3, preservação do arquivo anterior e limpeza do temporário após timeout.
 
-Os testes usam respostas e clientes simulados. Não exigem `GEMINI_API_KEY`, não fazem chamadas externas e não geram áudio real.
+Os testes usam respostas, clientes e processos simulados. Não exigem `GEMINI_API_KEY`, não fazem chamadas externas e não geram locução real. A conversão MP3 real não é declarada como validada por esses testes.
 
 ## Referências
 
