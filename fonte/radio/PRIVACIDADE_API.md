@@ -1,0 +1,40 @@
+# Privacidade na geração de locução — Rádio Sariema
+
+## Configuração aplicada
+
+O gerador `gerar_audio_gemini.py` envia os pedidos pela Gemini Developer API / API Interactions (`v1beta`) com `store=False`. Essa opção seleciona o modo sem estado: a interação não fica disponível como histórico de conversa no servidor para continuação posterior via `previous_interaction_id`.
+
+Isso **não muda por si só os termos de tratamento de dados do nível gratuito**. A tabela oficial da Gemini Developer API informa que o conteúdo do Free Tier pode ser usado para melhorar os produtos do Google.
+
+## Regra para o conteúdo enviado
+
+A rotina deve receber somente textos:
+
+- já publicados ou aprovados editorialmente;
+- de caráter público;
+- sem dados pessoais desnecessários;
+- sem informações confidenciais, embargadas, privadas ou recebidas sob sigilo.
+
+Não enviar rascunhos internos, mensagens de fontes, documentos de vítimas, dados de denunciantes ou informações de crianças.
+
+## O que não é garantido
+
+- `store=False` não equivale a uma garantia de que o conteúdo nunca será processado para melhoria do serviço; ele controla o estado de conversa da API, não a política de dados do plano.
+- `store=False` não altera as condições de retenção, treinamento ou tratamento de dados aplicáveis ao plano/conta.
+- A faixa gratuita não oferece SLA e está sujeita a quotas, elegibilidade e disponibilidade da conta.
+- O timeout local de 120 segundos limita a espera do cliente pela chamada Interactions; não é uma garantia de cancelamento do processamento remoto.
+- O gerador CLI registra apenas a classe da exceção do SDK, evitando incluir o texto completo da resposta de erro nos logs.
+- Não habilitar faturamento ou migrar para modalidade paga para contornar bloqueios.
+- A locução gerada exige revisão editorial e aprovação auditiva antes de qualquer publicação ou transmissão.
+
+## Separação entre APIs Google
+
+Esta rotina usa a Gemini Developer API, com chave do Google AI Studio e API Interactions. A documentação do Gemini Enterprise/Vertex AI apresenta uma rota GenerateContent separada, autenticada por projeto e localização. Não misturar os contratos nem as credenciais.
+
+## Referências oficiais
+
+- Gemini API TTS e Interactions: https://ai.google.dev/gemini-api/docs/speech-generation
+- Preços e tratamento de dados por nível: https://ai.google.dev/gemini-api/docs/pricing
+- Gemini Enterprise / Vertex AI: https://docs.cloud.google.com/gemini/platform/models/gemini/3-8-flash-tts
+
+Documento técnico de apoio. Revisar novamente antes de uso operacional, pois modelos, preços, quotas e políticas podem mudar.

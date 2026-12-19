@@ -1,0 +1,92 @@
+# Rádio Sariema — operação e estado técnico
+
+**Revisão:** 19/12/2026  
+**Estado:** protótipo e integração Algenib em preparação; não é uma rádio em transmissão contínua.
+
+## O que existe neste protótipo
+
+- `index.html`: consulta metadados públicos do Internet Archive e oferece links para os registros originais. Não tem player, download de áudio nem retransmissão.
+- `gerar_audio_google.py`: gerador manual separado, baseado no Google Cloud Text-to-Speech e na voz de referência `pt-BR-Chirp3-HD-Algenib`. Essa rota requer configuração de Google Cloud e faturamento; não é a opção escolhida para a trilha sem custos.
+- `gerar_audio_gemini.py`: gerador manual da Gemini Developer API, modelo `gemini-3.8-flash-tts`, voz predefinida `Algenib`, via API Interactions em `v1beta`.
+- `adaptador_audio.py` e `voz_algenib.py`: convertem o WAV para o formato float32 estéreo usado pela rádio, sem alterar o pipeline principal.
+- `integracao_radio.py` e `radio_algenib.py`: ponte opt-in que preserva as partes de voz, stings e pausas e usa Edge TTS como fallback.
+- Os testes automatizados usam WAVs, clientes e processos simulados. Não fazem chamada real à Gemini API nem geram uma amostra auditável.
+
+## Voz e escolha de custo
+
+A referência auditiva já aprovada pelo responsável pelo projeto é `pt-BR-Chirp3-HD-Algenib`, do Cloud Text-to-Speech. A voz predefinida `Algenib` do Gemini é uma implementação diferente, de perfil *Gravelly*; ela precisa de amostra e aprovação próprias.
+
+A tabela oficial da Gemini Developer API consultada em 19/12/2026 lista o uso Standard do `gemini-3.8-flash-tts` como gratuito no Free Tier. A mesma tabela informa que o conteúdo do nível gratuito pode ser usado para melhorar os produtos do Google. Quotas, elegibilidade e disponibilidade dependem da conta; isso não é garantia de acesso sem cartão para toda conta.
+
+**Regra operacional:** usar somente a modalidade gratuita se a conta oferecer acesso sem cadastrar pagamento. Se a interface exigir cartão, billing ou upgrade, interromper o teste e manter Edge TTS. Não habilitar faturamento para contornar bloqueios.
+
+Enviar à Gemini somente textos jornalísticos públicos e aprovados, sem dados pessoais desnecessários, material embargado, informações confidenciais ou conteúdo de fontes privadas. `store=False` não altera os termos de tratamento de dados do nível gratuito.
+
+Referências oficiais:
+- [Gemini TTS — guia de geração de fala](https://ai.google.dev/gemini-api/docs/speech-generation)
+- [Preços da Gemini Developer API](https://ai.google.dev/gemini-api/docs/pricing)
+- [Chaves da Gemini API](https://aistudio.google.com/api-keys)
+- [Google Cloud Text-to-Speech — preços](https://cloud.google.com/text-to-speech/pricing?hl=pt-BR)
+
+## Gerar uma amostra manual (somente quando houver acesso gratuito sem pagamento)
+
+1. Criar uma chave no Google AI Studio, caso a conta ofereça a faixa gratuita sem exigir cartão.
+2. Configurar `GEMINI_API_KEY` somente como variável de ambiente local ou segredo privado.
+3. Instalar as dependências: `python -m pip install -r fonte/radio/requirements.txt`.
+4. Salvar um roteiro público já aprovado em arquivo UTF-8.
+5. Gerar WAV: `python fonte/radio/gerar_audio_gemini.py --input boletim.txt --output teste-algenib.wav`.
+6. Se necessário, gerar MP3: `python fonte/radio/gerar_audio_gemini.py --input boletim.txt --output teste-algenib.mp3`. Essa conversão exige FFmpeg local.
+
+O gerador não publica, não substitui o boletim da rádio e não transmite. Não usar notícias privadas ou rascunhos como amostra.
+
+## Integração com o jornal existente
+
+- Edge TTS continua sendo o padrão.
+- Algenib só é selecionada quando `RADIO_TTS_PROVIDER=gemini-algenib` é configurada explicitamente no ambiente de execução.
+- A ponte captura o roteiro do `radio.py:jornal()`, mantém os stings e pausas em partes separadas e agrupa apenas as falas consecutivas entre stings.
+- O limite padrão é de 12 solicitações TTS por jornal e é verificado antes de criar o cliente Gemini.
+- Se qualquer bloco falhar, o áudio parcial é descartado e o jornal original Edge é reconstruído.
+- A ponte ainda não foi conectada ao `radio.py` da programação principal. Não há geração automática, publicação de boletins ou transmissão por esta PR.
+
+## Testes sem chave
+
+Na raiz do repositório:
+
+```bash
+python -m unittest discover -s fonte/radio -p 'test_*.py' -v
+```
+
+Os testes não exigem chave, não chamam serviços externos e não comprovam a qualidade sonora de Algenib. A conversão MP3 pode ser testada com FFmpeg real em ambiente local; o CI atual não instala FFmpeg, então o teste opcional de conversão real do adaptador pode ser ignorado quando o binário estiver ausente.
+
+## Catálogo e direitos musicais
+
+O protótipo do Internet Archive é somente uma ferramenta de consulta de metadados. Um campo de licença informado pelo remetente não comprova os direitos de uma gravação.
+
+Antes de qualquer uso, verificar documentalmente:
+- direitos da composição;
+- direitos do fonograma;
+- autorização de intérpretes e produtor;
+- território, prazo, finalidade e condições de atribuição.
+
+Não baixar, reproduzir nem retransmitir faixas com base apenas em metadados. Nenhuma música sem licença comprovada deve entrar na programação.
+
+## O que ainda não existe
+
+- Transmissão contínua 24/7.
+- Conexão de fonte ao CentovaCast, SHOUTcast ou outro servidor.
+- AutoDJ ou processo permanente de programação.
+- Integração ativa do provedor Algenib no `radio.py`.
+- Amostra real do Gemini Algenib aprovada auditivamente.
+- Publicação automática de áudio no portal.
+
+GitHub Pages hospeda arquivos estáticos e GitHub Actions não deve ser usado como transmissor 24/7.
+
+## Bloqueios e próximos passos
+
+1. **Chave Gemini:** falta uma `GEMINI_API_KEY` privada para produzir a primeira amostra. Só usar se a conta oferecer acesso gratuito sem cartão; não enviar a chave pelo chat nem gravá-la no repositório.
+2. **Aprovação auditiva:** comparar a Algenib do Gemini com a referência Chirp 3 HD, verificando pronúncia de Coromandel, nomes próprios, siglas, datas, ritmo, duração e clipping.
+3. **Reconciliação:** a branch da PR está divergente da `main`; revisar o pipeline antes de qualquer integração no `radio.py`.
+4. **Streaming:** faltam host, porta, mountpoint, usuário e senha de fonte do servidor, além de autorização para testar uma conexão.
+5. **Músicas:** faltam documentos que comprovem os direitos de composição, fonograma, interpretação e execução pública.
+
+Até que essas condições sejam resolvidas, manter Edge TTS, não ativar Algenib na programação principal, não publicar nem transmitir áudio e não habilitar cobrança.

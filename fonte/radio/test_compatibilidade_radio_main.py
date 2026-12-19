@@ -1,0 +1,160 @@
+"""Testa a integração Algenib contra o radio.py atual da branch main.
+
+O workflow faz checkout da main em ./base-main. Assim, a assinatura e a
+montagem do jornal são verificadas contra o código real, sem merge de branches,
+sem Edge TTS, sem Gemini e sem arquivos de áudio externos.
+"""
+from __future__ import annotations
+
+import importlib.util
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+import numpy as np
+
+from integracao_radio import jornal_algenib_ou_edge, montar_roteiro
+
+
+ROOT = Path(__file__).resolve().parents[2]
+MAIN_RADIO_PATH = ROOT / "base-main" / "radio.py"
+
+
+def carregar_radio_main():
+    spec = importlib.util.spec_from_file_location("sariema_radio_main", MAIN_RADIO_PATH)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Não foi possível carregar {MAIN_RADIO_PATH}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+@unittest.skipUnless(MAIN_RADIO_PATH.is_file(), "checkout da branch main não disponível")
+class CompatibilidadeRadioMainTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.radio = carregar_radio_main()
+
+    def setUp(self):
+        self.noticias = [
+            {
+                "titulo": "Prefeitura anuncia melhoria em Coromandel",
+                "linha": "A prefeitura anunciou uma melhoria importante para os moradores do município.",
+                "corpo": [
+                    ("p", "A administração municipal informou que a intervenção vai beneficiar diretamente os moradores de Coromandel e melhorar o atendimento público na cidade.")
+                ],
+                "cidades": ["Coromandel"],
+                "fonte": "Sariema Notícias",
+            },
+            {
+                "titulo": "Evento regional movimenta Patos de Minas",
+                "linha": "A programação regional terá atividades abertas à comunidade neste fim de semana.",
+                "corpo": [
+                    ("p", "A programação reúne moradores de diferentes municípios e oferece atividades culturais e de integração regional.")
+                ],
+                "cidades": ["Patos de Minas"],
+                "fonte": "Sariema Notícias",
+            },
+        ]
+
+    def gerar_partes_com_audio_simulado(self):
+        audio = np.ones((self.radio.SR // 5, 2), dtype=np.float32)
+        sintetizar = Mock(return_value=audio)
+        registrar = Mock()
+        partes = jornal_algenib_ou_edge(
+            self.radio,
+            self.noticias,
+            tmp=None,
+            completo=True,
+            troca=False,
+            clima="Tempo estável.",
+            client=object(),
+            sintetizar=sintetizar,
+            registrar=registrar,
+        )
+        # A estrutura real do jornal tem abertura, duas matérias, transição
+        # regional e encerramento. Cada bloco entre stings usa uma chamada.
+        self.assertEqual(sintetizar.call_count, 5)
+        self.assertTrue(all(
+            chamada.kwargs["voice"] == "Algenib"
+            for chamada in sintetizar.call_args_list
+        ))
+        self.assertEqual(len(partes), 9)
+        self.assertEqual(sum(tipo == "voz" for tipo, _ in partes), 5)
+        self.assertEqual(sum(tipo == "sting" for tipo, _ in partes), 4)
+        self.assertTrue(all(
+            valor.shape == audio.shape and valor.dtype == np.float32
+            for tipo, valor in partes if tipo == "voz"
+        ))
+        registrar.assert_not_called()
+        return partes
+
+    def test_captura_roteiro_usa_assinatura_real_e_restaura_voz(self):
+        voz_original = self.radio.voz
+
+        roteiro = montar_roteiro(
+            self.radio,
+            self.noticias,
+            completo=True,
+            troca=False,
+            clima="A previsão indica tempo estável na região.",
+        )
+
+        self.assertIs(self.radio.voz, voz_original)
+        self.assertIn("Coromandéu", roteiro)
+        self.assertNotIn("Koromandéu", roteiro)
+        self.assertIn("Prefeitura anuncia melhoria", roteiro)
+        self.assertIn("Evento regional movimenta Patos de Minas", roteiro)
+        self.assertIn("A administração municipal informou", roteiro)
+        self.assertIn("Você ouviu o Jornal da Sariêma", roteiro)
+
+    def test_ponte_devolve_partes_compativeis_com_mixar_e_stings_originais(self):
+        voz_original = self.radio.voz
+        partes = self.gerar_partes_com_audio_simulado()
+
+        self.assertIs(self.radio.voz, voz_original)
+        self.assertEqual(sum(tipo == "sting" for tipo, _ in partes), 4)
+        self.assertEqual(sum(tipo == "voz" for tipo, _ in partes), 5)
+
+    def test_mixar_real_da_main_aceita_partes_algenib_e_stings(self):
+        partes = self.gerar_partes_com_audio_simulado()
+
+        with tempfile.TemporaryDirectory() as temp:
+            fonte = Path(temp)
+            (fonte / "vinhetas").mkdir(parents=True)
+            for relative in (
+                "sting.mp3",
+                "vinhetas/abertura.mp3",
+                "cama.mp3",
+                "vinhetas/assinatura.mp3",
+            ):
+                (fonte / relative).touch()
+
+            def ler_simulado(path, *args, **kwargs):
+                nome = Path(path).name
+                if nome == "sting.mp3":
+                    return np.full((self.radio.SR // 5, 2), 0.02, dtype=np.float32)
+                if nome == "abertura.mp3":
+                    return np.full((self.radio.SR, 2), 0.05, dtype=np.float32)
+                if nome == "cama.mp3":
+                    return np.full((self.radio.SR * 4, 2), 0.005, dtype=np.float32)
+                if nome == "assinatura.mp3":
+                    return np.full((self.radio.SR // 5, 2), 0.03, dtype=np.float32)
+                raise AssertionError(f"Arquivo de áudio inesperado: {path}")
+
+            with patch.object(self.radio, "FONTE", fonte), patch.object(
+                self.radio, "ler", side_effect=ler_simulado
+            ):
+                mixado = self.radio.mixar(partes)
+
+        self.assertEqual(mixado.ndim, 2)
+        self.assertEqual(mixado.shape[1], 2)
+        self.assertGreater(mixado.shape[0], 0)
+        self.assertTrue(np.isfinite(mixado).all())
+
+
+if __name__ == "__main__":
+    unittest.main()
