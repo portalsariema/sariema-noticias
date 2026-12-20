@@ -10,6 +10,7 @@ from contextlib import redirect_stderr
 import tempfile
 import wave
 import subprocess
+import shutil
 from pathlib import Path
 from io import BytesIO, StringIO
 from unittest.mock import patch
@@ -390,6 +391,30 @@ class DecodeAudioTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "truncados"):
             decode_wav_response(self.response_with_audio(truncated))
 
+
+
+class RealFfmpegIntegrationTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg não está disponível neste ambiente")
+    def test_real_ffmpeg_generates_decodable_mp3_atomically(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "boletim.mp3"
+            output.write_bytes(b"mp3 anterior")
+
+            duration = write_mp3_atomically(output, sample_wav())
+
+            self.assertTrue(output.is_file())
+            self.assertGreater(output.stat().st_size, 0)
+            self.assertNotEqual(output.read_bytes(), b"mp3 anterior")
+            self.assertAlmostEqual(duration, 0.01, places=3)
+            self.assertEqual(list(Path(directory).glob(".boletim.mp3.*.tmp")), [])
+
+            decoded = subprocess.run(
+                [shutil.which("ffmpeg"), "-v", "error", "-i", str(output), "-f", "null", "-"],
+                check=True,
+                capture_output=True,
+                timeout=20,
+            )
+            self.assertEqual(decoded.returncode, 0)
 
 
 if __name__ == "__main__":
