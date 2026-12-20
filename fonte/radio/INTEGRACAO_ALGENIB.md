@@ -1,7 +1,7 @@
 # Integração da voz Algenib ao pipeline atual
 
 **Status:** ponte reversível e adaptador de integração implementados e testados por unidade; ativação no pipeline principal ainda não realizada.  
-**Referência do repositório:** branch main, código consultado em 13/12/2026.
+**Referência do repositório:** branch main, código consultado em 20/12/2026.
 
 ## 1. Como o pipeline funciona hoje
 
@@ -171,6 +171,19 @@ Referências oficiais:
 - Gemini API TTS — exemplo Python com Interactions: https://ai.google.dev/gemini-api/docs/speech-generation
 - Preços da Gemini Developer API: https://ai.google.dev/gemini-api/docs/pricing
 - Gemini Enterprise / Vertex AI — rota GenerateContent separada: https://docs.cloud.google.com/gemini/platform/models/gemini/3-8-flash-tts
+
+
+## 11. Limitação conhecida: alternância de locutores
+
+A versão atual de `radio.py` define dois locutores Edge TTS (`VOZ` e `VOZ2`) e alterna entre eles no jornal. A ponte Algenib atual intercepta a chamada de `voz()`, mas não preserva o identificador de voz nem o tom recebido no callback: todos os blocos de fala são sintetizados com a única voz Gemini `Algenib`.
+
+Portanto, a ponte preserva a ordem dos stings e das pausas e mantém a montagem de `radio.mixar()`, mas **não preserva a alternância entre os dois locutores** da versão atual da rádio. Não declarar a identidade sonora integralmente preservada.
+
+Antes de conectar a ponte ao pipeline principal, será necessário escolher e testar uma destas opções:
+- aprovar explicitamente o jornal inteiro com uma única voz Algenib; ou
+- definir uma segunda voz compatível, mapear os dois locutores e testar a alternância, mantendo Algenib como referência principal.
+
+Nenhuma segunda voz foi escolhida nesta etapa e a integração permanece opt-in/desativada no pipeline principal.
 
 
 ## 10. Preservação da identidade sonora — 17/12/2026
