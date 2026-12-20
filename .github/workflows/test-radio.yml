@@ -22,6 +22,7 @@ jobs:
   testar-gerador:
     name: Validar locução e integração Algenib
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Baixar código da branch em teste
         uses: actions/checkout@v4
@@ -34,6 +35,13 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Disponibilizar FFmpeg para testes reais de áudio
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
+          ffmpeg -version
       - name: Instalar dependências necessárias aos testes
         run: python -m pip install "numpy>=1.26,<3.0" "google-genai>=2.33.0,<3.0.0"
       - name: Verificar cliente SDK sem chamada de rede
