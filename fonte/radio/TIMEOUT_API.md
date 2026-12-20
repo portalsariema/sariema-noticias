@@ -33,7 +33,7 @@ O arquivo `test_timeout_api_gemini.py` verifica:
 - separação dos tempos limite de API e FFmpeg;
 - timeout do conversor MP3, preservação do arquivo anterior e limpeza do temporário após timeout.
 
-Os testes usam respostas, clientes e processos simulados. Não exigem `GEMINI_API_KEY`, não fazem chamadas externas e não geram locução real. A conversão MP3 real não é declarada como validada por esses testes.
+Os testes usam respostas e clientes Gemini simulados. Não exigem `GEMINI_API_KEY`, não fazem chamadas à API e não geram locução real. O workflow de CI instala FFmpeg no runner público quando necessário e executa testes reais de conversão WAV→float32 estéreo e WAV→MP3, incluindo decodificação do MP3 resultante. Esses testes validam somente a cadeia local de áudio, não a qualidade de uma locução Gemini.
 
 ## Referências
 
