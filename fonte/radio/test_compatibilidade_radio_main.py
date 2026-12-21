@@ -72,16 +72,27 @@ class CompatibilidadeRadioMainTests(unittest.TestCase):
             troca=False,
             clima="Tempo estável.",
             client=object(),
-            sintetizar=sintetizar,
+            sintetizar_dialogo=sintetizar,
             registrar=registrar,
         )
         # A estrutura real do jornal tem abertura, duas matérias, transição
-        # regional e encerramento. Cada bloco entre stings usa uma chamada.
+        # regional e encerramento. Cada bloco entre stings usa uma chamada,
+        # preservando VOZ/VOZ2 como turnos Gemini distintos.
         self.assertEqual(sintetizar.call_count, 5)
         self.assertTrue(all(
-            chamada.kwargs["voice"] == "Algenib"
+            chamada.kwargs["speaker_voices"]["locutor_principal"] == "Algenib"
             for chamada in sintetizar.call_args_list
         ))
+        self.assertTrue(all(
+            chamada.kwargs["speaker_voices"]["locutor_secundario"] == "Kore"
+            for chamada in sintetizar.call_args_list
+        ))
+        locutores = {
+            turno["speaker"]
+            for chamada in sintetizar.call_args_list
+            for turno in chamada.args[1]
+        }
+        self.assertEqual(locutores, {"locutor_principal", "locutor_secundario"})
         self.assertEqual(len(partes), 9)
         self.assertEqual(sum(tipo == "voz" for tipo, _ in partes), 5)
         self.assertEqual(sum(tipo == "sting" for tipo, _ in partes), 4)
