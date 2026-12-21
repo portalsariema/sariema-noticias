@@ -47,6 +47,7 @@ class RadioAlgenibEntryTests(unittest.TestCase):
             fake_radio, noticias, "/tmp", completo=False, troca=True,
             clima="Tempo", client="cliente-falso", fallback_edge=True,
             max_solicitacoes=9,
+            voz_secundaria=None,
         )
 
 
