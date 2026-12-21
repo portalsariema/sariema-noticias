@@ -1,6 +1,6 @@
 # Rádio Sariema — operação e estado técnico
 
-**Revisão:** 19/12/2026  
+**Revisão:** 21/12/2026  
 **Estado:** protótipo e integração Algenib em preparação; não é uma rádio em transmissão contínua.
 
 ## O que existe neste protótipo
@@ -9,7 +9,7 @@
 - `gerar_audio_google.py`: gerador manual separado, baseado no Google Cloud Text-to-Speech e na voz de referência `pt-BR-Chirp3-HD-Algenib`. Essa rota requer configuração de Google Cloud e faturamento; não é a opção escolhida para a trilha sem custos.
 - `gerar_audio_gemini.py`: gerador manual da Gemini Developer API, modelo `gemini-3.8-flash-tts`, voz predefinida `Algenib`, via API Interactions em `v1beta`.
 - `adaptador_audio.py` e `voz_algenib.py`: convertem o WAV para o formato float32 estéreo usado pela rádio, sem alterar o pipeline principal.
-- `integracao_radio.py` e `radio_algenib.py`: ponte opt-in que preserva as partes de voz, stings e pausas e usa Edge TTS como fallback.
+- `integracao_radio.py` e `radio_algenib.py`: ponte opt-in que preserva locutor e estilo por turno, stings e pausas; usa Algenib para `VOZ`, Kore como candidata configurável para `VOZ2` e Edge TTS como fallback.
 - Os testes automatizados usam WAVs, clientes e processos simulados. Não fazem chamada real à Gemini API nem geram uma amostra auditável.
 
 ## Voz e escolha de custo
@@ -43,7 +43,9 @@ O gerador não publica, não substitui o boletim da rádio e não transmite. Nã
 
 - Edge TTS continua sendo o padrão.
 - Algenib só é selecionada quando `RADIO_TTS_PROVIDER=gemini-algenib` é configurada explicitamente no ambiente de execução.
-- A ponte captura o roteiro do `radio.py:jornal()`, mantém os stings e pausas em partes separadas e agrupa apenas as falas consecutivas entre stings.
+- A ponte captura o roteiro do `radio.py:jornal()`, mantém `VOZ`/`VOZ2` e `MANCHETE`/`TOM` por turno, mantém stings e pausas em partes separadas e agrupa as falas consecutivas entre stings.
+- Algenib é a voz principal; Kore é a candidata secundária provisória. `RADIO_GEMINI_VOICE_2` permite trocar a segunda voz sem alterar código. Kore ainda não foi aprovada auditivamente.
+- Blocos com um único locutor usam single-speaker TTS; blocos com os dois usam multi-speaker TTS. A documentação oficial do Gemini confirma ambas as modalidades e o mapeamento de locutores por turno.
 - O limite padrão é de 12 solicitações TTS por jornal e é verificado antes de criar o cliente Gemini.
 - Se qualquer bloco falhar, o áudio parcial é descartado e o jornal original Edge é reconstruído.
 - A ponte ainda não foi conectada ao `radio.py` da programação principal. Não há geração automática, publicação de boletins ou transmissão por esta PR.
@@ -56,7 +58,7 @@ Na raiz do repositório:
 python -m unittest discover -s fonte/radio -p 'test_*.py' -v
 ```
 
-Os testes não exigem chave, não chamam serviços externos e não comprovam a qualidade sonora de Algenib. A conversão MP3 pode ser testada com FFmpeg real em ambiente local; o CI atual não instala FFmpeg, então o teste opcional de conversão real do adaptador pode ser ignorado quando o binário estiver ausente.
+Os testes não exigem chave, não chamam serviços externos e não comprovam a qualidade sonora de Algenib ou Kore. O workflow do GitHub Actions instala FFmpeg no runner temporário quando necessário e executa a conversão WAV→MP3 real; isso valida apenas a cadeia local de áudio, não a geração Gemini.
 
 ## Catálogo e direitos musicais
 
@@ -90,3 +92,9 @@ GitHub Pages hospeda arquivos estáticos e GitHub Actions não deve ser usado co
 5. **Músicas:** faltam documentos que comprovem os direitos de composição, fonograma, interpretação e execução pública.
 
 Até que essas condições sejam resolvidas, manter Edge TTS, não ativar Algenib na programação principal, não publicar nem transmitir áudio e não habilitar cobrança.
+
+## Atualização técnica — 21/12/2026
+
+A ponte agora mantém a alternância estrutural de `VOZ` e `VOZ2` no pedido TTS. Algenib continua como voz principal; Kore é uma opção secundária provisória, configurável por `RADIO_GEMINI_VOICE_2`. Nenhuma gravação real foi gerada e nenhuma das vozes Gemini foi aprovada auditivamente nesta execução.
+
+O pipeline principal permanece inalterado. A integração continua desativada por padrão; sem `RADIO_TTS_PROVIDER=gemini-algenib`, o ponto de entrada delega diretamente ao jornal Edge original.
