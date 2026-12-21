@@ -1,6 +1,7 @@
-"""Testes do adaptador entre o jornal atual e a locução Algenib."""
+"""Testes do adaptador multi-locutor entre o jornal atual e a locução Gemini."""
 from __future__ import annotations
 
+import os
 import unittest
 from unittest.mock import Mock, patch
 
@@ -11,6 +12,9 @@ import integracao_radio as I
 
 class RadioFake:
     VOZ = "pt-BR-AntonioNeural"
+    VOZ2 = "pt-BR-FranciscaNeural"
+    MANCHETE = {"rate": "+8%"}
+    TOM = {"rate": "+3%"}
 
     def __init__(self):
         self.voz_original = Mock(name="voz_original")
@@ -20,6 +24,7 @@ class RadioFake:
         self.falhar_captura = False
         self.roteiro_vazio = False
         self.partes_inconsistentes = False
+        self.locutor_desconhecido = False
         self.texto_noticia = "Título regional."
 
     def falar_texto(self, texto):
@@ -39,21 +44,23 @@ class RadioFake:
 
         partes = []
 
-        def falar(texto):
-            self.voz(texto, tmp, self.VOZ, None)
+        def falar(texto, locutor, tom):
+            if self.locutor_desconhecido and not partes:
+                locutor = "voz-nao-mapeada"
+            self.voz(texto, tmp, locutor, tom)
             partes.append(("voz", None))
 
-        falar("Abertura de Coromandel.")
+        falar("Abertura de Coromandel.", self.VOZ, self.MANCHETE)
         if clima:
-            falar(clima)
+            falar(clima, self.VOZ2, self.TOM)
         partes.append(("sting", None))
-        falar(self.texto_noticia)
+        falar(self.texto_noticia, self.VOZ, self.MANCHETE)
         partes.append(("pausa", 0.15))
-        falar("Resumo da notícia.")
+        falar("Resumo da notícia.", self.VOZ2, self.TOM)
         partes.append(("sting", None))
-        falar("Notícia regional.")
+        falar("Notícia regional.", self.VOZ2, self.MANCHEte if False else self.MANCHETE)
         partes.append(("sting", None))
-        falar("Encerramento.")
+        falar("Encerramento.", self.VOZ, self.MANCHETE)
         if self.partes_inconsistentes:
             partes.pop()
         return partes
@@ -81,7 +88,7 @@ class IntegracaoRadioTests(unittest.TestCase):
         self.assertIn("Título regional.", roteiro)
         self.assertIs(self.radio.voz, original)
 
-    def test_monta_partes_preserva_ordem_de_stings_e_pausas(self):
+    def test_monta_partes_preserva_locutor_tom_stings_e_pausas(self):
         partes = I.montar_partes(
             self.radio, self.noticias, clima="Tempo em Coromandel."
         )
@@ -93,7 +100,10 @@ class IntegracaoRadioTests(unittest.TestCase):
         )
         self.assertEqual(partes[2], ("sting", None))
         self.assertEqual(partes[4], ("pausa", 0.15))
-        self.assertIn("Coromandéu", partes[0][1])
+        self.assertIn("Coromandéu", partes[0][1]["text"])
+        self.assertEqual(partes[0][1]["speaker"], I.SPEAKER_PRIMARY)
+        self.assertEqual(partes[1][1]["speaker"], I.SPEAKER_SECONDARY)
+        self.assertEqual(partes[0][1]["style"], I.STYLE_MANCHETE)
         self.assertIs(self.radio.voz, self.radio.voz_original)
 
     def test_restaura_voz_mesmo_se_jornal_falhar(self):
@@ -103,7 +113,7 @@ class IntegracaoRadioTests(unittest.TestCase):
             I.montar_partes(self.radio, self.noticias)
         self.assertIs(self.radio.voz, original)
 
-    def test_agrupa_falas_entre_stings_e_preserva_tags_de_pausa(self):
+    def test_agrupa_turnos_entre_stings_e_preserva_tags_de_pausa(self):
         partes = [
             ("texto", "Abertura."),
             ("texto", "Clima."),
@@ -114,40 +124,100 @@ class IntegracaoRadioTests(unittest.TestCase):
             ("sting", None),
         ]
         blocos = I.agrupar_falas_por_sting(partes)
-        self.assertEqual([tipo for tipo, _ in blocos], ["texto", "sting", "texto", "sting"])
-        self.assertIn(I.PAUSA_CURTA, blocos[0][1])
-        self.assertIn(I.PAUSA_CURTA, blocos[2][1])
-        self.assertIn("Manchete.", blocos[2][1])
-        self.assertIn("Resumo.", blocos[2][1])
+        self.assertEqual(
+            [tipo for tipo, _ in blocos],
+            ["dialogo", "sting", "dialogo", "sting"],
+        )
+        self.assertIn(I.PAUSA_CURTA, blocos[0][1][0]["text"])
+        self.assertIn(I.PAUSA_CURTA, blocos[1][1][0]["text"])
+        self.assertEqual(blocos[0][1][0]["speaker"], I.SPEAKER_PRIMARY)
+        self.assertEqual(blocos[0][1][1]["speaker"], I.SPEAKER_PRIMARY)
 
-    def test_usa_algenib_por_bloco_e_preserva_stings(self):
+    def test_usa_dialogo_algenib_e_voz_secundaria_preservando_stings(self):
         audios = [np.full((12, 2), i, dtype=np.float32) for i in range(1, 5)]
         sintetizar = Mock(side_effect=audios)
         registrar = Mock()
         original = self.radio.voz
         resultado = I.jornal_algenib_ou_edge(
             self.radio, self.noticias, "/tmp", clima="Tempo.",
-            client=self.client, sintetizar=sintetizar, registrar=registrar,
+            client=self.client, sintetizar_dialogo=sintetizar, registrar=registrar,
         )
-        self.assertEqual([tipo for tipo, _ in resultado],
-                         ["voz", "sting", "voz", "sting", "voz", "sting", "voz"])
+        self.assertEqual(
+            [tipo for tipo, _ in resultado],
+            ["voz", "sting", "voz", "sting", "voz", "sting", "voz"],
+        )
         self.assertEqual(sintetizar.call_count, 4)
         self.assertIs(self.radio.voz, original)
         self.assertEqual(len(self.radio.chamadas_jornal), 1)
         for chamada in sintetizar.call_args_list:
             self.assertIs(chamada.args[0], self.client)
-            self.assertEqual(chamada.kwargs["voice"], "Algenib")
-        self.assertIn(I.PAUSA_CURTA, sintetizar.call_args_list[1].args[1])
-        np.testing.assert_allclose(resultado[0][1], np.full((12, 2), 0.5, dtype=np.float32))
-        np.testing.assert_allclose(resultado[2][1], np.full((12, 2), 1.0, dtype=np.float32))
+            self.assertEqual(
+                chamada.kwargs["speaker_voices"],
+                {
+                    I.SPEAKER_PRIMARY: "Algenib",
+                    I.SPEAKER_SECONDARY: "Kore",
+                },
+            )
+        self.assertEqual(
+            [turno["speaker"] for turno in sintetizar.call_args_list[0].args[1]],
+            [I.SPEAKER_PRIMARY, I.SPEAKER_SECONDARY],
+        )
+        segundo_bloco = sintetizar.call_args_list[1].args[1]
+        self.assertEqual(
+            [turno["speaker"] for turno in segundo_bloco],
+            [I.SPEAKER_PRIMARY, I.SPEAKER_SECONDARY],
+        )
+        self.assertIn(I.PAUSA_CURTA, segundo_bloco[0]["text"])
+        np.testing.assert_allclose(
+            resultado[0][1], np.full((12, 2), 0.5, dtype=np.float32)
+        )
+        np.testing.assert_allclose(
+            resultado[2][1], np.full((12, 2), 1.0, dtype=np.float32)
+        )
         registrar.assert_not_called()
+
+    def test_voz_secundaria_pode_ser_sobrescrita_sem_alterar_algenib(self):
+        sintetizar = Mock(side_effect=[
+            np.ones((12, 2), dtype=np.float32) for _ in range(4)
+        ])
+        with patch.dict(os.environ, {"RADIO_GEMINI_VOICE_2": "Orus"}):
+            I.jornal_algenib_ou_edge(
+                self.radio, self.noticias, "/tmp", client=self.client,
+                sintetizar_dialogo=sintetizar,
+            )
+        self.assertEqual(
+            sintetizar.call_args_list[0].kwargs["speaker_voices"],
+            {
+                I.SPEAKER_PRIMARY: "Algenib",
+                I.SPEAKER_SECONDARY: "Orus",
+            },
+        )
+
+    def test_locutor_desconhecido_aciona_edge_antes_de_sintetizar(self):
+        self.radio.locutor_desconhecido = True
+        sintetizar = Mock()
+        resultado = I.jornal_algenib_ou_edge(
+            self.radio, self.noticias, "/tmp", client=self.client,
+            sintetizar_dialogo=sintetizar,
+        )
+        self.assertEqual(resultado, self.radio.resultado_edge)
+        sintetizar.assert_not_called()
+
+    def test_voz_secundaria_igual_a_algenib_aciona_edge(self):
+        sintetizar = Mock()
+        resultado = I.jornal_algenib_ou_edge(
+            self.radio, self.noticias, "/tmp", client=self.client,
+            sintetizar_dialogo=sintetizar, voz_secundaria="Algenib",
+        )
+        self.assertEqual(resultado, self.radio.resultado_edge)
+        sintetizar.assert_not_called()
 
     def test_limite_de_solicitacoes_aciona_edge_antes_de_sintetizar(self):
         sintetizar = Mock()
         criar_cliente = Mock(side_effect=AssertionError("não deveria criar cliente"))
         with patch.object(I, "criar_cliente_gemini", criar_cliente):
             resultado = I.jornal_algenib_ou_edge(
-                self.radio, self.noticias, "/tmp", sintetizar=sintetizar,
+                self.radio, self.noticias, "/tmp", sintetizar_dialogo=sintetizar,
                 max_solicitacoes=3,
             )
         self.assertEqual(resultado, self.radio.resultado_edge)
@@ -155,12 +225,14 @@ class IntegracaoRadioTests(unittest.TestCase):
         sintetizar.assert_not_called()
 
     def test_falha_em_bloco_intermediario_usa_jornal_edge_original(self):
-        sintetizar = Mock(side_effect=[np.ones((12, 2), dtype=np.float32),
-                                       RuntimeError("segredo-nao-deve-ir-ao-log")])
+        sintetizar = Mock(side_effect=[
+            np.ones((12, 2), dtype=np.float32),
+            RuntimeError("segredo-nao-deve-ir-ao-log"),
+        ])
         registrar = Mock()
         resultado = I.jornal_algenib_ou_edge(
             self.radio, self.noticias, "/tmp", client=self.client,
-            sintetizar=sintetizar, registrar=registrar,
+            sintetizar_dialogo=sintetizar, registrar=registrar,
         )
         self.assertEqual(resultado, self.radio.resultado_edge)
         self.assertEqual(sintetizar.call_count, 2)
@@ -173,10 +245,12 @@ class IntegracaoRadioTests(unittest.TestCase):
 
     def test_chave_ausente_aciona_edge_sem_sintese(self):
         sintetizar = Mock()
-        with patch.object(I, "criar_cliente_gemini",
-                          side_effect=RuntimeError("GEMINI_API_KEY não configurada")):
+        with patch.object(
+            I, "criar_cliente_gemini",
+            side_effect=RuntimeError("GEMINI_API_KEY não configurada"),
+        ):
             resultado = I.jornal_algenib_ou_edge(
-                self.radio, self.noticias, "/tmp", sintetizar=sintetizar
+                self.radio, self.noticias, "/tmp", sintetizar_dialogo=sintetizar
             )
         self.assertEqual(resultado, self.radio.resultado_edge)
         sintetizar.assert_not_called()
@@ -186,7 +260,7 @@ class IntegracaoRadioTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "falha TTS"):
             I.jornal_algenib_ou_edge(
                 self.radio, self.noticias, "/tmp", client=self.client,
-                fallback_edge=False, sintetizar=sintetizar,
+                fallback_edge=False, sintetizar_dialogo=sintetizar,
             )
         self.assertEqual(len(self.radio.chamadas_jornal), 1)
 
@@ -202,7 +276,7 @@ class IntegracaoRadioTests(unittest.TestCase):
         sintetizar = Mock()
         resultado = I.jornal_algenib_ou_edge(
             self.radio, self.noticias, "/tmp", client=self.client,
-            sintetizar=sintetizar,
+            sintetizar_dialogo=sintetizar,
         )
         self.assertEqual(resultado, self.radio.resultado_edge)
         sintetizar.assert_not_called()
@@ -212,7 +286,7 @@ class IntegracaoRadioTests(unittest.TestCase):
         sintetizar = Mock()
         resultado = I.jornal_algenib_ou_edge(
             self.radio, self.noticias, "/tmp", client=self.client,
-            sintetizar=sintetizar,
+            sintetizar_dialogo=sintetizar,
         )
         self.assertEqual(resultado, self.radio.resultado_edge)
         sintetizar.assert_not_called()
