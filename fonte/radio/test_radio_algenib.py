@@ -39,6 +39,7 @@ class RadioAlgenibEntryTests(unittest.TestCase):
             clima="Tempo", client="cliente-falso",
             ambiente={"RADIO_TTS_PROVIDER": "gemini-algenib"},
             max_solicitacoes=9,
+            voz_secundaria=None,
         )
 
         self.assertEqual(resultado, [("voz", "audio")])
