@@ -196,7 +196,7 @@ class DialogueRequestTests(unittest.TestCase):
         self.assertEqual(interactions.calls, [])
 
     def test_rejects_repeated_voice_for_two_speakers(self):
-        with self.assertRaisesRegex(ValueError, "vozes predefinidas distintas"):
+        with self.assertRaisesRegex(ValueError, "voz predefinida distinta"):
             build_multi_speaker_interaction_request(
                 self.turns, {"principal": "Algenib", "secundario": "Algenib"}
             )
