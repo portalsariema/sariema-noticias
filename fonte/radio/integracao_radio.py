@@ -267,7 +267,7 @@ def jornal_algenib_ou_edge(
             radio_module, noticias, completo=completo, troca=troca, clima=clima
         )
         blocos = agrupar_falas_por_sting(capturadas)
-        quantidade = sum(tipo == "texto" for tipo, _ in blocos)
+        quantidade = sum(tipo == "dialogo" for tipo, _ in blocos)
         if quantidade > max_solicitacoes:
             raise RuntimeError(
                 f"O jornal exige {quantidade} solicitações TTS; limite configurado: {max_solicitacoes}."
