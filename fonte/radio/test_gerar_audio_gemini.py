@@ -20,8 +20,11 @@ from gerar_audio_gemini import (
     MODEL,
     VOICE,
     build_interaction_request,
+    build_dialogue_interaction_request,
+    build_multi_speaker_interaction_request,
     decode_wav_response,
     generate_audio,
+    generate_dialogue_audio,
     validate_transcript,
     validate_voice,
     write_wav_atomically,
@@ -128,6 +131,102 @@ class RequestTests(unittest.TestCase):
         self.assertIs(fake_client.interactions.request["store"], False)
         self.assertEqual(fake_client.interactions.request["model"], MODEL)
 
+
+
+class DialogueRequestTests(unittest.TestCase):
+    def setUp(self):
+        self.turns = [
+            {"text": "Está no ar o Jornal da Sariema.", "speaker": "principal", "style": "firme"},
+            {"text": "Confira as notícias da região.", "speaker": "secundario", "style": "calmo"},
+        ]
+        self.voices = {"principal": "Algenib", "secundario": "Kore"}
+
+    def test_builds_documented_multi_speaker_request(self):
+        request = build_multi_speaker_interaction_request(self.turns, self.voices)
+        self.assertEqual(request["model"], MODEL)
+        speech = request["generation_config"]["speech_config"]
+        self.assertEqual(
+            speech["speakers"],
+            [
+                {"speaker": "principal", "voice": "Algenib"},
+                {"speaker": "secundario", "voice": "Kore"},
+            ],
+        )
+        content = request["input"][0]["content"]
+        self.assertEqual([part["text"] for part in content], [
+            "Está no ar o Jornal da Sariema.",
+            "Confira as notícias da região.",
+        ])
+        self.assertEqual(content[0]["annotations"][0]["speaker"], "principal")
+        self.assertEqual(content[1]["annotations"][0]["style"], "calmo")
+        self.assertIs(request["store"], False)
+
+    def test_single_speaker_block_uses_single_voice_and_keeps_turn_styles(self):
+        request = build_dialogue_interaction_request(
+            [
+                {"text": "Manchete.", "speaker": "principal", "style": "energia de manchete"},
+                {"text": "Resumo.", "speaker": "principal", "style": "ritmo calmo"},
+            ],
+            self.voices,
+        )
+        self.assertEqual(
+            request["generation_config"]["speech_config"],
+            [{"voice": "Algenib"}],
+        )
+        self.assertNotIn("speaker", request["input"][0]["content"][0]["annotations"][0])
+        self.assertEqual(
+            [part["annotations"][0]["style"] for part in request["input"][0]["content"]],
+            ["energia de manchete", "ritmo calmo"],
+        )
+
+    def test_rejects_unknown_speaker_before_api_call(self):
+        class FakeInteractions:
+            def __init__(self):
+                self.calls = []
+
+            def create(self, **kwargs):
+                self.calls.append(kwargs)
+                raise AssertionError("A API não deveria ser chamada.")
+
+        interactions = FakeInteractions()
+        client = SimpleNamespace(interactions=interactions)
+        turns = [{"text": "Teste.", "speaker": "desconhecido", "style": "firme"}]
+        with self.assertRaisesRegex(ValueError, "sem voz configurada"):
+            generate_dialogue_audio(client, turns, self.voices)
+        self.assertEqual(interactions.calls, [])
+
+    def test_rejects_repeated_voice_for_two_speakers(self):
+        with self.assertRaisesRegex(ValueError, "vozes predefinidas distintas"):
+            build_multi_speaker_interaction_request(
+                self.turns, {"principal": "Algenib", "secundario": "Algenib"}
+            )
+
+    def test_generate_dialogue_uses_interactions_timeout_and_validates_wav(self):
+        expected = sample_wav()
+
+        class FakeInteractions:
+            request = None
+
+            def create(self, **kwargs):
+                self.request = kwargs
+                return SimpleNamespace(
+                    output_audio=SimpleNamespace(
+                        data=base64.b64encode(expected).decode("ascii")
+                    )
+                )
+
+        client = SimpleNamespace(interactions=FakeInteractions())
+        self.assertEqual(
+            generate_dialogue_audio(
+                client, self.turns, self.voices, timeout_seconds=42.5
+            ),
+            expected,
+        )
+        self.assertEqual(client.interactions.request["timeout"], 42.5)
+        self.assertEqual(
+            client.interactions.request["generation_config"]["speech_config"]["speakers"][0]["voice"],
+            "Algenib",
+        )
 
 
 class AtomicSaveTests(unittest.TestCase):
