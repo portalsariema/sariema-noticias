@@ -12,7 +12,7 @@ from unittest.mock import patch
 import numpy as np
 
 from gerar_audio_gemini import VOICE
-from voz_algenib import synthesize_radio_voice
+from voz_algenib import synthesize_radio_dialogue, synthesize_radio_voice
 
 
 def sample_wav() -> bytes:
@@ -140,6 +140,46 @@ class AlgenibRadioBridgeTests(unittest.TestCase):
 
         with self.assertRaisesRegex(RuntimeError, "não finitas"):
             synthesize_radio_voice(self.client, "Teste.")
+
+
+class AlgenibMultiSpeakerBridgeTests(unittest.TestCase):
+    def test_dialogue_preserves_two_voice_configuration_and_radio_audio(self):
+        client = FakeClient()
+        audio = np.zeros((240, 2), dtype=np.float32)
+        turns = [
+            {"text": "Abertura.", "speaker": "principal", "style": "manchete"},
+            {"text": "Previsão do tempo.", "speaker": "secundario", "style": "calmo"},
+        ]
+        voices = {"principal": "Algenib", "secundario": "Kore"}
+
+        with patch("voz_algenib.shutil.which", return_value="/usr/bin/ffmpeg"), patch(
+            "voz_algenib.wav_to_radio_audio", return_value=audio
+        ) as convert:
+            result = synthesize_radio_dialogue(
+                client, turns, voices, api_timeout_seconds=37.5
+            )
+
+        self.assertIs(result, audio)
+        self.assertEqual(result.shape, (240, 2))
+        self.assertEqual(result.dtype, np.float32)
+        request = client.interactions.calls[0]
+        self.assertEqual(
+            request["generation_config"]["speech_config"]["speakers"],
+            [
+                {"speaker": "principal", "voice": "Algenib"},
+                {"speaker": "secundario", "voice": "Kore"},
+            ],
+        )
+        self.assertEqual(request["timeout"], 37.5)
+        convert.assert_called_once()
+
+    def test_dialogue_invalid_voice_map_does_not_call_gemini(self):
+        client = FakeClient()
+        with patch("voz_algenib.shutil.which", return_value="/usr/bin/ffmpeg"):
+            with self.assertRaisesRegex(ValueError, "dicionário não vazio"):
+                synthesize_radio_dialogue(client, [], {})
+        self.assertEqual(client.interactions.calls, [])
+
 
 
 if __name__ == "__main__":
