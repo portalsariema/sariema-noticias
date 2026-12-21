@@ -173,17 +173,20 @@ Referências oficiais:
 - Gemini Enterprise / Vertex AI — rota GenerateContent separada: https://docs.cloud.google.com/gemini/platform/models/gemini/3-8-flash-tts
 
 
-## 11. Limitação conhecida: alternância de locutores
+## 11. Alternância de locutores — implementação experimental
 
-A versão atual de `radio.py` define dois locutores Edge TTS (`VOZ` e `VOZ2`) e alterna entre eles no jornal. A ponte Algenib atual intercepta a chamada de `voz()`, mas não preserva o identificador de voz nem o tom recebido no callback: todos os blocos de fala são sintetizados com a única voz Gemini `Algenib`.
+A captura agora preserva os metadados recebidos em cada chamada de `radio.py:voz()`:
 
-Portanto, a ponte preserva a ordem dos stings e das pausas e mantém a montagem de `radio.mixar()`, mas **não preserva a alternância entre os dois locutores** da versão atual da rádio. Não declarar a identidade sonora integralmente preservada.
+- `VOZ` é mapeada para o papel Gemini `locutor_principal`, com a voz **Algenib**.
+- `VOZ2` é mapeada para `locutor_secundario`, com **Kore** como candidato técnico padrão.
+- A voz secundária pode ser substituída pela variável privada de ambiente `RADIO_GEMINI_VOICE_2`; a configuração não é gravada no repositório.
+- Os perfis `MANCHETE` e `TOM` são convertidos em instruções de estilo por turno. Se o bloco contiver apenas um locutor, o gerador usa a configuração single-speaker e mantém o estilo de cada turno; se contiver os dois, usa a estrutura multi-speaker documentada pela API Interactions.
+- A validação exige vozes distintas para dois locutores. Um identificador Edge desconhecido ou uma configuração inválida provoca fallback para o jornal Edge original, antes de sintetizar o bloco.
+- O limite de 12 solicitações continua contando blocos entre stings, não a quantidade de turnos.
 
-Antes de conectar a ponte ao pipeline principal, será necessário escolher e testar uma destas opções:
-- aprovar explicitamente o jornal inteiro com uma única voz Algenib; ou
-- definir uma segunda voz compatível, mapear os dois locutores e testar a alternância, mantendo Algenib como referência principal.
+**Kore é apenas uma candidata técnica, não uma voz aprovada auditivamente.** A referência principal continua sendo Algenib; a comparação auditiva com a referência original `pt-BR-Chirp3-HD-Algenib` ainda está pendente. Não declarar identidade sonora aprovada.
 
-Nenhuma segunda voz foi escolhida nesta etapa e a integração permanece opt-in/desativada no pipeline principal.
+A integração continua opt-in e ainda não foi conectada ao `radio.py` principal. Nenhuma voz foi ativada na programação.
 
 
 ## 10. Preservação da identidade sonora — 17/12/2026
@@ -192,7 +195,7 @@ A integração foi ajustada para não descartar os stings do jornal atual:
 
 - montar_partes() captura os textos e preserva a sequência de partes voz, sting e pausa retornada por radio.jornal(). Se a quantidade de textos não corresponder às partes de voz, a integração falha de forma segura e usa Edge TTS.
 - agrupar_falas_por_sting() agrupa falas consecutivas entre stings. Isso reduz o número de chamadas sem eliminar os stings existentes.
-- Cada bloco usa Algenib. O limite padrão de 12 solicitações por jornal é validado antes da criação do cliente Gemini; se o limite for excedido, Edge TTS é usado sem chamada à API.
+- Cada bloco preserva os turnos e o locutor original: Algenib para `VOZ` e Kore (candidata configurável) para `VOZ2`. O limite padrão de 12 solicitações por jornal é validado antes da criação do cliente Gemini; se o limite for excedido, Edge TTS é usado sem chamada à API.
 - Pausas internas são representadas com as tags <short pause> e <long pause> documentadas pelo Gemini TTS. A duração é aproximada pelo modelo; os stings, por sua vez, permanecem como partes separadas para radio.mixar().
 - Se qualquer bloco falhar depois de uma ou mais solicitações, o resultado parcial é descartado e o jornal Edge original é reconstruído. As solicitações já concluídas podem ter consumido quota, mas nenhum áudio parcial é gravado ou transmitido por esta função.
 
@@ -201,3 +204,16 @@ A documentação oficial atual do Gemini TTS confirma o uso de tags de pausa em 
 Referências:
 - https://ai.google.dev/gemini-api/docs/speech-generation
 - https://ai.google.dev/gemini-api/docs/pricing
+
+## 12. Atualização técnica — 21/12/2026
+
+A integração experimental passou a usar o formato single-speaker ou multi-speaker da Gemini TTS conforme os locutores presentes em cada bloco. A estrutura segue o guia oficial de Speech Generation: cada turno recebe `speech_metadata` com estilo e, no caso multi-speaker, identificador de locutor; `speech_config.speakers` associa cada papel a uma voz predefinida.
+
+- A captura de `radio.py:jornal()` preserva `VOZ`, `VOZ2`, `MANCHETE` e `TOM`.
+- Algenib permanece a voz principal. Kore é uma candidata secundária provisória, configurável por `RADIO_GEMINI_VOICE_2`, e ainda não foi ouvida/aprovada.
+- Os blocos sem alternância usam single-speaker TTS, evitando configurar um diálogo com locutor não utilizado.
+- Os blocos com alternância usam multi-speaker TTS em uma única solicitação por bloco entre stings.
+- A montagem, os stings, as pausas, o fallback Edge e o limite de 12 solicitações permanecem preservados.
+- Os testes cobrem o formato do pedido, a captura dos dois locutores e a compatibilidade com o `radio.py` real da `main`; usam clientes simulados e não chamam o Gemini.
+
+Referência da API: https://ai.google.dev/gemini-api/docs/speech-generation
