@@ -109,6 +109,127 @@ def build_interaction_request(transcript: str, voice: str = VOICE) -> dict[str, 
     }
 
 
+def validate_speaker_name(speaker: str) -> str:
+    """Valida o identificador lógico usado para distinguir os locutores."""
+    if not isinstance(speaker, str) or not speaker.strip():
+        raise ValueError("O locutor precisa ter um identificador de texto não vazio.")
+    return speaker.strip()
+
+
+def validate_speech_style(style: str = STYLE) -> str:
+    """Valida a orientação de entrega de cada turno."""
+    if style is None:
+        return STYLE
+    if not isinstance(style, str) or not style.strip():
+        raise ValueError("O estilo de fala precisa ser um texto não vazio.")
+    return style.strip()
+
+
+def _normalize_dialogue(
+    turns: Any, speaker_voices: Any
+) -> tuple[list[dict[str, str]], dict[str, str]]:
+    """Valida turnos, mapa de vozes e o limite agregado de texto."""
+    if not isinstance(turns, (list, tuple)) or not turns:
+        raise ValueError("A conversa precisa conter ao menos um turno.")
+    if not isinstance(speaker_voices, dict) or not speaker_voices:
+        raise ValueError("O mapa de locutores e vozes precisa ser um dicionário não vazio.")
+
+    voices: dict[str, str] = {}
+    for raw_speaker, raw_voice in speaker_voices.items():
+        speaker = validate_speaker_name(raw_speaker)
+        if speaker in voices:
+            raise ValueError("O mapa contém identificadores de locutor duplicados.")
+        voices[speaker] = validate_voice(raw_voice)
+
+    normalized: list[dict[str, str]] = []
+    used: list[str] = []
+    total_bytes = 0
+    for turn in turns:
+        if not isinstance(turn, dict):
+            raise ValueError("Cada turno precisa ser um dicionário.")
+        text = validate_transcript(turn.get("text"))
+        speaker = validate_speaker_name(turn.get("speaker"))
+        if speaker not in voices:
+            raise ValueError(f"Locutor sem voz configurada: {speaker}.")
+        style = validate_speech_style(turn.get("style", STYLE))
+        total_bytes += len(text.encode("utf-8"))
+        normalized.append({"text": text, "speaker": speaker, "style": style})
+        if speaker not in used:
+            used.append(speaker)
+
+    if total_bytes > MAX_BYTES:
+        raise ValueError(
+            f"Texto combinado acima do limite de {MAX_BYTES} bytes; divida o jornal em blocos menores."
+        )
+
+    used_voices = {speaker: voices[speaker] for speaker in used}
+    if len(used_voices) > 1 and len(set(used_voices.values())) != len(used_voices):
+        raise ValueError("Cada locutor usado precisa ter uma voz predefinida distinta.")
+    return normalized, used_voices
+
+
+def build_multi_speaker_interaction_request(
+    turns: Any, speaker_voices: Any
+) -> dict[str, Any]:
+    """Monta uma interação TTS com turnos e vozes distintos por locutor."""
+    normalized, voices = _normalize_dialogue(turns, speaker_voices)
+    if len(voices) < 2:
+        raise ValueError("A conversa multi-locutor precisa usar pelo menos duas vozes.")
+
+    content = []
+    for turn in normalized:
+        content.append({
+            "type": "text",
+            "text": turn["text"],
+            "annotations": [{
+                "type": "speech_metadata",
+                "speaker": turn["speaker"],
+                "style": turn["style"],
+            }],
+        })
+
+    return {
+        "model": MODEL,
+        "input": [{"type": "user_input", "content": content}],
+        "response_format": {"type": "audio"},
+        "generation_config": {
+            "speech_config": {
+                "speakers": [
+                    {"speaker": speaker, "voice": voice}
+                    for speaker, voice in voices.items()
+                ],
+            },
+        },
+        "store": False,
+    }
+
+
+def build_dialogue_interaction_request(
+    turns: Any, speaker_voices: Any
+) -> dict[str, Any]:
+    """Monta uma interação com um ou vários locutores, preservando estilos por turno."""
+    normalized, voices = _normalize_dialogue(turns, speaker_voices)
+    if len(voices) > 1:
+        return build_multi_speaker_interaction_request(normalized, voices)
+
+    voice = next(iter(voices.values()))
+    content = [{
+        "type": "text",
+        "text": turn["text"],
+        "annotations": [{
+            "type": "speech_metadata",
+            "style": turn["style"],
+        }],
+    } for turn in normalized]
+    return {
+        "model": MODEL,
+        "input": [{"type": "user_input", "content": content}],
+        "response_format": {"type": "audio"},
+        "generation_config": {"speech_config": [{"voice": voice}]},
+        "store": False,
+    }
+
+
 def validate_wav_bytes(audio: bytes) -> None:
     """Confere cabeçalho, parâmetros e quantidade real de quadros PCM."""
     with wave.open(BytesIO(audio), "rb") as wav:
@@ -163,6 +284,20 @@ def generate_audio(
     """
     timeout = validate_api_timeout(timeout_seconds)
     request = build_interaction_request(transcript, voice)
+    interaction = client.interactions.create(**request, timeout=timeout)
+    return decode_wav_response(interaction)
+
+
+def generate_dialogue_audio(
+    client: Any,
+    turns: Any,
+    speaker_voices: Any,
+    *,
+    timeout_seconds: float = API_TIMEOUT_SECONDS,
+) -> bytes:
+    """Gera uma conversa TTS de um ou vários locutores e devolve WAV validado."""
+    timeout = validate_api_timeout(timeout_seconds)
+    request = build_dialogue_interaction_request(turns, speaker_voices)
     interaction = client.interactions.create(**request, timeout=timeout)
     return decode_wav_response(interaction)
 
