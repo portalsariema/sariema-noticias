@@ -12,12 +12,19 @@ import os
 import re
 from typing import Any, Callable
 
-from gerar_audio_gemini import VOICE, validate_transcript
-from voz_algenib import synthesize_radio_voice
+from gerar_audio_gemini import STYLE, VOICE, validate_transcript, validate_voice
+from voz_algenib import synthesize_radio_dialogue
 
 MAX_SOLICITACOES_TTS = 12
+DEFAULT_SECONDARY_VOICE = "Kore"
+SPEAKER_PRIMARY = "locutor_principal"
+SPEAKER_SECONDARY = "locutor_secundario"
 PAUSA_CURTA = "<short pause>"
 PAUSA_LONGA = "<long pause>"
+STYLE_MANCHETE = (
+    "Locução jornalística regional em português brasileiro, com energia de manchete, "
+    "dicção clara e ritmo firme, dinâmico e controlado; sem sensacionalismo."
+)
 
 
 def normalizar_texto_algenib(texto: str) -> str:
@@ -39,6 +46,41 @@ def criar_cliente_gemini(api_key: str | None = None) -> Any:
     return genai.Client(api_key=chave, http_options={"api_version": "v1beta"})
 
 
+def _identificar_locutor(radio_module: Any, voz: Any) -> str:
+    """Mapeia os dois identificadores Edge do jornal para os papéis Gemini."""
+    principal = getattr(radio_module, "VOZ", None)
+    secundario = getattr(radio_module, "VOZ2", None)
+    if voz is None or voz == principal:
+        if principal is None:
+            raise ValueError("O módulo da rádio não informa VOZ.")
+        return SPEAKER_PRIMARY
+    if secundario is not None and voz == secundario:
+        return SPEAKER_SECONDARY
+    raise ValueError("O jornal solicitou um locutor que não está mapeado para Gemini.")
+
+
+def _estilo_do_tom(radio_module: Any, tom: Any) -> str:
+    """Traduz os dois perfis de locução Edge para instruções de estilo TTS."""
+    manchete = getattr(radio_module, "MANCHETE", None)
+    if tom is not None and manchete is not None and tom == manchete:
+        return STYLE_MANCHETE
+    return STYLE
+
+
+def _mapa_de_vozes(voz_secundaria: str | None = None) -> dict[str, str]:
+    """Mantém Algenib como locutor principal e Kore como candidato secundário configurável."""
+    candidata = voz_secundaria or os.environ.get(
+        "RADIO_GEMINI_VOICE_2", DEFAULT_SECONDARY_VOICE
+    )
+    candidata = validate_voice(candidata)
+    if candidata.casefold() == VOICE.casefold():
+        raise ValueError("A voz secundária precisa ser diferente de Algenib.")
+    return {
+        SPEAKER_PRIMARY: VOICE,
+        SPEAKER_SECONDARY: candidata,
+    }
+
+
 def montar_partes(radio_module: Any, noticias: Any, *, completo: bool = True,
                   troca: bool = False, clima: str = "") -> list[tuple[str, Any]]:
     """Captura o roteiro sem Edge TTS e mantém stings e pausas na ordem original.
@@ -54,13 +96,17 @@ def montar_partes(radio_module: Any, noticias: Any, *, completo: bool = True,
     if not callable(jornal):
         raise TypeError("O módulo da rádio precisa expor uma função jornal().")
 
-    falas: list[str] = []
+    falas: list[dict[str, str]] = []
 
     def capturar(texto: str, _tmp: Any, voz_: Any = None, tom: Any = None) -> Any:
         preparar = getattr(radio_module, "falar_texto", None)
         normalizado = preparar(texto) if callable(preparar) else str(texto)
         normalizado = normalizar_texto_algenib(str(normalizado)).strip()
-        falas.append(normalizado)
+        falas.append({
+            "text": validate_transcript(normalizado),
+            "speaker": _identificar_locutor(radio_module, voz_),
+            "style": _estilo_do_tom(radio_module, tom),
+        })
         silencio = getattr(radio_module, "silencio", None)
         return silencio(0.01) if callable(silencio) else None
 
@@ -82,7 +128,7 @@ def montar_partes(radio_module: Any, noticias: Any, *, completo: bool = True,
         if tipo == "voz":
             if indice_fala >= len(falas):
                 raise ValueError("A quantidade de falas capturadas não corresponde ao jornal.")
-            resultado.append(("texto", validate_transcript(falas[indice_fala])))
+            resultado.append(("texto", falas[indice_fala]))
             indice_fala += 1
         elif tipo == "sting":
             resultado.append(("sting", valor))
@@ -106,33 +152,59 @@ def montar_partes(radio_module: Any, noticias: Any, *, completo: bool = True,
 
 
 def agrupar_falas_por_sting(partes: list[tuple[str, Any]]) -> list[tuple[str, Any]]:
-    """Agrupa falas consecutivas entre stings, preservando os stings originais.
+    """Agrupa turnos entre stings sem perder locutor nem estilo de cada fala.
 
-    Uma pausa explícita vira <short pause> (até 0,5 s) ou <long pause>.
-    Quando duas falas aparecem sem pausa explícita, insere <short pause> para
-    representar o respiro de 0,32 s que radio.mixar() acrescenta após cada voz.
+    As pausas internas são anexadas ao turno anterior como tags TTS. O tipo
+    "dialogo" representa uma única solicitação TTS com um ou vários locutores.
     """
     resultado: list[tuple[str, Any]] = []
-    texto_bloco: list[str] = []
+    turnos: list[dict[str, str]] = []
     pausa_pendente = False
 
+    def normalizar_turno(valor: Any) -> dict[str, str]:
+        if isinstance(valor, str):
+            return {
+                "text": validate_transcript(valor),
+                "speaker": SPEAKER_PRIMARY,
+                "style": STYLE,
+            }
+        if not isinstance(valor, dict):
+            raise ValueError("O turno de fala precisa conter texto, locutor e estilo.")
+        texto = validate_transcript(valor.get("text"))
+        locutor = valor.get("speaker")
+        if locutor not in (SPEAKER_PRIMARY, SPEAKER_SECONDARY):
+            raise ValueError("O turno contém um locutor não reconhecido.")
+        estilo = valor.get("style", STYLE)
+        if not isinstance(estilo, str) or not estilo.strip():
+            raise ValueError("O estilo de fala precisa ser um texto não vazio.")
+        return {"text": texto, "speaker": locutor, "style": estilo.strip()}
+
     def finalizar_bloco() -> None:
-        if texto_bloco:
-            resultado.append(("texto", validate_transcript(" ".join(texto_bloco))))
-            texto_bloco.clear()
+        if turnos:
+            resultado.append(("dialogo", [dict(turno) for turno in turnos]))
+            turnos.clear()
 
     for tipo, valor in partes:
         if tipo == "texto":
-            if texto_bloco and not pausa_pendente:
-                texto_bloco.append(PAUSA_CURTA)
-            texto_bloco.append(validate_transcript(valor))
+            turno = normalizar_turno(valor)
+            if turnos and not pausa_pendente:
+                turnos[-1]["text"] += " " + PAUSA_CURTA
+            turnos.append(turno)
             pausa_pendente = False
         elif tipo == "pausa":
-            if texto_bloco and valor > 0:
-                texto_bloco.append(PAUSA_CURTA if valor <= 0.5 else PAUSA_LONGA)
+            if (
+                isinstance(valor, bool)
+                or not isinstance(valor, (int, float))
+                or not math.isfinite(valor)
+                or valor < 0
+            ):
+                raise ValueError("A duração de uma pausa precisa ser finita e não negativa.")
+            if turnos and valor > 0:
+                tag = PAUSA_CURTA if valor <= 0.5 else PAUSA_LONGA
+                turnos[-1]["text"] += " " + tag
                 pausa_pendente = True
-            elif not texto_bloco:
-                resultado.append(("pausa", valor))
+            elif not turnos:
+                resultado.append(("pausa", float(valor)))
         elif tipo == "sting":
             finalizar_bloco()
             resultado.append(("sting", valor))
@@ -141,7 +213,7 @@ def agrupar_falas_por_sting(partes: list[tuple[str, Any]]) -> list[tuple[str, An
             raise ValueError(f"Tipo de parte não suportado para agrupamento: {tipo!r}.")
 
     finalizar_bloco()
-    if not any(tipo == "texto" for tipo, _ in resultado):
+    if not any(tipo == "dialogo" for tipo, _ in resultado):
         raise ValueError("Não há blocos de fala para sintetizar.")
     return resultado
 
@@ -153,7 +225,10 @@ def montar_roteiro(radio_module: Any, noticias: Any, *, completo: bool = True,
         radio_module, noticias, completo=completo, troca=troca, clima=clima
     )
     return validate_transcript(
-        "\n\n".join(valor for tipo, valor in partes if tipo == "texto")
+        "\n\n".join(
+            valor["text"] if isinstance(valor, dict) else str(valor)
+            for tipo, valor in partes if tipo == "texto"
+        )
     )
 
 
@@ -168,16 +243,17 @@ def jornal_algenib_ou_edge(
     client: Any = None,
     api_key: str | None = None,
     fallback_edge: bool = True,
-    sintetizar: Callable[..., Any] | None = None,
+    sintetizar_dialogo: Callable[..., Any] | None = None,
+    voz_secundaria: str | None = None,
     registrar: Callable[[str], Any] = print,
     max_solicitacoes: int = MAX_SOLICITACOES_TTS,
 ) -> list[tuple[str, Any]]:
     """Devolve partes para radio.mixar(), preservando stings e fallback Edge.
 
-    Cada bloco entre stings gera uma solicitação Algenib. Isso preserva os
-    stings do jornal e reduz chamadas em relação à síntese de cada frase.
-    O limite padrão de 12 solicitações é verificado antes de criar o cliente
-    Gemini. As pausas dentro de um bloco são aproximadas por tags TTS.
+    Cada bloco entre stings gera uma solicitação Gemini. O locutor VOZ usa
+    Algenib; VOZ2 usa a voz secundária configurada (Kore por padrão). Os turnos
+    preservam estilo e locutor, e os stings continuam separados para radio.mixar().
+    O limite padrão de 12 solicitações é verificado antes de criar o cliente.
     """
     if (
         isinstance(max_solicitacoes, bool)
@@ -197,16 +273,19 @@ def jornal_algenib_ou_edge(
                 f"O jornal exige {quantidade} solicitações TTS; limite configurado: {max_solicitacoes}."
             )
 
+        speaker_voices = _mapa_de_vozes(voz_secundaria)
         cliente = client if client is not None else criar_cliente_gemini(api_key)
-        sintetizador = sintetizar or synthesize_radio_voice
+        sintetizador = sintetizar_dialogo or synthesize_radio_dialogue
         resultado: list[tuple[str, Any]] = []
         for tipo, valor in blocos:
             if tipo == "sting":
                 resultado.append(("sting", valor))
             elif tipo == "pausa":
                 resultado.append(("pausa", valor))
-            elif tipo == "texto":
-                audio = sintetizador(cliente, valor, voice=VOICE)
+            elif tipo == "dialogo":
+                audio = sintetizador(
+                    cliente, valor, speaker_voices=speaker_voices
+                )
                 audio = radio_module.nivel(radio_module.aparar(audio), -16)
                 resultado.append(("voz", audio))
             else:
