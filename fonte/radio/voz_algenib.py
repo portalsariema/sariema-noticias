@@ -17,6 +17,7 @@ from gerar_audio_gemini import (
     API_TIMEOUT_SECONDS,
     VOICE,
     generate_audio,
+    generate_dialogue_audio,
     validate_api_timeout,
     validate_transcript,
 )
@@ -88,3 +89,60 @@ def synthesize_radio_voice(
         raise RuntimeError("A locução contém amostras não finitas.")
 
     return audio
+
+def synthesize_radio_dialogue(
+    client: Any,
+    turns: Any,
+    speaker_voices: dict[str, str],
+    *,
+    ffmpeg_path: str | None = None,
+    sample_rate: int = SAMPLE_RATE,
+    timeout_seconds: float = 120,
+    api_timeout_seconds: float = API_TIMEOUT_SECONDS,
+) -> np.ndarray:
+    """Gera turnos de um ou dois locutores e devolve áudio float32 estéreo da rádio.
+
+    A chamada TTS mantém os turnos e os estilos; o gerador escolhe a configuração
+    single-speaker ou multi-speaker conforme os locutores realmente usados.
+    """
+    api_timeout = validate_api_timeout(api_timeout_seconds)
+
+    if isinstance(sample_rate, bool) or not isinstance(sample_rate, int) or sample_rate <= 0:
+        raise ValueError("A taxa de amostragem precisa ser um inteiro positivo.")
+    if (
+        isinstance(timeout_seconds, bool)
+        or not isinstance(timeout_seconds, (int, float))
+        or not math.isfinite(timeout_seconds)
+        or timeout_seconds <= 0
+    ):
+        raise ValueError("O tempo limite precisa ser um número finito positivo.")
+    if not isinstance(speaker_voices, dict) or not speaker_voices:
+        raise ValueError("O mapa de locutores e vozes precisa ser um dicionário não vazio.")
+
+    executable = ffmpeg_path or shutil.which("ffmpeg")
+    if not executable:
+        raise RuntimeError("ffmpeg não encontrado; a locução não foi solicitada ao Gemini.")
+
+    wav_bytes = generate_dialogue_audio(
+        client,
+        turns,
+        speaker_voices,
+        timeout_seconds=api_timeout,
+    )
+    audio = wav_to_radio_audio(
+        wav_bytes,
+        ffmpeg_path=executable,
+        sample_rate=sample_rate,
+        timeout_seconds=timeout_seconds,
+    )
+
+    if not isinstance(audio, np.ndarray):
+        raise RuntimeError("O adaptador não retornou uma matriz NumPy.")
+    if audio.ndim != 2 or audio.shape[1] != 2 or audio.shape[0] == 0:
+        raise RuntimeError("A locução não está no formato de áudio estéreo esperado.")
+    if audio.dtype != np.float32:
+        raise RuntimeError("A locução precisa estar no formato float32.")
+    if not np.isfinite(audio).all():
+        raise RuntimeError("A locução contém amostras não finitas.")
+    return audio
+
