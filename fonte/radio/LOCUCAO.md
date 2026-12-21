@@ -135,3 +135,11 @@ A voz **pt-BR-Chirp3-HD-Algenib** foi aprovada auditivamente como referência pe
 - Script: `fonte/radio/gerar_audio_gemini.py`. Usa a Gemini Developer API pela API Interactions (`v1beta`) com `GEMINI_API_KEY`; não grava a chave no repositório e valida o WAV retornado antes de salvá-lo. A documentação do Gemini Enterprise/Vertex AI descreve outra rota GenerateContent, com projeto/localização, que não deve ser misturada com a chave AI Studio.
 - Testes locais sem chave: `python -m unittest discover -s fonte/radio -p 'test_*.py' -v`.
 - Documentação oficial: https://ai.google.dev/gemini-api/docs/speech-generation e https://ai.google.dev/gemini-api/docs/pricing.
+
+## Alternância experimental no Gemini TTS — 21/12/2026
+
+A integração experimental mantém **Algenib** como voz principal para o papel `VOZ`. Para preservar a estrutura de dois locutores do jornal, `VOZ2` usa temporariamente a voz predefinida **Kore**, identificada na documentação do Gemini como perfil *Firm*. Kore é somente uma candidata técnica: não foi ouvida nem aprovada para a identidade sonora da rádio.
+
+A voz secundária pode ser alterada pela variável privada `RADIO_GEMINI_VOICE_2`. Não gravar esse valor em arquivos de configuração versionados. A aprovação da segunda voz depende de uma amostra auditiva; até lá, Edge TTS continua padrão e a integração Algenib continua desativada no pipeline principal.
+
+A documentação do Gemini TTS permite solicitações single-speaker e multi-speaker com metadados de locutor e estilo por turno. Isso preserva a alternância estrutural, mas não substitui a avaliação auditiva de timbre, naturalidade e pronúncia.
