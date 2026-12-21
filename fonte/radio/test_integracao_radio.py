@@ -58,7 +58,7 @@ class RadioFake:
         partes.append(("pausa", 0.15))
         falar("Resumo da notícia.", self.VOZ2, self.TOM)
         partes.append(("sting", None))
-        falar("Notícia regional.", self.VOZ2, self.MANCHEte if False else self.MANCHETE)
+        falar("Notícia regional.", self.VOZ2, self.MANCHETE)
         partes.append(("sting", None))
         falar("Encerramento.", self.VOZ, self.MANCHETE)
         if self.partes_inconsistentes:
