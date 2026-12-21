@@ -129,7 +129,7 @@ class IntegracaoRadioTests(unittest.TestCase):
             ["dialogo", "sting", "dialogo", "sting"],
         )
         self.assertIn(I.PAUSA_CURTA, blocos[0][1][0]["text"])
-        self.assertIn(I.PAUSA_CURTA, blocos[1][1][0]["text"])
+        self.assertIn(I.PAUSA_CURTA, blocos[2][1][0]["text"])
         self.assertEqual(blocos[0][1][0]["speaker"], I.SPEAKER_PRIMARY)
         self.assertEqual(blocos[0][1][1]["speaker"], I.SPEAKER_PRIMARY)
 
