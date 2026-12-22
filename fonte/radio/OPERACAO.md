@@ -6,7 +6,7 @@
 ## O que existe neste protótipo
 
 - `index.html`: consulta metadados públicos do Internet Archive e oferece links para os registros originais. Não tem player, download de áudio nem retransmissão.
-- `gerar_audio_google.py`: gerador manual separado, baseado no Google Cloud Text-to-Speech e na voz de referência `pt-BR-Chirp3-HD-Algenib`. Essa rota requer configuração de Google Cloud e faturamento; não é a opção escolhida para a trilha sem custos.
+- `gerar_audio_google.py`: gerador manual separado para a referência auditiva `pt-BR-Chirp3-HD-Algenib`. A rota Google Cloud exige faturamento ativo e pode gerar cobranças; agora fica bloqueada por padrão e só prossegue com `--confirmar-uso-pago`. Não usar essa opção enquanto a orientação for não habilitar cobrança. A biblioteca Cloud TTS foi retirada das dependências padrão.
 - `gerar_audio_gemini.py`: gerador manual da Gemini Developer API, modelo `gemini-3.8-flash-tts`, voz predefinida `Algenib`, via API Interactions em `v1beta`.
 - `adaptador_audio.py` e `voz_algenib.py`: convertem o WAV para o formato float32 estéreo usado pela rádio, sem alterar o pipeline principal.
 - `integracao_radio.py` e `radio_algenib.py`: ponte opt-in que preserva locutor e estilo por turno, stings e pausas; usa Algenib para `VOZ`, Kore como candidata configurável para `VOZ2` e Edge TTS como fallback.
@@ -14,7 +14,7 @@
 
 ## Voz e escolha de custo
 
-A referência auditiva já aprovada pelo responsável pelo projeto é `pt-BR-Chirp3-HD-Algenib`, do Cloud Text-to-Speech. A voz predefinida `Algenib` do Gemini é uma implementação diferente, de perfil *Gravelly*; ela precisa de amostra e aprovação próprias.
+A referência auditiva já aprovada pelo responsável pelo projeto é `pt-BR-Chirp3-HD-Algenib`, do Cloud Text-to-Speech. A voz predefinida `Algenib` do Gemini é uma implementação diferente, de perfil *Gravelly*; ela precisa de amostra e aprovação próprias. A rota Cloud TTS exige faturamento ativo e pode gerar cobranças após a franquia gratuita; o gerador manual agora bloqueia chamadas por padrão.
 
 A tabela oficial da Gemini Developer API consultada em 19/12/2026 lista o uso Standard do `gemini-3.8-flash-tts` como gratuito no Free Tier. A mesma tabela informa que o conteúdo do nível gratuito pode ser usado para melhorar os produtos do Google. Quotas, elegibilidade e disponibilidade dependem da conta; isso não é garantia de acesso sem cartão para toda conta.
 
@@ -98,3 +98,14 @@ Até que essas condições sejam resolvidas, manter Edge TTS, não ativar Algeni
 A ponte agora mantém a alternância estrutural de `VOZ` e `VOZ2` no pedido TTS. Algenib continua como voz principal; Kore é uma opção secundária provisória, configurável por `RADIO_GEMINI_VOICE_2`. Nenhuma gravação real foi gerada e nenhuma das vozes Gemini foi aprovada auditivamente nesta execução.
 
 O pipeline principal permanece inalterado. A integração continua desativada por padrão; sem `RADIO_TTS_PROVIDER=gemini-algenib`, o ponto de entrada delega diretamente ao jornal Edge original.
+
+
+## Atualização técnica — 22/12/2026 (proteção da rota Cloud TTS)
+
+- `gerar_audio_google.py` agora bloqueia a chamada ao Google Cloud Text-to-Speech por padrão. O SDK só é importado e o cliente só é criado quando o operador fornece explicitamente `--confirmar-uso-pago`.
+- O script não ativa nem altera faturamento. A opção de confirmação apenas reconhece que a rota Cloud pode gerar cobranças; esta execução não usou essa opção.
+- A gravação do MP3 passou a ser atômica: saída vazia ou falha de substituição não apaga o arquivo anterior, e temporários são removidos.
+- Logs de erro registram somente a classe da exceção, sem imprimir a mensagem integral do SDK.
+- `google-cloud-texttospeech` foi removido de `requirements.txt` padrão; continua sendo dependência opcional e só deve ser instalada após autorização separada de uso pago.
+- `test_gerar_audio_google.py` cobre bloqueio padrão, ausência de chamada ao SDK, escrita atômica, preservação do arquivo anterior e caminho explicitamente confirmado com cliente simulado.
+- Nenhuma chamada real ao Cloud TTS foi feita.
