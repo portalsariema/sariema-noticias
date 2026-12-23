@@ -133,6 +133,22 @@ class IntegracaoRadioTests(unittest.TestCase):
         self.assertEqual(blocos[0][1][0]["speaker"], I.SPEAKER_PRIMARY)
         self.assertEqual(blocos[0][1][1]["speaker"], I.SPEAKER_PRIMARY)
 
+    def test_segunda_voz_exige_configuracao_explicita_e_nao_consome_quota(self):
+        sintetizar = Mock()
+        criar_cliente = Mock(side_effect=AssertionError("cliente não deve ser criado"))
+
+        with patch.dict(os.environ, {"RADIO_GEMINI_VOICE_2": ""}):
+            with patch.object(I, "criar_cliente_gemini", criar_cliente):
+                resultado = I.jornal_algenib_ou_edge(
+                    self.radio, self.noticias, "/tmp",
+                    sintetizar_dialogo=sintetizar,
+                )
+
+        self.assertEqual(resultado, self.radio.resultado_edge)
+        self.assertEqual(I._mapa_de_vozes(), {I.SPEAKER_PRIMARY: "Algenib"})
+        criar_cliente.assert_not_called()
+        sintetizar.assert_not_called()
+
     def test_usa_dialogo_algenib_e_voz_secundaria_preservando_stings(self):
         audios = [np.full((12, 2), i, dtype=np.float32) for i in range(1, 5)]
         sintetizar = Mock(side_effect=audios)
@@ -141,6 +157,7 @@ class IntegracaoRadioTests(unittest.TestCase):
         resultado = I.jornal_algenib_ou_edge(
             self.radio, self.noticias, "/tmp", clima="Tempo.",
             client=self.client, sintetizar_dialogo=sintetizar, registrar=registrar,
+            voz_secundaria="Kore",
         )
         self.assertEqual(
             [tipo for tipo, _ in resultado],
@@ -233,6 +250,7 @@ class IntegracaoRadioTests(unittest.TestCase):
         resultado = I.jornal_algenib_ou_edge(
             self.radio, self.noticias, "/tmp", client=self.client,
             sintetizar_dialogo=sintetizar, registrar=registrar,
+            voz_secundaria="Kore",
         )
         self.assertEqual(resultado, self.radio.resultado_edge)
         self.assertEqual(sintetizar.call_count, 2)
@@ -250,7 +268,8 @@ class IntegracaoRadioTests(unittest.TestCase):
             side_effect=RuntimeError("GEMINI_API_KEY não configurada"),
         ):
             resultado = I.jornal_algenib_ou_edge(
-                self.radio, self.noticias, "/tmp", sintetizar_dialogo=sintetizar
+                self.radio, self.noticias, "/tmp", sintetizar_dialogo=sintetizar,
+                voz_secundaria="Kore",
             )
         self.assertEqual(resultado, self.radio.resultado_edge)
         sintetizar.assert_not_called()
@@ -260,7 +279,7 @@ class IntegracaoRadioTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "falha TTS"):
             I.jornal_algenib_ou_edge(
                 self.radio, self.noticias, "/tmp", client=self.client,
-                fallback_edge=False, sintetizar_dialogo=sintetizar,
+                fallback_edge=False, sintetizar_dialogo=sintetizar, voz_secundaria="Kore",
             )
         self.assertEqual(len(self.radio.chamadas_jornal), 1)
 
