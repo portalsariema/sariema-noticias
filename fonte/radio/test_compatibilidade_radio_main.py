@@ -20,6 +20,7 @@ from integracao_radio import jornal_algenib_ou_edge, montar_roteiro
 
 ROOT = Path(__file__).resolve().parents[2]
 MAIN_RADIO_PATH = ROOT / "base-main" / "radio.py"
+MAIN_RADIO_GEMINI_PATH = ROOT / "base-main" / "radio_gemini.py"
 
 
 def carregar_radio_main():
@@ -32,7 +33,23 @@ def carregar_radio_main():
     return module
 
 
-@unittest.skipUnless(MAIN_RADIO_PATH.is_file(), "checkout da branch main não disponível")
+def carregar_radio_gemini_main(radio_module):
+    """Carrega o Gemini TTS já existente na main, sem rede e usando o radio.py carregado."""
+    spec = importlib.util.spec_from_file_location(
+        "sariema_radio_gemini_main", MAIN_RADIO_GEMINI_PATH
+    )
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Não foi possível carregar {MAIN_RADIO_GEMINI_PATH}")
+    module = importlib.util.module_from_spec(spec)
+    with patch.dict(sys.modules, {"radio": radio_module}):
+        spec.loader.exec_module(module)
+    return module
+
+
+@unittest.skipUnless(
+    MAIN_RADIO_PATH.is_file() and MAIN_RADIO_GEMINI_PATH.is_file(),
+    "checkout da branch main não disponível",
+)
 class CompatibilidadeRadioMainTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -59,6 +76,18 @@ class CompatibilidadeRadioMainTests(unittest.TestCase):
                 "fonte": "Sariema Notícias",
             },
         ]
+
+    def test_gemini_existente_da_main_permanece_separado_da_ponte_algenib(self):
+        gemini_main = carregar_radio_gemini_main(self.radio)
+
+        self.assertIs(gemini_main.R, self.radio)
+        self.assertEqual(gemini_main.EDICOES, (7, 12, 18))
+        self.assertEqual(
+            (gemini_main.LOCUTOR, gemini_main.LOCUTORA),
+            ("Fenrir", "Fola"),
+        )
+        self.assertTrue(callable(gemini_main.edicao))
+        self.assertTrue(callable(gemini_main.programete))
 
     def gerar_partes_com_audio_simulado(self):
         audio = np.ones((self.radio.SR // 5, 2), dtype=np.float32)
