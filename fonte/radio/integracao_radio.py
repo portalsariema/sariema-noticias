@@ -16,7 +16,6 @@ from gerar_audio_gemini import STYLE, VOICE, validate_transcript, validate_voice
 from voz_algenib import synthesize_radio_dialogue
 
 MAX_SOLICITACOES_TTS = 12
-DEFAULT_SECONDARY_VOICE = "Kore"
 SPEAKER_PRIMARY = "locutor_principal"
 SPEAKER_SECONDARY = "locutor_secundario"
 PAUSA_CURTA = "<short pause>"
@@ -68,17 +67,20 @@ def _estilo_do_tom(radio_module: Any, tom: Any) -> str:
 
 
 def _mapa_de_vozes(voz_secundaria: str | None = None) -> dict[str, str]:
-    """Mantém Algenib como locutor principal e Kore como candidato secundário configurável."""
-    candidata = voz_secundaria or os.environ.get(
-        "RADIO_GEMINI_VOICE_2", DEFAULT_SECONDARY_VOICE
-    )
+    """Usa Algenib por padrão; a segunda voz só entra após configuração explícita."""
+    candidata = voz_secundaria
+    if candidata is None:
+        candidata = os.environ.get("RADIO_GEMINI_VOICE_2", "").strip()
+
+    vozes = {SPEAKER_PRIMARY: VOICE}
+    if isinstance(candidata, str) and not candidata.strip():
+        return vozes
+
     candidata = validate_voice(candidata)
     if candidata.casefold() == VOICE.casefold():
         raise ValueError("A voz secundária precisa ser diferente de Algenib.")
-    return {
-        SPEAKER_PRIMARY: VOICE,
-        SPEAKER_SECONDARY: candidata,
-    }
+    vozes[SPEAKER_SECONDARY] = candidata
+    return vozes
 
 
 def montar_partes(radio_module: Any, noticias: Any, *, completo: bool = True,
@@ -274,6 +276,21 @@ def jornal_algenib_ou_edge(
             )
 
         speaker_voices = _mapa_de_vozes(voz_secundaria)
+        locutores_necessarios = {
+            turno["speaker"]
+            for tipo, valor in blocos
+            if tipo == "dialogo"
+            for turno in valor
+        }
+        if (
+            SPEAKER_SECONDARY in locutores_necessarios
+            and SPEAKER_SECONDARY not in speaker_voices
+        ):
+            raise RuntimeError(
+                "RADIO_GEMINI_VOICE_2 não configurada; a segunda voz exige "
+                "seleção e aprovação auditiva explícitas."
+            )
+
         cliente = client if client is not None else criar_cliente_gemini(api_key)
         sintetizador = sintetizar_dialogo or synthesize_radio_dialogue
         resultado: list[tuple[str, Any]] = []
