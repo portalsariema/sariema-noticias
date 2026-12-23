@@ -74,6 +74,7 @@ class CompatibilidadeRadioMainTests(unittest.TestCase):
             client=object(),
             sintetizar_dialogo=sintetizar,
             registrar=registrar,
+            voz_secundaria="Kore",
         )
         # A estrutura real do jornal tem abertura, duas matérias, transição
         # regional e encerramento. Cada bloco entre stings usa uma chamada,
