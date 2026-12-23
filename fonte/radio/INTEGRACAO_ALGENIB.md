@@ -178,13 +178,14 @@ Referências oficiais:
 A captura agora preserva os metadados recebidos em cada chamada de `radio.py:voz()`:
 
 - `VOZ` é mapeada para o papel Gemini `locutor_principal`, com a voz **Algenib**.
-- `VOZ2` é mapeada para `locutor_secundario`, com **Kore** como candidato técnico padrão.
-- A voz secundária pode ser substituída pela variável privada de ambiente `RADIO_GEMINI_VOICE_2`; a configuração não é gravada no repositório.
-- Os perfis `MANCHETE` e `TOM` são convertidos em instruções de estilo por turno. Se o bloco contiver apenas um locutor, o gerador usa a configuração single-speaker e mantém o estilo de cada turno; se contiver os dois, usa a estrutura multi-speaker documentada pela API Interactions.
-- A validação exige vozes distintas para dois locutores. Um identificador Edge desconhecido ou uma configuração inválida provoca fallback para o jornal Edge original, antes de sintetizar o bloco.
+- `VOZ2` só recebe uma voz quando ela é informada explicitamente por parâmetro ou pela variável privada `RADIO_GEMINI_VOICE_2`.
+- **Não existe segunda voz padrão.** Sem essa configuração, se o roteiro exigir `VOZ2`, o jornal inteiro retorna ao Edge antes de criar o cliente Gemini ou consumir quota.
+- Kore continua como candidata de teste, não como voz selecionada ou aprovada. A variável não é gravada no repositório.
+- Os perfis `MANCHETE` e `TOM` são convertidos em instruções de estilo por turno. Se o bloco contiver apenas um locutor, o gerador usa a configuração single-speaker; se contiver os dois, usa a estrutura multi-speaker documentada pela API Interactions.
+- A validação exige vozes distintas para dois locutores. Um identificador Edge desconhecido ou uma configuração inválida provoca fallback para o jornal Edge original, antes de sintetizar qualquer bloco.
 - O limite de 12 solicitações continua contando blocos entre stings, não a quantidade de turnos.
 
-**Kore é apenas uma candidata técnica, não uma voz aprovada auditivamente.** A referência principal continua sendo Algenib; a comparação auditiva com a referência original `pt-BR-Chirp3-HD-Algenib` ainda está pendente. Não declarar identidade sonora aprovada.
+**Algenib permanece a referência principal.** A comparação auditiva com a implementação original `pt-BR-Chirp3-HD-Algenib` ainda está pendente. Nenhuma segunda voz deve ser considerada aprovada sem amostra e avaliação auditiva.
 
 A integração continua opt-in e ainda não foi conectada ao `radio.py` principal. Nenhuma voz foi ativada na programação.
 
@@ -217,3 +218,20 @@ A integração experimental passou a usar o formato single-speaker ou multi-spea
 - Os testes cobrem o formato do pedido, a captura dos dois locutores e a compatibilidade com o `radio.py` real da `main`; usam clientes simulados e não chamam o Gemini.
 
 Referência da API: https://ai.google.dev/gemini-api/docs/speech-generation
+
+
+## 13. Qualificação do Gemini 3.8 TTS — 23/12/2026
+
+A revisão das informações públicas mais recentes encontrou relatos de dois comportamentos que impedem tratar uma resposta HTTP 200 e um WAV válido como aprovação de locução:
+
+- Em 17/12/2026, um usuário relatou fala adicional não presente no texto em três gerações single-speaker do `gemini-3.8-flash-tts`. Em 21/12/2026, uma resposta da equipe do Google no fórum informou que o comportamento foi reproduzido e estava sendo investigado.
+- Em relatos de consistência vocal, usuários descreveram mudanças de timbre em gerações longas e multi-speaker. A equipe do Google informou melhorias em 14/12/2026; relatos de persistência continuaram em 16 e 18/12. Um caso controlado com Zephyr e Algenib em mandarim atribuiu a mudança principalmente às falas de Zephyr; Algenib permaneceu estável naquele teste. Isso não prova que a configuração de português da Rádio Sariema será afetada, mas reforça a necessidade de ouvir a amostra.
+
+A implementação desta branch não envia `mode="conversational"`; portanto, o relato público de rejeição desse parâmetro não é uma dependência do payload atual.
+
+**Critério de liberação:** gerar somente uma amostra curta com texto público aprovado, ouvir toda a gravação, conferir que não existe fala além do roteiro, validar pronúncia e identificar corretamente cada locutor. O pipeline atual valida a estrutura WAV, mas não dispõe de reconhecimento de fala para provar correspondência textual. Até essa avaliação, manter Algenib opt-in, Edge como fallback e nenhuma publicação/transmissão automática.
+
+Referências:
+- Guia oficial TTS: https://ai.google.dev/gemini-api/docs/speech-generation
+- Relato de fala adicional e resposta do Google em 21/12: https://discuss.ai.google.dev/t/tts-bug-gemini-3-8-flash-tts-invents-a-second-speakers-reply-after-the-input-text-in-single-speaker-requests-3-3-reproducible/215217
+- Relatos de consistência vocal e atualizações do Google em 14 e 18/12: https://discuss.ai.google.dev/t/gemini-3-8-tts-voice-consistency-issue/186103?page=2
