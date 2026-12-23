@@ -39,3 +39,15 @@ O código atual valida o contêiner WAV e os parâmetros de áudio, mas não faz
 - Guia oficial de TTS: https://ai.google.dev/gemini-api/docs/speech-generation
 - Relato de fala adicional e resposta do Google em 21/12/2026: https://discuss.ai.google.dev/t/tts-bug-gemini-3-8-flash-tts-invents-a-second-speakers-reply-after-the-input-text-in-single-speaker-requests-3-3-reproducible/215217
 - Relatos de consistência vocal e atualizações do Google em 14 e 18/12/2026: https://discuss.ai.google.dev/t/gemini-3-8-tts-voice-consistency-issue/186103?page=2
+
+## Separação de preços e faturamento — consulta em 23/12/2026
+
+A documentação de preços da **Gemini Developer API / AI Studio**, que é a rota usada por esta branch, lista o Standard de `gemini-3.8-flash-tts` com entrada e saída gratuitas no Free Tier. O conteúdo desse nível pode ser usado para melhorar os produtos do Google. Para o nível pago, a tabela mostra US$ 0,50 por 1 milhão de tokens de texto e US$ 9,00 por 1 milhão de tokens de áudio até 31/12/2026; a partir de 01/01/2027, US$ 1,00 e US$ 18,00, respectivamente.
+
+Isso não deve ser confundido com a página de preços do **Google Cloud Text-to-Speech**, que lista Gemini-TTS sem franquia gratuita e exige faturamento ativo. A rota Cloud/Chirp 3 HD continua bloqueada por padrão no gerador separado `gerar_audio_google.py`.
+
+A tabela pública não confirma se a conta específica da Sariema terá acesso ao Free Tier sem cartão. Essa elegibilidade só pode ser confirmada na conta do AI Studio; não foi feita chamada real nem alteração de faturamento.
+
+Referências:
+- Gemini Developer API: https://ai.google.dev/gemini-api/docs/pricing
+- Google Cloud Text-to-Speech: https://cloud.google.com/text-to-speech/pricing?hl=pt-BR
