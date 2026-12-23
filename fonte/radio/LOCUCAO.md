@@ -136,10 +136,12 @@ A voz **pt-BR-Chirp3-HD-Algenib** foi aprovada auditivamente como referência pe
 - Testes locais sem chave: `python -m unittest discover -s fonte/radio -p 'test_*.py' -v`.
 - Documentação oficial: https://ai.google.dev/gemini-api/docs/speech-generation e https://ai.google.dev/gemini-api/docs/pricing.
 
-## Alternância experimental no Gemini TTS — 21/12/2026
+## Alternância experimental no Gemini TTS — 23/12/2026
 
-A integração experimental mantém **Algenib** como voz principal para o papel `VOZ`. Para preservar a estrutura de dois locutores do jornal, `VOZ2` usa temporariamente a voz predefinida **Kore**, identificada na documentação do Gemini como perfil *Firm*. Kore é somente uma candidata técnica: não foi ouvida nem aprovada para a identidade sonora da rádio.
+**Algenib continua sendo a única voz predefinida da integração.** O papel `VOZ` usa Algenib. O papel `VOZ2` não recebe uma voz automática: a segunda voz só pode ser selecionada por parâmetro explícito ou pela variável privada `RADIO_GEMINI_VOICE_2`.
 
-A voz secundária pode ser alterada pela variável privada `RADIO_GEMINI_VOICE_2`. Não gravar esse valor em arquivos de configuração versionados. A aprovação da segunda voz depende de uma amostra auditiva; até lá, Edge TTS continua padrão e a integração Algenib continua desativada no pipeline principal.
+Kore permanece apenas uma candidata de teste, não uma escolha aprovada. Sem uma segunda voz configurada, se o roteiro exigir `VOZ2`, o jornal inteiro retorna ao Edge TTS antes de criar o cliente Gemini ou consumir quota. Isso evita misturar Algenib e Edge no mesmo jornal e impede ativar uma voz ainda não avaliada.
 
-A documentação do Gemini TTS permite solicitações single-speaker e multi-speaker com metadados de locutor e estilo por turno. Isso preserva a alternância estrutural, mas não substitui a avaliação auditiva de timbre, naturalidade e pronúncia.
+Não gravar `RADIO_GEMINI_VOICE_2` em arquivos de configuração versionados. A seleção de uma segunda voz depende de amostra real e aprovação auditiva. Edge TTS continua padrão e a integração Algenib continua desativada no pipeline principal.
+
+A documentação do Gemini TTS permite solicitações single-speaker e multi-speaker com metadados de locutor e estilo por turno. O formato correto da requisição não garante, por si só, identidade vocal estável nem transcrição exata; ver também `RISCO_TTS.md`.
