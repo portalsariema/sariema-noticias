@@ -235,3 +235,12 @@ Referências:
 - Guia oficial TTS: https://ai.google.dev/gemini-api/docs/speech-generation
 - Relato de fala adicional e resposta do Google em 21/12: https://discuss.ai.google.dev/t/tts-bug-gemini-3-8-flash-tts-invents-a-second-speakers-reply-after-the-input-text-in-single-speaker-requests-3-3-reproducible/215217
 - Relatos de consistência vocal e atualizações do Google em 14 e 18/12: https://discuss.ai.google.dev/t/gemini-3-8-tts-voice-consistency-issue/186103?page=2
+
+
+## 14. Coexistência com o Gemini TTS já existente na main — 23/12/2026
+
+A revisão da versão atual da `main` confirmou que o projeto já possui `radio_gemini.py`, separado desta ponte Algenib. O módulo atual define as vozes **Fenrir** e **Fola**, programa edições principais às 7h, 12h e 18h e expõe as rotinas `edicao()` e `programete()`, chamadas pelo fluxo existente de `radio.py`.
+
+Esta PR não substitui, importa nem altera esse módulo. A ponte Algenib permanece isolada e não foi conectada ao `radio.py`. Antes de qualquer integração futura, será necessário decidir tecnicamente se Algenib substituirá alguma edição, será uma opção paralela ou ficará restrita a uma amostra de avaliação. Não ativar duas rotas TTS para o mesmo boletim nem presumir que os limites de quota sejam compartilhados.
+
+O teste `test_compatibilidade_radio_main.py` agora carrega também o `radio_gemini.py` real da `main`, com o `radio.py` correspondente, e verifica os locutores, horários e funções existentes. O teste não chama a API, não gera áudio e não altera a programação.
