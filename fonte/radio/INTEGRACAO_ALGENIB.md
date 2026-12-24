@@ -182,7 +182,7 @@ A captura agora preserva os metadados recebidos em cada chamada de `radio.py:voz
 - **Não existe segunda voz padrão.** Sem essa configuração, se o roteiro exigir `VOZ2`, o jornal inteiro retorna ao Edge antes de criar o cliente Gemini ou consumir quota.
 - Kore continua como candidata de teste, não como voz selecionada ou aprovada. A variável não é gravada no repositório.
 - Os perfis `MANCHETE` e `TOM` são convertidos em instruções de estilo por turno. Se o bloco contiver apenas um locutor, o gerador usa a configuração single-speaker; se contiver os dois, usa a estrutura multi-speaker documentada pela API Interactions.
-- A validação exige vozes distintas para dois locutores. Um identificador Edge desconhecido ou uma configuração inválida provoca fallback para o jornal Edge original, antes de sintetizar qualquer bloco.
+- A validação exige vozes distintas para os dois locutores e rejeita localmente qualquer bloco com mais de dois locutores, limite da API Gemini TTS multi-speaker. Um identificador Edge desconhecido ou uma configuração inválida provoca fallback para o jornal Edge original, antes de sintetizar qualquer bloco.
 - O limite de 12 solicitações continua contando blocos entre stings, não a quantidade de turnos.
 
 **Algenib permanece a referência principal.** A comparação auditiva com a implementação original `pt-BR-Chirp3-HD-Algenib` ainda está pendente. Nenhuma segunda voz deve ser considerada aprovada sem amostra e avaliação auditiva.

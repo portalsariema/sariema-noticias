@@ -253,8 +253,9 @@ def jornal_algenib_ou_edge(
     """Devolve partes para radio.mixar(), preservando stings e fallback Edge.
 
     Cada bloco entre stings gera uma solicitação Gemini. O locutor VOZ usa
-    Algenib; VOZ2 usa a voz secundária configurada (Kore por padrão). Os turnos
-    preservam estilo e locutor, e os stings continuam separados para radio.mixar().
+    Algenib; VOZ2 só é aceita quando uma segunda voz é configurada explicitamente.
+    Sem ela, o jornal inteiro retorna ao Edge antes de criar o cliente Gemini.
+    Os turnos preservam estilo e locutor, e os stings continuam separados para radio.mixar().
     O limite padrão de 12 solicitações é verificado antes de criar o cliente.
     """
     if (

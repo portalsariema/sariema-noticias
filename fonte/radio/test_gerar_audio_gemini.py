@@ -201,6 +201,32 @@ class DialogueRequestTests(unittest.TestCase):
                 self.turns, {"principal": "Algenib", "secundario": "Algenib"}
             )
 
+    def test_rejects_more_than_two_speakers_before_api_call(self):
+        turns = [
+            {"text": "Abertura.", "speaker": "principal", "style": "firme"},
+            {"text": "Resumo.", "speaker": "secundario", "style": "calmo"},
+            {"text": "Encerramento.", "speaker": "terciario", "style": "neutro"},
+        ]
+        voices = {
+            "principal": "Algenib",
+            "secundario": "Kore",
+            "terciario": "Puck",
+        }
+
+        class FakeInteractions:
+            def __init__(self):
+                self.calls = []
+
+            def create(self, **kwargs):
+                self.calls.append(kwargs)
+                raise AssertionError("A API não deveria ser chamada.")
+
+        interactions = FakeInteractions()
+        client = SimpleNamespace(interactions=interactions)
+        with self.assertRaisesRegex(ValueError, "no máximo dois locutores"):
+            generate_dialogue_audio(client, turns, voices)
+        self.assertEqual(interactions.calls, [])
+
     def test_generate_dialogue_uses_interactions_timeout_and_validates_wav(self):
         expected = sample_wav()
 

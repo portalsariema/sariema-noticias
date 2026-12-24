@@ -163,6 +163,8 @@ def _normalize_dialogue(
         )
 
     used_voices = {speaker: voices[speaker] for speaker in used}
+    if len(used_voices) > 2:
+        raise ValueError("A Gemini TTS aceita no máximo dois locutores por solicitação.")
     if len(used_voices) > 1 and len(set(used_voices.values())) != len(used_voices):
         raise ValueError("Cada locutor usado precisa ter uma voz predefinida distinta.")
     return normalized, used_voices
