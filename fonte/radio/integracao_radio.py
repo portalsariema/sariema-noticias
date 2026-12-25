@@ -12,7 +12,10 @@ import os
 import re
 from typing import Any, Callable
 
-from gerar_audio_gemini import STYLE, VOICE, validate_transcript, validate_voice
+from gerar_audio_gemini import (
+    STYLE, VOICE, require_free_tier_confirmation,
+    validate_transcript, validate_voice,
+)
 from voz_algenib import synthesize_radio_dialogue
 
 MAX_SOLICITACOES_TTS = 12
@@ -38,6 +41,7 @@ def criar_cliente_gemini(api_key: str | None = None) -> Any:
     chave = (api_key or os.environ.get("GEMINI_API_KEY", "")).strip()
     if not chave:
         raise RuntimeError("GEMINI_API_KEY não configurada no ambiente.")
+    require_free_tier_confirmation()
     try:
         from google import genai
     except ImportError as exc:
