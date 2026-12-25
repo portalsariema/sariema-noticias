@@ -6,6 +6,19 @@ O gerador `gerar_audio_gemini.py` envia os pedidos pela Gemini Developer API / A
 
 Isso **não muda por si só os termos de tratamento de dados do nível gratuito**. A tabela oficial da Gemini Developer API informa que o conteúdo do Free Tier pode ser usado para melhorar os produtos do Google.
 
+## Proteção contra uso pago acidental
+
+A chave da API não informa ao código, de forma confiável, se o projeto está no Free Tier ou em uma modalidade paga. Por isso, todas as rotas de síntese exigem a variável `RADIO_GEMINI_FREE_TIER_CONFIRMED=1`. Ela deve ser configurada somente depois de verificar, no Google AI Studio, que o projeto associado à `GEMINI_API_KEY` está no Free Tier e sem faturamento ativo. Essa variável é uma confirmação operacional do responsável, não uma verificação automática feita pelo programa.
+
+Sem a confirmação:
+
+- `gerar_audio_gemini.py` encerra com código 3 antes de importar o SDK ou chamar a API;
+- `criar_cliente_gemini()` bloqueia antes de importar o SDK;
+- `generate_audio()` e `generate_dialogue_audio()` bloqueiam antes de `interactions.create()`, inclusive quando recebem um cliente injetado;
+- a ponte do jornal usa o jornal Edge original como fallback.
+
+A proteção não ativa faturamento, não cria projetos e não altera a conta Google. Não defina a variável apenas para contornar o bloqueio.
+
 ## Regra para o conteúdo enviado
 
 A rotina deve receber somente textos:
