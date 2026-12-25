@@ -1,7 +1,7 @@
 # Integração da voz Algenib ao pipeline atual
 
 **Status:** ponte reversível e adaptador de integração implementados e testados por unidade; ativação no pipeline principal ainda não realizada.  
-**Referência do repositório:** branch main, código consultado em 20/12/2026.
+**Referência do repositório:** branch main, código e contrato de integração revalidados em 25/12/2026.
 
 ## 1. Como o pipeline funciona hoje
 
