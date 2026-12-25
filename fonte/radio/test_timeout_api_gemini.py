@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import os
 import unittest
 import wave
 from io import BytesIO
@@ -12,6 +13,7 @@ import numpy as np
 
 from gerar_audio_gemini import (
     API_TIMEOUT_SECONDS,
+    FREE_TIER_CONFIRMATION_ENV,
     generate_audio,
     validate_api_timeout,
 )
@@ -50,6 +52,11 @@ class ValidateApiTimeoutTests(unittest.TestCase):
 
 
 class GenerateAudioTimeoutTests(unittest.TestCase):
+    def setUp(self):
+        self.free_tier_patch = patch.dict(os.environ, {FREE_TIER_CONFIRMATION_ENV: "1"})
+        self.free_tier_patch.start()
+        self.addCleanup(self.free_tier_patch.stop)
+
     def test_passes_wall_clock_timeout_to_interactions_create(self):
         expected = sample_wav()
 
