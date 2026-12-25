@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import os
 import shutil
 import unittest
 import wave
@@ -11,7 +12,7 @@ from unittest.mock import patch
 
 import numpy as np
 
-from gerar_audio_gemini import VOICE
+from gerar_audio_gemini import FREE_TIER_CONFIRMATION_ENV, VOICE
 from voz_algenib import synthesize_radio_dialogue, synthesize_radio_voice
 
 
@@ -42,6 +43,9 @@ class FakeClient:
 
 class AlgenibRadioBridgeTests(unittest.TestCase):
     def setUp(self):
+        self.free_tier_patch = patch.dict(os.environ, {FREE_TIER_CONFIRMATION_ENV: "1"})
+        self.free_tier_patch.start()
+        self.addCleanup(self.free_tier_patch.stop)
         self.client = FakeClient()
         self.audio = np.zeros((240, 2), dtype=np.float32)
         self.ffmpeg_patch = patch("voz_algenib.shutil.which", return_value="/usr/bin/ffmpeg")
@@ -143,6 +147,11 @@ class AlgenibRadioBridgeTests(unittest.TestCase):
 
 
 class AlgenibMultiSpeakerBridgeTests(unittest.TestCase):
+    def setUp(self):
+        self.free_tier_patch = patch.dict(os.environ, {FREE_TIER_CONFIRMATION_ENV: "1"})
+        self.free_tier_patch.start()
+        self.addCleanup(self.free_tier_patch.stop)
+
     def test_dialogue_preserves_two_voice_configuration_and_radio_audio(self):
         client = FakeClient()
         audio = np.zeros((240, 2), dtype=np.float32)
