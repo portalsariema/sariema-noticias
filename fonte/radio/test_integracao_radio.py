@@ -1,6 +1,7 @@
 """Testes do adaptador multi-locutor entre o jornal atual e a locução Gemini."""
 from __future__ import annotations
 
+import builtins
 import os
 import unittest
 from unittest.mock import Mock, patch
@@ -260,6 +261,25 @@ class IntegracaoRadioTests(unittest.TestCase):
             "Algenib indisponível (RuntimeError); usando Edge TTS.",
         )
         self.assertNotIn("segredo", registrar.call_args.args[0])
+
+    def test_chave_sem_confirmacao_free_tier_aciona_edge_sem_importar_sdk(self):
+        sintetizar = Mock()
+        real_import = builtins.__import__
+
+        def guarded_import(name, *args, **kwargs):
+            if name == "google":
+                raise AssertionError("O SDK não deveria ser importado sem confirmação do Free Tier.")
+            return real_import(name, *args, **kwargs)
+
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "placeholder"}, clear=True):
+            with patch("builtins.__import__", side_effect=guarded_import):
+                resultado = I.jornal_algenib_ou_edge(
+                    self.radio, self.noticias, "/tmp",
+                    sintetizar_dialogo=sintetizar, voz_secundaria="Kore",
+                )
+
+        self.assertEqual(resultado, self.radio.resultado_edge)
+        sintetizar.assert_not_called()
 
     def test_chave_ausente_aciona_edge_sem_sintese(self):
         sintetizar = Mock()
