@@ -17,8 +17,10 @@ from unittest.mock import patch
 from types import SimpleNamespace
 
 from gerar_audio_gemini import (
+    FREE_TIER_CONFIRMATION_ENV,
     MODEL,
     VOICE,
+    require_free_tier_confirmation,
     build_interaction_request,
     build_dialogue_interaction_request,
     build_multi_speaker_interaction_request,
@@ -45,6 +47,16 @@ def sample_wav() -> bytes:
     return buffer.getvalue()
 
 
+class FreeTierConfirmationTests(unittest.TestCase):
+    def test_accepts_only_explicit_one(self):
+        require_free_tier_confirmation({FREE_TIER_CONFIRMATION_ENV: "1"})
+        for value in (None, "", "0", "true", "yes", "sim"):
+            env = {} if value is None else {FREE_TIER_CONFIRMATION_ENV: value}
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(RuntimeError, "RADIO_GEMINI_FREE_TIER_CONFIRMED=1"):
+                    require_free_tier_confirmation(env)
+
+
 class ValidateTranscriptTests(unittest.TestCase):
     def test_trims_text(self):
         self.assertEqual(validate_transcript("  notícia  "), "notícia")
@@ -65,6 +77,11 @@ class ValidateTranscriptTests(unittest.TestCase):
 
 
 class RequestTests(unittest.TestCase):
+    def setUp(self):
+        self.free_tier_patch = patch.dict(os.environ, {FREE_TIER_CONFIRMATION_ENV: "1"})
+        self.free_tier_patch.start()
+        self.addCleanup(self.free_tier_patch.stop)
+
     def test_uses_documented_interactions_request_and_algenib(self):
         request = build_interaction_request("Teste de locução")
         self.assertEqual(request["model"], MODEL)
@@ -112,6 +129,22 @@ class RequestTests(unittest.TestCase):
                     generate_audio(client, "Boletim público", voice)
         self.assertEqual(interactions.calls, [])
 
+    def test_generate_audio_blocks_without_free_tier_confirmation_before_api_call(self):
+        class FakeInteractions:
+            def __init__(self):
+                self.calls = []
+
+            def create(self, **kwargs):
+                self.calls.append(kwargs)
+                raise AssertionError("A API não deveria ser chamada.")
+
+        interactions = FakeInteractions()
+        client = SimpleNamespace(interactions=interactions)
+        with patch.dict(os.environ, {}, clear=True):
+            with self.assertRaisesRegex(RuntimeError, "RADIO_GEMINI_FREE_TIER_CONFIRMED=1"):
+                generate_audio(client, "Teste público")
+        self.assertEqual(interactions.calls, [])
+
     def test_generate_audio_calls_interactions_and_validates_wav(self):
         expected = sample_wav()
 
@@ -135,6 +168,9 @@ class RequestTests(unittest.TestCase):
 
 class DialogueRequestTests(unittest.TestCase):
     def setUp(self):
+        self.free_tier_patch = patch.dict(os.environ, {FREE_TIER_CONFIRMATION_ENV: "1"})
+        self.free_tier_patch.start()
+        self.addCleanup(self.free_tier_patch.stop)
         self.turns = [
             {"text": "Está no ar o Jornal da Sariema.", "speaker": "principal", "style": "firme"},
             {"text": "Confira as notícias da região.", "speaker": "secundario", "style": "calmo"},
@@ -225,6 +261,22 @@ class DialogueRequestTests(unittest.TestCase):
         client = SimpleNamespace(interactions=interactions)
         with self.assertRaisesRegex(ValueError, "no máximo dois locutores"):
             generate_dialogue_audio(client, turns, voices)
+        self.assertEqual(interactions.calls, [])
+
+    def test_generate_dialogue_blocks_without_free_tier_confirmation_before_api_call(self):
+        class FakeInteractions:
+            def __init__(self):
+                self.calls = []
+
+            def create(self, **kwargs):
+                self.calls.append(kwargs)
+                raise AssertionError("A API não deveria ser chamada.")
+
+        interactions = FakeInteractions()
+        client = SimpleNamespace(interactions=interactions)
+        with patch.dict(os.environ, {}, clear=True):
+            with self.assertRaisesRegex(RuntimeError, "RADIO_GEMINI_FREE_TIER_CONFIRMED=1"):
+                generate_dialogue_audio(client, self.turns, self.voices)
         self.assertEqual(interactions.calls, [])
 
     def test_generate_dialogue_uses_interactions_timeout_and_validates_wav(self):
@@ -370,6 +422,30 @@ class Mp3SaveTests(unittest.TestCase):
 
 
 class OutputPreflightTests(unittest.TestCase):
+    def test_cli_blocks_without_free_tier_confirmation_before_google_import(self):
+        stderr = StringIO()
+        real_import = builtins.__import__
+
+        def guarded_import(name, *args, **kwargs):
+            if name == "google":
+                raise AssertionError("O SDK não deveria ser importado sem confirmação do Free Tier.")
+            return real_import(name, *args, **kwargs)
+
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "boletim.wav"
+            with patch.object(
+                sys, "argv",
+                ["gerar_audio_gemini.py", "--text", "Boletim público", "--output", str(output)],
+            ), patch.dict(os.environ, {"GEMINI_API_KEY": "placeholder"}, clear=True), patch(
+                "builtins.__import__", side_effect=guarded_import
+            ):
+                with redirect_stderr(stderr):
+                    result = main()
+
+        self.assertEqual(result, 3)
+        self.assertIn("RADIO_GEMINI_FREE_TIER_CONFIRMED=1", stderr.getvalue())
+        self.assertIn("Nenhuma chamada foi feita", stderr.getvalue())
+
     def test_rejects_existing_directory_as_audio_target(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "boletim.wav"
