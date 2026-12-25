@@ -16,7 +16,7 @@
 
 A referência auditiva já aprovada pelo responsável pelo projeto é `pt-BR-Chirp3-HD-Algenib`, do Cloud Text-to-Speech. A voz predefinida `Algenib` do Gemini é uma implementação diferente, de perfil *Gravelly*; ela precisa de amostra e aprovação próprias. A rota Cloud TTS exige faturamento ativo e pode gerar cobranças após a franquia gratuita; o gerador manual agora bloqueia chamadas por padrão.
 
-A tabela oficial da Gemini Developer API consultada em 19/12/2026 lista o uso Standard do `gemini-3.8-flash-tts` como gratuito no Free Tier. A mesma tabela informa que o conteúdo do nível gratuito pode ser usado para melhorar os produtos do Google. Quotas, elegibilidade e disponibilidade dependem da conta; isso não é garantia de acesso sem cartão para toda conta.
+A tabela oficial da Gemini Developer API consultada em 25/12/2026 lista o uso Standard do `gemini-3.8-flash-tts` como gratuito no Free Tier. A mesma tabela informa que o conteúdo do nível gratuito pode ser usado para melhorar os produtos do Google. Quotas, elegibilidade e disponibilidade dependem da conta; isso não é garantia de acesso sem cartão para toda conta.
 
 **Regra operacional:** usar somente a modalidade gratuita se a conta oferecer acesso sem cadastrar pagamento. Se a interface exigir cartão, billing ou upgrade, interromper o teste e manter Edge TTS. Não habilitar faturamento para contornar bloqueios.
 
@@ -32,10 +32,11 @@ Referências oficiais:
 
 1. Criar uma chave no Google AI Studio, caso a conta ofereça a faixa gratuita sem exigir cartão.
 2. Configurar `GEMINI_API_KEY` somente como variável de ambiente local ou segredo privado.
-3. Instalar as dependências: `python -m pip install -r fonte/radio/requirements.txt`.
-4. Salvar um roteiro público já aprovado em arquivo UTF-8.
-5. Gerar WAV: `python fonte/radio/gerar_audio_gemini.py --input boletim.txt --output teste-algenib.wav`.
-6. Se necessário, gerar MP3: `python fonte/radio/gerar_audio_gemini.py --input boletim.txt --output teste-algenib.mp3`. Essa conversão exige FFmpeg local.
+3. Conferir no AI Studio que o projeto associado à chave está no Free Tier e sem faturamento ativo; só depois definir `RADIO_GEMINI_FREE_TIER_CONFIRMED=1`. O código não verifica o tier automaticamente e bloqueia a síntese sem essa confirmação.
+4. Instalar as dependências: `python -m pip install -r fonte/radio/requirements.txt`.
+5. Salvar um roteiro público já aprovado em arquivo UTF-8.
+6. Gerar WAV: `python fonte/radio/gerar_audio_gemini.py --input boletim.txt --output teste-algenib.wav`.
+7. Se necessário, gerar MP3: `python fonte/radio/gerar_audio_gemini.py --input boletim.txt --output teste-algenib.mp3`. Essa conversão exige FFmpeg local.
 
 O gerador não publica, não substitui o boletim da rádio e não transmite. Não usar notícias privadas ou rascunhos como amostra.
 
@@ -85,7 +86,7 @@ GitHub Pages hospeda arquivos estáticos e GitHub Actions não deve ser usado co
 
 ## Bloqueios e próximos passos
 
-1. **Chave Gemini:** falta uma `GEMINI_API_KEY` privada para produzir a primeira amostra. Só usar se a conta oferecer acesso gratuito sem cartão; não enviar a chave pelo chat nem gravá-la no repositório.
+1. **Acesso gratuito Gemini:** faltam uma `GEMINI_API_KEY` privada e a confirmação operacional `RADIO_GEMINI_FREE_TIER_CONFIRMED=1`, que só deve ser definida após verificar o Free Tier sem faturamento ativo no projeto da chave. Sem a confirmação, o código bloqueia a chamada; não enviar a chave pelo chat nem gravá-la no repositório.
 2. **Aprovação auditiva:** comparar a Algenib do Gemini com a referência Chirp 3 HD, verificando pronúncia de Coromandel, nomes próprios, siglas, datas, ritmo, duração e clipping.
 3. **Reconciliação:** a branch da PR está divergente da `main`; revisar o pipeline antes de qualquer integração no `radio.py`.
 4. **Streaming:** faltam host, porta, mountpoint, usuário e senha de fonte do servidor, além de autorização para testar uma conexão.
