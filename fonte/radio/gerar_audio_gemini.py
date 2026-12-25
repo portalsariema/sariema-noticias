@@ -487,7 +487,9 @@ def main() -> int:
     if not api_key:
         print(
             "Falta GEMINI_API_KEY. Crie uma chave no Google AI Studio e "
-            "configure-a como variável de ambiente; não a grave no repositório.",
+            "configure-a como variável de ambiente. Depois de confirmar que o "
+            "projeto está no Free Tier, defina RADIO_GEMINI_FREE_TIER_CONFIRMED=1; "
+            "não grave a chave no repositório.",
             file=sys.stderr,
         )
         return 2
