@@ -37,6 +37,7 @@ STYLE = (
 MAX_BYTES = 8000
 API_TIMEOUT_SECONDS = 120.0
 FFMPEG_TIMEOUT_SECONDS = 120.0
+FREE_TIER_CONFIRMATION_ENV = "RADIO_GEMINI_FREE_TIER_CONFIRMED"
 
 
 def validate_transcript(transcript: str) -> str:
@@ -77,6 +78,22 @@ def _validate_timeout(timeout_seconds: float, label: str) -> float:
 def validate_api_timeout(timeout_seconds: float = API_TIMEOUT_SECONDS) -> float:
     """Valida o limite total de uma chamada Gemini Interactions, em segundos."""
     return _validate_timeout(timeout_seconds, "da API")
+
+
+def require_free_tier_confirmation(environment: Any = None) -> None:
+    """Bloqueia síntese até a conta da chave ser confirmada como Free Tier.
+
+    A API não expõe aqui um sinal confiável do tier de faturamento. A variável
+    é uma confirmação operacional explícita, não uma verificação automática.
+    """
+    env = os.environ if environment is None else environment
+    if str(env.get(FREE_TIER_CONFIRMATION_ENV, "")).strip() != "1":
+        raise RuntimeError(
+            "Geração Gemini bloqueada por segurança: confirme no Google AI Studio "
+            "que o projeto da GEMINI_API_KEY está no Free Tier e sem faturamento "
+            f"ativo; só então defina {FREE_TIER_CONFIRMATION_ENV}=1. "
+            "Essa confirmação não é verificada automaticamente. Nenhuma chamada foi feita."
+        )
 
 
 def validate_ffmpeg_timeout(timeout_seconds: float = FFMPEG_TIMEOUT_SECONDS) -> float:
@@ -286,6 +303,7 @@ def generate_audio(
     """
     timeout = validate_api_timeout(timeout_seconds)
     request = build_interaction_request(transcript, voice)
+    require_free_tier_confirmation()
     interaction = client.interactions.create(**request, timeout=timeout)
     return decode_wav_response(interaction)
 
@@ -300,6 +318,7 @@ def generate_dialogue_audio(
     """Gera uma conversa TTS de um ou vários locutores e devolve WAV validado."""
     timeout = validate_api_timeout(timeout_seconds)
     request = build_dialogue_interaction_request(turns, speaker_voices)
+    require_free_tier_confirmation()
     interaction = client.interactions.create(**request, timeout=timeout)
     return decode_wav_response(interaction)
 
@@ -472,6 +491,12 @@ def main() -> int:
             file=sys.stderr,
         )
         return 2
+
+    try:
+        require_free_tier_confirmation()
+    except RuntimeError as exc:
+        print(str(exc), file=sys.stderr)
+        return 3
 
     try:
         from google import genai
