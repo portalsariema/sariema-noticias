@@ -1,6 +1,6 @@
 # Qualificação e riscos do Gemini TTS — Rádio Sariema
 
-Atualizado em 23/12/2026.
+Atualizado em 26/12/2026.
 
 ## Estado seguro atual
 
@@ -22,6 +22,14 @@ O relato foi feito com uma voz personalizada e texto em alemão; não demonstra 
 
 Em 14/12/2026, a equipe do Google informou melhorias de consistência para gerações longas, single-speaker e multi-speaker. Usuários ainda relataram problemas em 16 e 18/12. Um relato multi-speaker com Zephyr e Algenib em mandarim apontou mudança de timbre principalmente nas falas de Zephyr, enquanto Algenib permaneceu estável naquele teste. Não extrapolar esse resultado para a combinação e o idioma da Rádio Sariema.
 
+### Repetição do encerramento e diferenças em linhas curtas — relatos de 23 e 24/12
+
+Em 24/12/2026, um usuário relatou que o **Gemini 3.8 Flash TTS** repetiu a última frase ou o último parágrafo em algumas gerações, embora o texto aparecesse uma única vez na entrada. O relato descreveu cinco ocorrências em três projetos durante dezembro, com voz predefinida Charon, espanhol e chamada por `generateContent`. É um relato comunitário, não uma confirmação de que o mesmo defeito ocorra com Algenib em português ou com a rota Interactions usada por esta branch. Ainda assim, reforça que uma resposta bem-sucedida e um WAV válido não garantem que a fala corresponda exatamente ao roteiro.
+
+Em 23/12/2026, outro usuário relatou substituição de palavras curtas e frases extras com **Gemini 3.8 Flash-Lite TTS** ao colocar `<long pause>` em linha separada. Em 24/12, uma resposta da equipe do Google informou que o relato foi encaminhado e sugeriu colocar a tag inline no fim da linha. Esse caso usa o modelo Flash-Lite, não o `gemini-3.8-flash-tts` desta integração. A ponte Sariema já coloca as tags de pausa inline; portanto, o relato é um risco adjacente, não uma reprodução comprovada do nosso payload.
+
+**Impacto operacional:** manter a geração fora da programação até ouvir a amostra inteira e conferir palavra por palavra, com atenção especial ao último parágrafo, a frases curtas depois de pausas e a qualquer trecho que pareça repetido ou acrescentado. Não tentar regenerações automáticas: cada nova tentativa pode consumir quota. O código ainda não faz reconhecimento automático de fala nem prova correspondência entre transcrição e áudio.
+
 ## Critério antes de qualquer ativação
 
 1. Usar somente texto jornalístico público e aprovado.
@@ -39,6 +47,8 @@ O código atual valida o contêiner WAV e os parâmetros de áudio, mas não faz
 - Guia oficial de TTS: https://ai.google.dev/gemini-api/docs/speech-generation
 - Relato de fala adicional e resposta do Google em 21/12/2026: https://discuss.ai.google.dev/t/tts-bug-gemini-3-8-flash-tts-invents-a-second-speakers-reply-after-the-input-text-in-single-speaker-requests-3-3-reproducible/215217
 - Relatos de consistência vocal e atualizações do Google em 14 e 18/12/2026: https://discuss.ai.google.dev/t/gemini-3-8-tts-voice-consistency-issue/186103?page=2
+- Repetição do último parágrafo no Flash TTS, relato de 24/12/2026: https://discuss.ai.google.dev/t/gemini-3-8-flash-tts-reads-the-last-paragraph-twice-single-speaker-no-repeated-text-in-the-input/217465
+- Substituição de linhas curtas/extra frase no Flash-Lite com tag de pausa, relato e resposta de 23–24/12/2026: https://discuss.ai.google.dev/t/gemini-3-8-flash-lite-tts-with-long-pause-tags-a-short-line-is-sometimes-replaced-or-an-extra-phrase-is-spoken-status-completed/217206
 
 ## Separação de preços e faturamento — consulta em 23/12/2026
 

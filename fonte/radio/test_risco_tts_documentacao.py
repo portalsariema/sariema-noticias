@@ -1,0 +1,28 @@
+"""Contrato documental para os riscos e as travas de locução da Rádio Sariema.
+
+Estes testes verificam somente a documentação operacional; não analisam áudio,
+não chamam TTS e não substituem a audição editorial de uma amostra real.
+"""
+from pathlib import Path
+import unittest
+
+
+BASE = Path(__file__).resolve().parent
+
+
+class TTSRiskDocumentationTests(unittest.TestCase):
+    def test_risk_document_distinguishes_flash_and_flash_lite_reports(self):
+        text = (BASE / "RISCO_TTS.md").read_text(encoding="utf-8")
+        self.assertIn("Atualizado em 26/12/2026", text)
+        self.assertIn("Gemini 3.8 Flash TTS", text)
+        self.assertIn("Gemini 3.8 Flash-Lite TTS", text)
+        self.assertIn("generateContent", text)
+        self.assertIn("Interactions", text)
+        self.assertIn("não demonstra", text)
+
+    def test_operational_manual_keeps_secondary_voice_unapproved_and_requires_listening(self):
+        text = (BASE / "OPERACAO.md").read_text(encoding="utf-8").lower()
+        self.assertIn("não há segunda voz padrão", text)
+        self.assertIn("kore é apenas candidata não aprovada", text)
+        self.assertIn("ouvir a amostra completa", text)
+        self.assertIn("não possui asr", text)
