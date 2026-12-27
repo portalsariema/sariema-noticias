@@ -16,7 +16,7 @@
 
 A referência auditiva já aprovada pelo responsável pelo projeto é `pt-BR-Chirp3-HD-Algenib`, do Cloud Text-to-Speech. A voz predefinida `Algenib` do Gemini é uma implementação diferente, de perfil *Gravelly*; ela precisa de amostra e aprovação próprias. A rota Cloud TTS exige faturamento ativo e pode gerar cobranças após a franquia gratuita; o gerador manual agora bloqueia chamadas por padrão.
 
-A tabela oficial da Gemini Developer API consultada em 25/12/2026 lista o uso Standard do `gemini-3.8-flash-tts` como gratuito no Free Tier. A mesma tabela informa que o conteúdo do nível gratuito pode ser usado para melhorar os produtos do Google. Quotas, elegibilidade e disponibilidade dependem da conta; isso não é garantia de acesso sem cartão para toda conta.
+A tabela oficial da Gemini Developer API reconsultada em 27/12/2026 continua listando entrada e saída Standard do `gemini-3.8-flash-tts` como gratuitas no Free Tier. O conteúdo desse nível pode ser usado para melhorar os produtos do Google. Quotas, elegibilidade e disponibilidade dependem da conta; isso não garante acesso sem cartão para toda conta. A página separada do Google Cloud Text-to-Speech informa que Gemini 3.8 TTS não tem franquia gratuita nesse produto e exige faturamento ativo; essa não é a rota usada por este gerador.
 
 **Regra operacional:** usar somente a modalidade gratuita se a conta oferecer acesso sem cadastrar pagamento. Se a interface exigir cartão, billing ou upgrade, interromper o teste e manter Edge TTS. Não habilitar faturamento para contornar bloqueios.
 
