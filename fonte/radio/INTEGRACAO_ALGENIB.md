@@ -69,7 +69,7 @@ O módulo é uma ponte testável, não uma integração ativada. O código princ
 ## 6. Privacidade, custo e operação
 
 - A chave deve existir somente em variável de ambiente ou segredo privado; nunca no código, HTML, logs ou histórico de commits.
-- A faixa gratuita da Gemini API está sujeita a quotas, elegibilidade e termos de dados. `store=False` não altera esses termos. Enviar apenas textos públicos e aprovados.
+- A documentação de 27/12/2026 da Gemini Developer API / AI Studio continua listando entrada e saída Standard gratuitas no Free Tier, com conteúdo sujeito ao uso para melhoria dos produtos do Google. A elegibilidade e eventual exigência de cartão dependem da conta. A tabela do Google Cloud Text-to-Speech é de outro produto: nela, Gemini 3.8 TTS não tem franquia gratuita e exige faturamento ativo. Esta branch usa Gemini Developer API / Interactions, não Cloud TTS. `store=False` não altera os termos de dados do Free Tier. Enviar apenas textos públicos e aprovados.
 - Não presumir que o uso gratuito dispense cartão em toda conta ou região; confirmar na própria conta antes de qualquer teste real.
 - Por padrão, a síntese exige `RADIO_GEMINI_FREE_TIER_CONFIRMED=1`. A variável só deve ser definida depois de conferir no Google AI Studio que o projeto associado à chave está no Free Tier e sem faturamento ativo. O código não consegue verificar o tier da conta automaticamente; a variável é uma confirmação operacional, não uma prova. Sem ela, o CLI bloqueia antes de importar o SDK e a ponte retorna ao Edge antes de criar o cliente.
 - Não ativar Google Cloud Billing nem serviço pago para esta integração.
