@@ -1,3 +1,16 @@
+## Revalidação de API e preço — 27/12/2026
+
+A documentação atual da Gemini Developer API / Google AI Studio continua documentando o modelo `gemini-3.8-flash-tts` por `client.interactions.create`, com API `v1beta`, tanto para single-speaker quanto para multi-speaker. A estrutura usada por esta branch corresponde ao exemplo oficial. A documentação também orienta fixar `v1beta` no SDK.
+
+Na tabela oficial de preços da Gemini Developer API, o nível Standard lista entrada e saída gratuitas no Free Tier; o conteúdo desse nível pode ser usado para melhorar os produtos do Google. O nível pago mostra US$ 0,50 por milhão de tokens de texto e US$ 9,00 por milhão de tokens de áudio até 31/12/2026; a partir de 01/01/2027, US$ 1,00 e US$ 18,00, respectivamente.
+
+Não confundir com a página de preços do Google Cloud Text-to-Speech: para esse produto separado, a tabela informa que Gemini 3.8 TTS não tem franquia gratuita e exige faturamento ativo. A branch usa Gemini Developer API / Interactions, não Cloud TTS. A elegibilidade da conta Sariema e eventual exigência de cartão só podem ser confirmadas no AI Studio; não houve chamada real nem alteração de faturamento.
+
+Referências oficiais:
+- Gemini API — geração de fala: https://ai.google.dev/gemini-api/docs/speech-generation
+- Gemini Developer API — preços: https://ai.google.dev/gemini-api/docs/pricing
+- Google Cloud Text-to-Speech — preços: https://cloud.google.com/text-to-speech/pricing?hl=pt-BR
+
 # Qualificação e riscos do Gemini TTS — Rádio Sariema
 
 Atualizado em 26/12/2026.
