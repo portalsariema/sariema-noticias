@@ -57,6 +57,20 @@ Relatos públicos de 23–24/12/2026 descrevem repetição do último parágrafo
 
 Antes de qualquer publicação ou transmissão, ouvir a amostra completa e comparar com o roteiro aprovado, incluindo o final do boletim e frases curtas próximas a pausas. Não confiar apenas no status de sucesso da API ou na validade do WAV. Não fazer regeneração automática, pois cada tentativa pode consumir quota. A integração não possui ASR e não valida semanticamente o que foi falado.
 
+## Conferência auxiliar da transcrição
+
+Depois de obter uma transcrição manual ou produzida por uma ferramenta local de reconhecimento, compare-a com o roteiro aprovado:
+
+```bash
+python fonte/radio/validar_transcricao.py --roteiro roteiro-aprovado.txt --transcricao transcricao-reconhecida.txt
+```
+
+- Código de saída `0`: sequência de palavras igual após ignorar caixa, espaços e pontuação.
+- Código de saída `1`: foram encontradas palavras ausentes, extras ou divergentes.
+- Código de saída `2`: erro de leitura ou entrada vazia/inválida.
+
+O utilitário usa somente a biblioteca padrão do Python. Ele **não faz reconhecimento de fala (ASR), não lê áudio e não acessa serviços externos**. A transcrição precisa ser fornecida pelo operador ou por uma ferramenta local. Acentos e ordem das palavras são preservados na comparação. Uma correspondência textual não substitui a audição integral nem garante pronúncia, entonação ou fidelidade acústica; qualquer divergência deve ser revisada antes de aprovar a amostra.
+
 ## Testes sem chave
 
 Na raiz do repositório:
