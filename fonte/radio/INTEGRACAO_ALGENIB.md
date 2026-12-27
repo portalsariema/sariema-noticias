@@ -60,6 +60,7 @@ O módulo é uma ponte testável, não uma integração ativada. O código princ
 - Os testes usam clientes e respostas simulados; não fazem chamada real ao Gemini nem produzem amostra auditável.
 - Teste real, manual e curto, com texto jornalístico público já aprovado.
 - Conferir pronúncia de Coromandel, nomes próprios, siglas, datas e números.
+- Após uma amostra real, comparar uma transcrição manual ou local com o roteiro aprovado usando `python fonte/radio/validar_transcricao.py --roteiro roteiro-aprovado.txt --transcricao transcricao-reconhecida.txt`. A ferramenta não faz ASR nem lê áudio; serve apenas como conferência textual complementar. A audição integral continua obrigatória.
 - Ouvir a amostra e comparar com a referência original `pt-BR-Chirp3-HD-Algenib`; a aprovação de uma voz não transfere automaticamente para a outra.
 - Medir duração, nível, silêncio inicial/final e ausência de clipping.
 - Simular chave ausente, HTTP 429, timeout, erro de API e WAV truncado; todos devem preservar o boletim anterior e acionar o fallback.
