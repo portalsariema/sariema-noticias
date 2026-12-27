@@ -42,6 +42,16 @@ Em 23/12/2026, outro usuário relatou substituição de palavras curtas e frases
 
 O código atual valida o contêiner WAV e os parâmetros de áudio, mas não faz reconhecimento automático de fala. Portanto, não declara correspondência exata entre texto e áudio.
 
+## Comparação offline de transcrição
+
+Foi acrescentado `validar_transcricao.py`, uma ferramenta local e sem dependências externas para comparar o roteiro aprovado com uma transcrição manual ou produzida por ASR local:
+
+```bash
+python fonte/radio/validar_transcricao.py --roteiro roteiro-aprovado.txt --transcricao transcricao-reconhecida.txt
+```
+
+A ferramenta ignora apenas caixa, espaços e pontuação. Mantém acentos e ordem das palavras, e aponta trechos ausentes, extras ou substituídos. Retorna código `0` para sequência igual, `1` para divergência e `2` para erro de entrada. Não executa ASR, não lê áudio, não chama Gemini e não consome quota. Uma transcrição igual não substitui a audição integral: ASR pode errar e não avalia pronúncia, timbre, ritmo ou clipping.
+
 ## Referências
 
 - Guia oficial de TTS: https://ai.google.dev/gemini-api/docs/speech-generation
