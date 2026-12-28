@@ -1,6 +1,6 @@
 # Rádio Sariema — operação e estado técnico
 
-**Revisão:** 26/12/2026  
+**Revisão:** 28/12/2026  
 **Estado:** protótipo e integração Algenib em preparação; não é uma rádio em transmissão contínua.
 
 ## O que existe neste protótipo
@@ -53,9 +53,9 @@ O gerador não publica, não substitui o boletim da rádio e não transmite. Nã
 
 ## Qualidade de áudio e riscos TTS — revisão de 26/12/2026
 
-Relatos públicos de 23–24/12/2026 descrevem repetição do último parágrafo no Gemini 3.8 Flash TTS e substituição de linhas curtas/áudio extra no Flash-Lite quando uma tag `<long pause>` era usada em linha separada. São relatos de outros projetos, vozes, idiomas e, em parte, outro modelo; não demonstram que a Algenib em português reproduza o defeito. Estão registrados com escopo e links em `RISCO_TTS.md`.
+Relatos públicos de 23–24/12/2026 descrevem repetição do último parágrafo no Gemini 3.8 Flash TTS e substituição de linhas curtas/áudio extra no Flash-Lite quando uma tag `<long pause>` era usada em linha separada. Além disso, um relato de 17/12/2026 descreveu três respostas extras em três solicitações single-speaker idênticas ao `gemini-3.8-flash-tts`, pela API Interactions `v1beta`; a equipe do Google informou em 21/12 que reproduziu o comportamento e o investigava. Esse caso usava voz personalizada baseada em Achernar e alemão, não a voz Algenib em português, portanto não prova o mesmo defeito na Sariema. Os relatos, escopos e links estão registrados em `RISCO_TTS.md`.
 
-Antes de qualquer publicação ou transmissão, ouvir a amostra completa e comparar com o roteiro aprovado, incluindo o final do boletim e frases curtas próximas a pausas. Não confiar apenas no status de sucesso da API ou na validade do WAV. Não fazer regeneração automática, pois cada tentativa pode consumir quota. A integração não possui ASR e não valida semanticamente o que foi falado.
+Antes de qualquer publicação ou transmissão, ouvir a amostra completa e comparar com o roteiro aprovado, incluindo o final do boletim, perguntas que possam induzir uma resposta não solicitada e frases curtas próximas a pausas. Não confiar apenas no status de sucesso da API ou na validade do WAV. Não fazer regeneração automática, pois cada tentativa pode consumir quota. A integração não possui ASR e não valida semanticamente o que foi falado.
 
 ## Conferência auxiliar da transcrição
 
