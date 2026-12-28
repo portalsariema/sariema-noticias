@@ -13,7 +13,7 @@ Referências oficiais:
 
 # Qualificação e riscos do Gemini TTS — Rádio Sariema
 
-Atualizado em 26/12/2026.
+Atualizado em 28/12/2026.
 
 ## Estado seguro atual
 
@@ -27,9 +27,9 @@ Atualizado em 26/12/2026.
 
 ### Fala adicional fora do roteiro
 
-Em 17/12/2026, foi relatado que o Gemini 3.8 Flash TTS acrescentou uma resposta falada que não existia no texto de entrada em três solicitações single-speaker. Em 21/12/2026, uma resposta da equipe do Google no fórum informou que o comportamento havia sido reproduzido e estava sendo investigado.
+Em 17/12/2026, um relato técnico no fórum do Google descreveu **três solicitações idênticas (3/3)** com `gemini-3.8-flash-tts`, pela API Interactions `v1beta`, em modo single-speaker e com um único bloco de texto. O áudio continuou depois da pergunta final e inventou a resposta de um segundo participante, embora não houvesse segundo locutor nem essa resposta na entrada. O teste usava uma voz personalizada derivada de Achernar e texto em alemão; os áudios ficaram entre 20 e 45 segundos mais longos que a fala solicitada. Em 21/12/2026, uma resposta da equipe do Google informou que o comportamento havia sido reproduzido e estava sendo investigado.
 
-O relato foi feito com uma voz personalizada e texto em alemão; não demonstra que a voz Algenib em português tenha o mesmo comportamento. Ainda assim, mostra que HTTP 200 e WAV estruturalmente válido não garantem recitação literal.
+Esse relato usa o mesmo modelo e a mesma família de endpoint da integração Sariema, mas não a voz predefinida Algenib nem português brasileiro. Portanto, não prova que a Algenib em português tenha o mesmo comportamento. É, contudo, um risco diretamente relevante: HTTP 200 e WAV estruturalmente válido não garantem recitação literal, inclusive em single-speaker.
 
 ### Consistência entre vozes
 
@@ -41,7 +41,7 @@ Em 24/12/2026, um usuário relatou que o **Gemini 3.8 Flash TTS** repetiu a últ
 
 Em 23/12/2026, outro usuário relatou substituição de palavras curtas e frases extras com **Gemini 3.8 Flash-Lite TTS** ao colocar `<long pause>` em linha separada. Em 24/12, uma resposta da equipe do Google informou que o relato foi encaminhado e sugeriu colocar a tag inline no fim da linha. Esse caso usa o modelo Flash-Lite, não o `gemini-3.8-flash-tts` desta integração. A ponte Sariema já coloca as tags de pausa inline; portanto, o relato é um risco adjacente, não uma reprodução comprovada do nosso payload.
 
-**Impacto operacional:** manter a geração fora da programação até ouvir a amostra inteira e conferir palavra por palavra, com atenção especial ao último parágrafo, a frases curtas depois de pausas e a qualquer trecho que pareça repetido ou acrescentado. Não tentar regenerações automáticas: cada nova tentativa pode consumir quota. O código ainda não faz reconhecimento automático de fala nem prova correspondência entre transcrição e áudio.
+**Impacto operacional:** manter a geração fora da programação até ouvir a amostra inteira e conferir palavra por palavra, com atenção especial ao último parágrafo, a frases curtas depois de pausas e a qualquer trecho que pareça repetido ou acrescentado. O caso de resposta inventada após uma pergunta final também exige conferir se o áudio termina logo após a última palavra do roteiro. Não adotar corte automático por duração como correção: duração é apenas um sinal de triagem e pode cortar uma leitura legítima. Não tentar regenerações automáticas: cada nova tentativa pode consumir quota. O código ainda não faz reconhecimento automático de fala nem prova correspondência entre transcrição e áudio.
 
 ## Critério antes de qualquer ativação
 
