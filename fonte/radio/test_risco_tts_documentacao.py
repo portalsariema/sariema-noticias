@@ -13,7 +13,7 @@ BASE = Path(__file__).resolve().parent
 class TTSRiskDocumentationTests(unittest.TestCase):
     def test_risk_document_distinguishes_flash_and_flash_lite_reports(self):
         text = (BASE / "RISCO_TTS.md").read_text(encoding="utf-8")
-        self.assertIn("Atualizado em 26/12/2026", text)
+        self.assertIn("Atualizado em 28/12/2026", text)
         self.assertIn("Gemini 3.8 Flash TTS", text)
         self.assertIn("Gemini 3.8 Flash-Lite TTS", text)
         self.assertIn("generateContent", text)
