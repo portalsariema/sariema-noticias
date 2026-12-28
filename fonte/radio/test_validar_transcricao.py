@@ -38,6 +38,25 @@ class TranscriptComparisonTests(unittest.TestCase):
         self.assertEqual(result.differences[-1].kind, "extra")
         self.assertEqual(result.differences[-1].recognized, ("até", "amanhã"))
 
+    def test_detects_invented_second_speaker_reply_after_single_speaker_question(self):
+        roteiro = (
+            "Hoje analisamos os dados disponíveis. " 
+            "Comigo está o analista que avaliou a pesquisa. " 
+            "O que os números mostram?"
+        )
+        transcricao = (
+            "Hoje analisamos os dados disponíveis. " 
+            "Comigo está o analista que avaliou a pesquisa. " 
+            "O que os números mostram? Os dados indicam uma tendência diferente."
+        )
+        result = compare_transcripts(roteiro, transcricao)
+        self.assertFalse(result.matches)
+        self.assertEqual(result.differences[-1].kind, "extra")
+        self.assertEqual(
+            result.differences[-1].recognized,
+            ("os", "dados", "indicam", "uma", "tendência", "diferente"),
+        )
+
     def test_detects_repeated_final_paragraph(self):
         result = compare_transcripts(
             "A notícia foi confirmada. Este foi o Jornal da Sariema.",
