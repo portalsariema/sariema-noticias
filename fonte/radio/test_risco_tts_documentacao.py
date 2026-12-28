@@ -18,7 +18,7 @@ class TTSRiskDocumentationTests(unittest.TestCase):
         self.assertIn("Gemini 3.8 Flash-Lite TTS", text)
         self.assertIn("generateContent", text)
         self.assertIn("Interactions", text)
-        self.assertIn("não demonstra", text)
+        self.assertIn("não prova", text)
         self.assertIn("três solicitações idênticas (3/3)", text)
         self.assertIn("API Interactions `v1beta`", text)
         self.assertIn("voz predefinida Algenib", text)
