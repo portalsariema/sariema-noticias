@@ -19,6 +19,10 @@ class TTSRiskDocumentationTests(unittest.TestCase):
         self.assertIn("generateContent", text)
         self.assertIn("Interactions", text)
         self.assertIn("não demonstra", text)
+        self.assertIn("três solicitações idênticas (3/3)", text)
+        self.assertIn("API Interactions `v1beta`", text)
+        self.assertIn("voz predefinida Algenib", text)
+        self.assertIn("21/12/2026", text)
 
     def test_operational_manual_keeps_secondary_voice_unapproved_and_requires_listening(self):
         text = (BASE / "OPERACAO.md").read_text(encoding="utf-8").lower()
