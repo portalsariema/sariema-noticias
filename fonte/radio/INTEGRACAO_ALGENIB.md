@@ -90,7 +90,7 @@ Este documento registra a ponte isolada e os critérios de segurança; não decl
 Foi acrescentado integracao_radio.py, que captura a lista de partes produzida por radio.py:jornal() sem executar Edge TTS e restaura a função voz() original em um bloco finally. A captura associa cada texto à parte voz correspondente e valida a ordem das partes retornadas.
 
 - montar_roteiro() reaproveita os títulos, resumos, chamadas e texto meteorológico já preparados pelo jornal atual.
-- A grafia fonética Koromandéu, usada na preparação de texto do Edge, é convertida para Coromandéu antes do envio ao Gemini. Essa correção segue a convenção de pronúncia já adotada em radio_gemini.py.
+- A grafia fonética Koromandéu, usada na preparação de texto do Edge, é convertida para Coromandéu antes do envio ao Gemini. Essa correção segue a convenção de pronúncia já adotada em radio_gemini.py. O verificador offline de transcrição trata exclusivamente `Coromandéu` como alias canônico de `Coromandel`; os demais acentos continuam sendo comparados.
 - As falas consecutivas são agrupadas entre os stings. Cada bloco gera uma solicitação TTS, em vez de uma chamada por frase ou uma única chamada para o jornal inteiro. O limite padrão é de 12 solicitações por jornal e é verificado antes de criar o cliente Gemini; acima dele, o adaptador devolve o jornal Edge original sem consumir quota.
 - O log de fallback registra apenas a classe da exceção; não registra texto da chave, cabeçalhos ou detalhes potencialmente sensíveis.
 - O áudio Algenib passa por R.aparar() e R.nivel(..., -16) e é devolvido como [("voz", audio)], formato aceito por radio.mixar().
