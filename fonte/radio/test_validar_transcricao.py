@@ -14,6 +14,13 @@ class TokenizationTests(unittest.TestCase):
         result = compare_transcripts("Coromandel", "Coromandél")
         self.assertFalse(result.matches)
 
+    def test_accepts_the_documented_coromandel_pronunciation_alias(self):
+        result = compare_transcripts(
+            "A Rádio Sariema chega a Coromandel.",
+            "A Rádio Sariema chega a Coromandéu.",
+        )
+        self.assertTrue(result.matches)
+
     def test_rejects_empty_or_non_text_content(self):
         for value in ("", " ... ", "\n\t"):
             with self.subTest(value=value):
