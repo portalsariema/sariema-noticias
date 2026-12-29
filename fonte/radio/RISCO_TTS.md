@@ -13,7 +13,7 @@ Referências oficiais:
 
 # Qualificação e riscos do Gemini TTS — Rádio Sariema
 
-Atualizado em 28/12/2026.
+Atualizado em 29/12/2026.
 
 ## Estado seguro atual
 
@@ -63,7 +63,7 @@ Foi acrescentado `validar_transcricao.py`, uma ferramenta local e sem dependênc
 python fonte/radio/validar_transcricao.py --roteiro roteiro-aprovado.txt --transcricao transcricao-reconhecida.txt
 ```
 
-A ferramenta ignora apenas caixa, espaços e pontuação. Mantém acentos e ordem das palavras, e aponta trechos ausentes, extras ou substituídos. Retorna código `0` para sequência igual, `1` para divergência e `2` para erro de entrada. Não executa ASR, não lê áudio, não chama Gemini e não consome quota. Uma transcrição igual não substitui a audição integral: ASR pode errar e não avalia pronúncia, timbre, ritmo ou clipping.
+A ferramenta ignora caixa, espaços e pontuação e aplica somente o alias fonético controlado `Coromandéu` → `Coromandel`, usado pela integração Algenib. Os demais acentos e a ordem das palavras permanecem preservados; trechos ausentes, extras ou substituídos continuam sendo apontados. Retorna código `0` para sequência igual, `1` para divergência e `2` para erro de entrada. Não executa ASR, não lê áudio, não chama Gemini e não consome quota. Uma transcrição igual não substitui a audição integral: ASR pode errar e não avalia pronúncia, timbre, ritmo ou clipping.
 
 ## Referências
 
