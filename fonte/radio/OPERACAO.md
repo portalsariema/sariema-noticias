@@ -1,6 +1,6 @@
 # Rádio Sariema — operação e estado técnico
 
-**Revisão:** 28/12/2026  
+**Revisão:** 29/12/2026  
 **Estado:** protótipo e integração Algenib em preparação; não é uma rádio em transmissão contínua.
 
 ## O que existe neste protótipo
@@ -69,7 +69,7 @@ python fonte/radio/validar_transcricao.py --roteiro roteiro-aprovado.txt --trans
 - Código de saída `1`: foram encontradas palavras ausentes, extras ou divergentes.
 - Código de saída `2`: erro de leitura ou entrada vazia/inválida.
 
-O utilitário usa somente a biblioteca padrão do Python. Ele **não faz reconhecimento de fala (ASR), não lê áudio e não acessa serviços externos**. A transcrição precisa ser fornecida pelo operador ou por uma ferramenta local. Acentos e ordem das palavras são preservados na comparação. Uma correspondência textual não substitui a audição integral nem garante pronúncia, entonação ou fidelidade acústica; qualquer divergência deve ser revisada antes de aprovar a amostra.
+O utilitário usa somente a biblioteca padrão do Python. Ele **não faz reconhecimento de fala (ASR), não lê áudio e não acessa serviços externos**. A transcrição precisa ser fornecida pelo operador ou por uma ferramenta local. A ordem das palavras e os demais acentos são preservados. Há apenas um alias fonético explícito: `Coromandéu` é comparado como `Coromandel`, em correspondência com a grafia de pronúncia enviada pela integração Algenib. Uma correspondência textual não substitui a audição integral nem garante pronúncia, entonação ou fidelidade acústica; qualquer divergência deve ser revisada antes de aprovar a amostra.
 
 ## Testes sem chave
 
