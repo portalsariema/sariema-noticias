@@ -16,6 +16,9 @@ from typing import Literal, Sequence
 
 _TOKEN_PATTERN = re.compile(r"[^\W_]+", re.UNICODE)
 
+# Alias fonético controlado usado pelo adaptador Gemini para a pronúncia local.
+_TOKEN_ALIASES = {"coromandéu": "coromandel"}
+
 
 @dataclass(frozen=True)
 class TokenDifference:
@@ -35,14 +38,14 @@ class TranscriptComparison:
 
 
 def tokenize(text: str) -> tuple[str, ...]:
-    """Normaliza caixa, compatibilidade Unicode e pontuação, preservando acentos."""
+    """Normaliza Unicode e um alias fonético específico, preservando os demais acentos."""
     if not isinstance(text, str):
         raise ValueError("O conteúdo precisa ser texto.")
     normalized = unicodedata.normalize("NFKC", text).casefold()
     tokens = tuple(_TOKEN_PATTERN.findall(normalized))
     if not tokens:
         raise ValueError("O conteúdo não contém palavras ou números para comparar.")
-    return tokens
+    return tuple(_TOKEN_ALIASES.get(token, token) for token in tokens)
 
 
 def compare_transcripts(expected: str, recognized: str) -> TranscriptComparison:
