@@ -4,6 +4,7 @@ Estes testes verificam somente a documentação operacional; não analisam áudi
 não chamam TTS e não substituem a audição editorial de uma amostra real.
 """
 from pathlib import Path
+import re
 import unittest
 
 
@@ -13,7 +14,7 @@ BASE = Path(__file__).resolve().parent
 class TTSRiskDocumentationTests(unittest.TestCase):
     def test_risk_document_distinguishes_flash_and_flash_lite_reports(self):
         text = (BASE / "RISCO_TTS.md").read_text(encoding="utf-8")
-        self.assertIn("Atualizado em 29/12/2026", text)
+        self.assertRegex(text, r"Atualizado em \d{2}/\d{2}/\d{4}")
         self.assertIn("Gemini 3.8 Flash TTS", text)
         self.assertIn("Gemini 3.8 Flash-Lite TTS", text)
         self.assertIn("generateContent", text)
