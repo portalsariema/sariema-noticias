@@ -7,6 +7,7 @@ sem Edge TTS, sem Gemini e sem arquivos de áudio externos.
 from __future__ import annotations
 
 import importlib.util
+import os
 import sys
 import tempfile
 import unittest
@@ -93,18 +94,19 @@ class CompatibilidadeRadioMainTests(unittest.TestCase):
         audio = np.ones((self.radio.SR // 5, 2), dtype=np.float32)
         sintetizar = Mock(return_value=audio)
         registrar = Mock()
-        partes = jornal_algenib_ou_edge(
-            self.radio,
-            self.noticias,
-            tmp=None,
-            completo=True,
-            troca=False,
-            clima="Tempo estável.",
-            client=object(),
-            sintetizar_dialogo=sintetizar,
-            registrar=registrar,
-            voz_secundaria="Kore",
-        )
+        with patch.dict(os.environ, {"RADIO_GEMINI_FREE_TIER_CONFIRMED": "1"}):
+            partes = jornal_algenib_ou_edge(
+                self.radio,
+                self.noticias,
+                tmp=None,
+                completo=True,
+                troca=False,
+                clima="Tempo estável.",
+                client=object(),
+                sintetizar_dialogo=sintetizar,
+                registrar=registrar,
+                voz_secundaria="Kore",
+            )
         # A estrutura real do jornal tem abertura, duas matérias, transição
         # regional e encerramento. Cada bloco entre stings usa uma chamada,
         # preservando VOZ/VOZ2 como turnos Gemini distintos.
