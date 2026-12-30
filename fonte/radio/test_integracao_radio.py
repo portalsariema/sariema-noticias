@@ -150,6 +150,7 @@ class IntegracaoRadioTests(unittest.TestCase):
         criar_cliente.assert_not_called()
         sintetizar.assert_not_called()
 
+    @patch.dict(os.environ, {"RADIO_GEMINI_FREE_TIER_CONFIRMED": "1"})
     def test_usa_dialogo_algenib_e_voz_secundaria_preservando_stings(self):
         audios = [np.full((12, 2), i, dtype=np.float32) for i in range(1, 5)]
         sintetizar = Mock(side_effect=audios)
@@ -194,6 +195,7 @@ class IntegracaoRadioTests(unittest.TestCase):
         )
         registrar.assert_not_called()
 
+    @patch.dict(os.environ, {"RADIO_GEMINI_FREE_TIER_CONFIRMED": "1"})
     def test_voz_secundaria_pode_ser_sobrescrita_sem_alterar_algenib(self):
         sintetizar = Mock(side_effect=[
             np.ones((12, 2), dtype=np.float32) for _ in range(4)
@@ -242,6 +244,7 @@ class IntegracaoRadioTests(unittest.TestCase):
         criar_cliente.assert_not_called()
         sintetizar.assert_not_called()
 
+    @patch.dict(os.environ, {"RADIO_GEMINI_FREE_TIER_CONFIRMED": "1"})
     def test_falha_em_bloco_intermediario_usa_jornal_edge_original(self):
         sintetizar = Mock(side_effect=[
             np.ones((12, 2), dtype=np.float32),
@@ -281,6 +284,17 @@ class IntegracaoRadioTests(unittest.TestCase):
         self.assertEqual(resultado, self.radio.resultado_edge)
         sintetizar.assert_not_called()
 
+    @patch.dict(os.environ, {"RADIO_GEMINI_FREE_TIER_CONFIRMED": "1"})
+    def test_cliente_injetado_nao_bypassa_confirmacao_free_tier(self):
+        sintetizar = Mock()
+        with patch.dict(os.environ, {}, clear=True):
+            resultado = I.jornal_algenib_ou_edge(
+                self.radio, self.noticias, "/tmp", client=self.client,
+                sintetizar_dialogo=sintetizar, voz_secundaria="Kore",
+            )
+        self.assertEqual(resultado, self.radio.resultado_edge)
+        sintetizar.assert_not_called()
+
     def test_chave_ausente_aciona_edge_sem_sintese(self):
         sintetizar = Mock()
         with patch.object(
@@ -294,6 +308,7 @@ class IntegracaoRadioTests(unittest.TestCase):
         self.assertEqual(resultado, self.radio.resultado_edge)
         sintetizar.assert_not_called()
 
+    @patch.dict(os.environ, {"RADIO_GEMINI_FREE_TIER_CONFIRMED": "1"})
     def test_sem_fallback_propaga_erro_sem_chamar_edge(self):
         sintetizar = Mock(side_effect=RuntimeError("falha TTS"))
         with self.assertRaisesRegex(RuntimeError, "falha TTS"):

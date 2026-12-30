@@ -296,6 +296,9 @@ def jornal_algenib_ou_edge(
                 "seleção e aprovação auditiva explícitas."
             )
 
+        # A confirmação também protege clientes pré-criados e sintetizadores injetados.
+        # A dependência de teste não pode contornar a barreira operacional de custo.
+        require_free_tier_confirmation()
         cliente = client if client is not None else criar_cliente_gemini(api_key)
         sintetizador = sintetizar_dialogo or synthesize_radio_dialogue
         resultado: list[tuple[str, Any]] = []

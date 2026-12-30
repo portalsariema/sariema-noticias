@@ -1,6 +1,6 @@
 # Rádio Sariema — operação e estado técnico
 
-**Revisão:** 29/12/2026  
+**Revisão:** 30/12/2026  
 **Estado:** protótipo e integração Algenib em preparação; não é uma rádio em transmissão contínua.
 
 ## O que existe neste protótipo
@@ -16,7 +16,7 @@
 
 A referência auditiva já aprovada pelo responsável pelo projeto é `pt-BR-Chirp3-HD-Algenib`, do Cloud Text-to-Speech. A voz predefinida `Algenib` do Gemini é uma implementação diferente, de perfil *Gravelly*; ela precisa de amostra e aprovação próprias. A rota Cloud TTS exige faturamento ativo e pode gerar cobranças após a franquia gratuita; o gerador manual agora bloqueia chamadas por padrão.
 
-A tabela oficial da Gemini Developer API reconsultada em 27/12/2026 continua listando entrada e saída Standard do `gemini-3.8-flash-tts` como gratuitas no Free Tier. O conteúdo desse nível pode ser usado para melhorar os produtos do Google. Quotas, elegibilidade e disponibilidade dependem da conta; isso não garante acesso sem cartão para toda conta. A página separada do Google Cloud Text-to-Speech informa que Gemini 3.8 TTS não tem franquia gratuita nesse produto e exige faturamento ativo; essa não é a rota usada por este gerador.
+A tabela oficial da Gemini Developer API reconsultada em 30/12/2026 lista entrada e saída Standard do `gemini-3.8-flash-tts` como gratuitas no Free Tier. Para a modalidade paga Standard, a tabela informa US$ 0,50 por 1 milhão de tokens de texto e US$ 9,00 por 1 milhão de tokens de áudio até 31/12/2026; a partir de 01/01/2027, US$ 1,00 e US$ 18,00, respectivamente. O conteúdo do Free Tier pode ser usado para melhorar os produtos do Google. Quotas, elegibilidade e disponibilidade dependem da conta; isso não garante acesso sem cartão para toda conta. A página separada do Google Cloud Text-to-Speech não oferece franquia gratuita para Gemini 3.8 TTS e exige faturamento ativo; essa não é a rota usada por este gerador.
 
 **Regra operacional:** usar somente a modalidade gratuita se a conta oferecer acesso sem cadastrar pagamento. Se a interface exigir cartão, billing ou upgrade, interromper o teste e manter Edge TTS. Não habilitar faturamento para contornar bloqueios.
 
@@ -44,6 +44,7 @@ O gerador não publica, não substitui o boletim da rádio e não transmite. Nã
 
 - Edge TTS continua sendo o padrão.
 - Algenib só é selecionada quando `RADIO_TTS_PROVIDER=gemini-algenib` é configurada explicitamente no ambiente de execução.
+- A ponte repete `require_free_tier_confirmation()` antes de usar qualquer cliente ou sintetizador injetado. Passar um cliente já criado não contorna a confirmação; sem ela, o jornal Edge original é usado sem executar a síntese.
 - A ponte captura o roteiro do `radio.py:jornal()`, mantém `VOZ`/`VOZ2` e `MANCHETE`/`TOM` por turno, mantém stings e pausas em partes separadas e agrupa as falas consecutivas entre stings.
 - Algenib é a voz principal. Não há segunda voz padrão: `RADIO_GEMINI_VOICE_2` só deve ser definida depois de selecionar e aprovar auditivamente outra voz. Kore é apenas candidata não aprovada.
 - Blocos com um único locutor usam single-speaker TTS; blocos com os dois usam multi-speaker TTS. A documentação oficial do Gemini confirma ambas as modalidades e o mapeamento de locutores por turno.

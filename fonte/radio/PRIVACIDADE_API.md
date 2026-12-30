@@ -15,7 +15,7 @@ Sem a confirmação:
 - `gerar_audio_gemini.py` encerra com código 3 antes de importar o SDK ou chamar a API;
 - `criar_cliente_gemini()` bloqueia antes de importar o SDK;
 - `generate_audio()` e `generate_dialogue_audio()` bloqueiam antes de `interactions.create()`, inclusive quando recebem um cliente injetado;
-- a ponte do jornal usa o jornal Edge original como fallback.
+- `jornal_algenib_ou_edge()` repete a confirmação antes de usar um cliente já criado ou chamar um sintetizador injetado; um cliente pré-criado não contorna a barreira. Sem confirmação, a ponte usa o jornal Edge original sem executar a síntese.
 
 A proteção não ativa faturamento, não cria projetos e não altera a conta Google. Não defina a variável apenas para contornar o bloqueio.
 
