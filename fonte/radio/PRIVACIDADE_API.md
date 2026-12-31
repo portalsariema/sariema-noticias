@@ -6,6 +6,8 @@ O gerador `gerar_audio_gemini.py` envia os pedidos pela Gemini Developer API / A
 
 Isso **não muda por si só os termos de tratamento de dados do nível gratuito**. A tabela oficial da Gemini Developer API informa que o conteúdo do Free Tier pode ser usado para melhorar os produtos do Google.
 
+Na consulta de 31/12/2026, a tabela Standard da Gemini Developer API lista entrada e saída do `gemini-3.8-flash-tts` como gratuitas no Free Tier. A modalidade paga Standard passa a US$ 1,00 por 1 milhão de tokens de texto e US$ 18,00 por 1 milhão de tokens de áudio em 01/01/2027. A página separada do Google Cloud Text-to-Speech informa que Gemini 3.8 TTS não tem franquia gratuita nesse produto e exige faturamento ativo; essa não é a rota usada pelo gerador desta branch. A elegibilidade e a disponibilidade sem cartão da conta Sariema continuam sem verificação.
+
 ## Proteção contra uso pago acidental
 
 A chave da API não informa ao código, de forma confiável, se o projeto está no Free Tier ou em uma modalidade paga. Por isso, todas as rotas de síntese exigem a variável `RADIO_GEMINI_FREE_TIER_CONFIRMED=1`. Ela deve ser configurada somente depois de verificar, no Google AI Studio, que o projeto associado à `GEMINI_API_KEY` está no Free Tier e sem faturamento ativo. Essa variável é uma confirmação operacional do responsável, não uma verificação automática feita pelo programa.
