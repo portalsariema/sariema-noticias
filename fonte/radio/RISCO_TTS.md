@@ -1,6 +1,6 @@
-## Revalidação de API e preço — 27/12/2026
+## Revalidação de API e preço — 31/12/2026
 
-A documentação atual da Gemini Developer API / Google AI Studio continua documentando o modelo `gemini-3.8-flash-tts` por `client.interactions.create`, com API `v1beta`, tanto para single-speaker quanto para multi-speaker. A estrutura usada por esta branch corresponde ao exemplo oficial. A documentação também orienta fixar `v1beta` no SDK.
+A documentação atual da Gemini Developer API / Google AI Studio documenta o modelo `gemini-3.8-flash-tts` por `client.interactions.create`, com API `v1beta`, tanto para single-speaker quanto para multi-speaker. A estrutura usada por esta branch corresponde ao exemplo oficial. A documentação também orienta fixar `v1beta` no SDK e lista Algenib entre as vozes predefinidas, com perfil Gravelly.
 
 Na tabela oficial de preços da Gemini Developer API, o nível Standard lista entrada e saída gratuitas no Free Tier; o conteúdo desse nível pode ser usado para melhorar os produtos do Google. O nível pago mostra US$ 0,50 por milhão de tokens de texto e US$ 9,00 por milhão de tokens de áudio até 31/12/2026; a partir de 01/01/2027, US$ 1,00 e US$ 18,00, respectivamente.
 
@@ -13,7 +13,7 @@ Referências oficiais:
 
 # Qualificação e riscos do Gemini TTS — Rádio Sariema
 
-Atualizado em 29/12/2026.
+Atualizado em 31/12/2026.
 
 ## Estado seguro atual
 
@@ -73,7 +73,7 @@ A ferramenta ignora caixa, espaços e pontuação e aplica somente o alias foné
 - Repetição do último parágrafo no Flash TTS, relato de 24/12/2026: https://discuss.ai.google.dev/t/gemini-3-8-flash-tts-reads-the-last-paragraph-twice-single-speaker-no-repeated-text-in-the-input/217465
 - Substituição de linhas curtas/extra frase no Flash-Lite com tag de pausa, relato e resposta de 23–24/12/2026: https://discuss.ai.google.dev/t/gemini-3-8-flash-lite-tts-with-long-pause-tags-a-short-line-is-sometimes-replaced-or-an-extra-phrase-is-spoken-status-completed/217206
 
-## Separação de preços e faturamento — consulta em 23/12/2026
+## Separação de preços e faturamento — consulta em 31/12/2026
 
 A documentação de preços da **Gemini Developer API / AI Studio**, que é a rota usada por esta branch, lista o Standard de `gemini-3.8-flash-tts` com entrada e saída gratuitas no Free Tier. O conteúdo desse nível pode ser usado para melhorar os produtos do Google. Para o nível pago, a tabela mostra US$ 0,50 por 1 milhão de tokens de texto e US$ 9,00 por 1 milhão de tokens de áudio até 31/12/2026; a partir de 01/01/2027, US$ 1,00 e US$ 18,00, respectivamente.
 
