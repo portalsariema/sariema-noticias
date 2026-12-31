@@ -31,3 +31,15 @@ class TTSRiskDocumentationTests(unittest.TestCase):
         self.assertIn("kore é apenas candidata não aprovada", text)
         self.assertIn("ouvir a amostra completa", text)
         self.assertIn("não possui asr", text)
+
+    def test_pricing_docs_distinguish_developer_api_from_cloud_tts(self):
+        manual = (BASE / "OPERACAO.md").read_text(encoding="utf-8")
+        privacy = (BASE / "PRIVACIDADE_API.md").read_text(encoding="utf-8")
+        self.assertIn("Gemini Developer API", manual)
+        self.assertIn("Free Tier", manual)
+        self.assertIn("Google Cloud Text-to-Speech", manual)
+        self.assertIn("não tem franquia gratuita", manual)
+        self.assertIn("faturamento ativo", manual)
+        self.assertIn("RADIO_GEMINI_FREE_TIER_CONFIRMED=1", privacy)
+        self.assertIn("conteúdo do Free Tier pode ser usado", privacy)
+        self.assertIn("01/01/2027", privacy)
