@@ -38,6 +38,7 @@ from gerar_audio_gemini import (
 )
 
 
+# Fixtures de TTS precisam conter sinal não nulo; silêncio integral é rejeitado.
 def sample_wav() -> bytes:
     """Gera PCM 16-bit com sinal não nulo para fixtures de TTS."""
     buffer = BytesIO()
