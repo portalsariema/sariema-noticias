@@ -39,6 +39,7 @@ from gerar_audio_gemini import (
 
 
 def sample_wav() -> bytes:
+    """Gera PCM 16-bit com sinal não nulo para fixtures de TTS."""
     buffer = BytesIO()
     with wave.open(buffer, "wb") as wav:
         wav.setnchannels(1)
@@ -329,6 +330,14 @@ class AtomicSaveTests(unittest.TestCase):
             self.assertAlmostEqual(duration, 0.01, places=3)
             self.assertEqual(output.read_bytes(), sample_wav())
 
+    def test_silent_wav_does_not_replace_existing_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "boletim.wav"
+            output.write_bytes(b"audio anterior")
+            with self.assertRaisesRegex(ValueError, "somente silêncio digital"):
+                write_wav_atomically(output, silent_wav())
+            self.assertEqual(output.read_bytes(), b"audio anterior")
+
     def test_invalid_wav_does_not_replace_existing_output(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "boletim.wav"
@@ -395,6 +404,16 @@ class Mp3SaveTests(unittest.TestCase):
 
             self.assertEqual(output.read_bytes(), b"mp3 anterior")
             self.assertEqual(list(Path(directory).glob(".boletim.mp3.*.tmp")), [])
+
+    def test_mp3_writer_rejects_silent_audio_before_ffmpeg(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "boletim.mp3"
+            with patch("gerar_audio_gemini.shutil.which") as which:
+                with patch("gerar_audio_gemini.subprocess.run") as run:
+                    with self.assertRaisesRegex(ValueError, "somente silêncio digital"):
+                        write_mp3_atomically(output, silent_wav())
+                which.assert_not_called()
+                run.assert_not_called()
 
     def test_mp3_writer_rejects_wrong_extension(self):
         with tempfile.TemporaryDirectory() as directory:
