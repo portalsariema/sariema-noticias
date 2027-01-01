@@ -602,7 +602,7 @@ class DecodeAudioTests(unittest.TestCase):
 
     def test_rejects_truncated_wav_payload(self):
         truncated = sample_wav()[:-4]
-        with self.assertRaisesRegex(RuntimeError, "truncados"):
+        with self.assertRaisesRegex(RuntimeError, "truncado"):
             decode_wav_response(self.response_with_audio(truncated))
 
     def test_rejects_fully_silent_pcm_for_all_supported_sample_widths(self):
