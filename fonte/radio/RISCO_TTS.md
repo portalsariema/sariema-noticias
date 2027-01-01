@@ -1,8 +1,8 @@
-## Revalidação de API e preço — 31/12/2026
+## Revalidação de API e preço — 01/01/2027
 
 A documentação atual da Gemini Developer API / Google AI Studio documenta o modelo `gemini-3.8-flash-tts` por `client.interactions.create`, com API `v1beta`, tanto para single-speaker quanto para multi-speaker. A estrutura usada por esta branch corresponde ao exemplo oficial. A documentação também orienta fixar `v1beta` no SDK e lista Algenib entre as vozes predefinidas, com perfil Gravelly.
 
-Na tabela oficial de preços da Gemini Developer API, o nível Standard lista entrada e saída gratuitas no Free Tier; o conteúdo desse nível pode ser usado para melhorar os produtos do Google. O nível pago mostra US$ 0,50 por milhão de tokens de texto e US$ 9,00 por milhão de tokens de áudio até 31/12/2026; a partir de 01/01/2027, US$ 1,00 e US$ 18,00, respectivamente.
+Na tabela oficial de preços da Gemini Developer API, o nível Standard lista entrada e saída gratuitas no Free Tier; o conteúdo desse nível pode ser usado para melhorar os produtos do Google. Desde 01/01/2027, a tabela Standard do nível pago mostra US$ 1,00 por milhão de tokens de texto e US$ 18,00 por milhão de tokens de áudio (até 31/12/2026: US$ 0,50 e US$ 9,00, respectivamente).
 
 Não confundir com a página de preços do Google Cloud Text-to-Speech: para esse produto separado, a tabela informa que Gemini 3.8 TTS não tem franquia gratuita e exige faturamento ativo. A branch usa Gemini Developer API / Interactions, não Cloud TTS. A elegibilidade da conta Sariema e eventual exigência de cartão só podem ser confirmadas no AI Studio; não houve chamada real nem alteração de faturamento.
 
@@ -13,7 +13,7 @@ Referências oficiais:
 
 # Qualificação e riscos do Gemini TTS — Rádio Sariema
 
-Atualizado em 31/12/2026.
+Atualizado em 01/01/2027.
 
 ## Estado seguro atual
 
@@ -73,9 +73,9 @@ A ferramenta ignora caixa, espaços e pontuação e aplica somente o alias foné
 - Repetição do último parágrafo no Flash TTS, relato de 24/12/2026: https://discuss.ai.google.dev/t/gemini-3-8-flash-tts-reads-the-last-paragraph-twice-single-speaker-no-repeated-text-in-the-input/217465
 - Substituição de linhas curtas/extra frase no Flash-Lite com tag de pausa, relato e resposta de 23–24/12/2026: https://discuss.ai.google.dev/t/gemini-3-8-flash-lite-tts-with-long-pause-tags-a-short-line-is-sometimes-replaced-or-an-extra-phrase-is-spoken-status-completed/217206
 
-## Separação de preços e faturamento — consulta em 31/12/2026
+## Separação de preços e faturamento — consulta em 01/01/2027
 
-A documentação de preços da **Gemini Developer API / AI Studio**, que é a rota usada por esta branch, lista o Standard de `gemini-3.8-flash-tts` com entrada e saída gratuitas no Free Tier. O conteúdo desse nível pode ser usado para melhorar os produtos do Google. Para o nível pago, a tabela mostra US$ 0,50 por 1 milhão de tokens de texto e US$ 9,00 por 1 milhão de tokens de áudio até 31/12/2026; a partir de 01/01/2027, US$ 1,00 e US$ 18,00, respectivamente.
+A documentação de preços da **Gemini Developer API / AI Studio**, que é a rota usada por esta branch, lista o Standard de `gemini-3.8-flash-tts` com entrada e saída gratuitas no Free Tier. O conteúdo desse nível pode ser usado para melhorar os produtos do Google. Desde 01/01/2027, a tabela mostra US$ 1,00 por 1 milhão de tokens de texto e US$ 18,00 por 1 milhão de tokens de áudio (até 31/12/2026: US$ 0,50 e US$ 9,00, respectivamente).
 
 Isso não deve ser confundido com a página de preços do **Google Cloud Text-to-Speech**, que lista Gemini-TTS sem franquia gratuita e exige faturamento ativo. A rota Cloud/Chirp 3 HD continua bloqueada por padrão no gerador separado `gerar_audio_google.py`.
 
@@ -84,3 +84,8 @@ A tabela pública não confirma se a conta específica da Sariema terá acesso a
 Referências:
 - Gemini Developer API: https://ai.google.dev/gemini-api/docs/pricing
 - Google Cloud Text-to-Speech: https://cloud.google.com/text-to-speech/pricing?hl=pt-BR
+
+
+## Verificação estrutural de silêncio integral — 01/01/2027
+
+`validate_wav_bytes()` agora rejeita um WAV PCM estruturalmente válido que contenha somente silêncio digital: para PCM de 8 bits, todos os bytes de amostra iguais a 128; para PCM de 16, 24 ou 32 bits, todos os bytes de amostra iguais a zero. Isso impede que um arquivo completamente silencioso seja aceito como boletim gerado com sucesso. A checagem é deliberadamente restrita ao silêncio integral: não mede pausas longas ou silêncio parcial, não detecta fala truncada e não verifica se o conteúdo falado corresponde ao roteiro. Não há regeneração automática; a revisão auditiva continua obrigatória.

@@ -6,7 +6,7 @@ O gerador `gerar_audio_gemini.py` envia os pedidos pela Gemini Developer API / A
 
 Isso **não muda por si só os termos de tratamento de dados do nível gratuito**. A tabela oficial da Gemini Developer API informa que o conteúdo do Free Tier pode ser usado para melhorar os produtos do Google.
 
-Na consulta de 31/12/2026, a tabela Standard da Gemini Developer API lista entrada e saída do `gemini-3.8-flash-tts` como gratuitas no Free Tier. A modalidade paga Standard passa a US$ 1,00 por 1 milhão de tokens de texto e US$ 18,00 por 1 milhão de tokens de áudio em 01/01/2027. A página separada do Google Cloud Text-to-Speech informa que Gemini 3.8 TTS não tem franquia gratuita nesse produto e exige faturamento ativo; essa não é a rota usada pelo gerador desta branch. A elegibilidade e a disponibilidade sem cartão da conta Sariema continuam sem verificação.
+Na consulta de 01/01/2027, a tabela Standard da Gemini Developer API lista entrada e saída do `gemini-3.8-flash-tts` como gratuitas no Free Tier. Desde 01/01/2027, a modalidade paga Standard custa US$ 1,00 por 1 milhão de tokens de texto e US$ 18,00 por 1 milhão de tokens de áudio. A página separada do Google Cloud Text-to-Speech informa que Gemini 3.8 TTS não tem franquia gratuita nesse produto e exige faturamento ativo; essa não é a rota usada pelo gerador desta branch. A elegibilidade e a disponibilidade sem cartão da conta Sariema continuam sem verificação.
 
 ## Proteção contra uso pago acidental
 
@@ -41,6 +41,7 @@ Não enviar rascunhos internos, mensagens de fontes, documentos de vítimas, dad
 - O gerador CLI registra apenas a classe da exceção do SDK, evitando incluir o texto completo da resposta de erro nos logs.
 - Não habilitar faturamento ou migrar para modalidade paga para contornar bloqueios.
 - A locução gerada exige revisão editorial e aprovação auditiva antes de qualquer publicação ou transmissão.
+- A validação do WAV rejeita somente silêncio digital integral; não detecta silêncio parcial, fala truncada nem divergência entre roteiro e áudio.
 
 ## Separação entre APIs Google
 

@@ -33,6 +33,7 @@ from gerar_audio_gemini import (
     write_mp3_atomically,
     validate_output_target,
     validate_ffmpeg_timeout,
+    validate_wav_bytes,
     main,
 )
 
@@ -43,7 +44,19 @@ def sample_wav() -> bytes:
         wav.setnchannels(1)
         wav.setsampwidth(2)
         wav.setframerate(24000)
-        wav.writeframes(b"\x00\x00" * 240)
+        wav.writeframes(b"\xe8\x03" * 240)
+    return buffer.getvalue()
+
+
+def silent_wav(sample_width: int = 2) -> bytes:
+    """Cria WAV PCM de silêncio digital para testar as larguras suportadas."""
+    silence_sample = {1: b"\x80", 2: b"\x00\x00", 3: b"\x00\x00\x00", 4: b"\x00\x00\x00\x00"}[sample_width]
+    buffer = BytesIO()
+    with wave.open(buffer, "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(sample_width)
+        wav.setframerate(24000)
+        wav.writeframes(silence_sample * 240)
     return buffer.getvalue()
 
 
@@ -591,6 +604,16 @@ class DecodeAudioTests(unittest.TestCase):
         truncated = sample_wav()[:-4]
         with self.assertRaisesRegex(RuntimeError, "truncados"):
             decode_wav_response(self.response_with_audio(truncated))
+
+    def test_rejects_fully_silent_pcm_for_all_supported_sample_widths(self):
+        for sample_width in (1, 2, 3, 4):
+            with self.subTest(sample_width=sample_width):
+                with self.assertRaisesRegex(ValueError, "somente silêncio digital"):
+                    validate_wav_bytes(silent_wav(sample_width))
+
+    def test_decode_rejects_fully_silent_wav(self):
+        with self.assertRaisesRegex(RuntimeError, "somente silêncio digital"):
+            decode_wav_response(self.response_with_audio(silent_wav()))
 
 
 

@@ -250,7 +250,7 @@ def build_dialogue_interaction_request(
 
 
 def validate_wav_bytes(audio: bytes) -> None:
-    """Confere cabeçalho, parâmetros e quantidade real de quadros PCM."""
+    """Confere WAV PCM completo e rejeita arquivos que contenham somente silêncio digital."""
     with wave.open(BytesIO(audio), "rb") as wav:
         channels = wav.getnchannels()
         sample_width = wav.getsampwidth()
@@ -266,6 +266,16 @@ def validate_wav_bytes(audio: bytes) -> None:
         actual_frames = wav.readframes(frames_count)
         if len(actual_frames) != expected_bytes:
             raise ValueError("O conteúdo de áudio WAV está incompleto ou truncado.")
+
+        # PCM de 8 bits é sem sinal (silêncio = 128); larguras maiores usam
+        # zero como silêncio digital. A verificação é intencionalmente estrita:
+        # não tenta classificar pausas legítimas nem silêncio parcial.
+        if sample_width == 1:
+            only_digital_silence = all(sample == 128 for sample in actual_frames)
+        else:
+            only_digital_silence = not any(actual_frames)
+        if only_digital_silence:
+            raise ValueError("O WAV contém somente silêncio digital.")
 
 
 def decode_wav_response(response: Any) -> bytes:
@@ -283,9 +293,7 @@ def decode_wav_response(response: Any) -> bytes:
     try:
         validate_wav_bytes(audio)
     except (ValueError, wave.Error, EOFError, OSError) as exc:
-        raise RuntimeError(
-            "A API não retornou um WAV válido; o cabeçalho ou os dados podem estar truncados."
-        ) from exc
+        raise RuntimeError(f"A API não retornou um WAV válido: {exc}") from exc
     return audio
 
 

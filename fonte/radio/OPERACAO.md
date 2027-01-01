@@ -1,6 +1,6 @@
 # Rádio Sariema — operação e estado técnico
 
-**Revisão:** 31/12/2026  
+**Revisão:** 01/01/2027  
 **Estado:** protótipo e integração Algenib em preparação; não é uma rádio em transmissão contínua.
 
 ## O que existe neste protótipo
@@ -16,7 +16,7 @@
 
 A referência auditiva já aprovada pelo responsável pelo projeto é `pt-BR-Chirp3-HD-Algenib`, do Cloud Text-to-Speech. A voz predefinida `Algenib` do Gemini é uma implementação diferente, de perfil *Gravelly*; ela precisa de amostra e aprovação próprias. A rota Cloud TTS exige faturamento ativo e pode gerar cobranças após a franquia gratuita; o gerador manual agora bloqueia chamadas por padrão.
 
-A tabela oficial da Gemini Developer API / Google AI Studio reconsultada em 31/12/2026 lista entrada e saída Standard do `gemini-3.8-flash-tts` como gratuitas no Free Tier; o conteúdo desse nível pode ser usado para melhorar os produtos do Google. Na modalidade paga Standard, os valores passam a US$ 1,00 por 1 milhão de tokens de texto e US$ 18,00 por 1 milhão de tokens de áudio a partir de 01/01/2027 (até 31/12/2026: US$ 0,50 e US$ 9,00). A página separada do Google Cloud Text-to-Speech informa que Gemini 3.8 TTS não tem franquia gratuita e exige faturamento ativo. Esta branch usa Gemini Developer API / Interactions, não a rota Cloud TTS. Quotas, elegibilidade e disponibilidade sem cartão continuam dependentes da conta; a situação da conta Sariema não foi verificada.
+A tabela oficial da Gemini Developer API / Google AI Studio reconsultada em 01/01/2027 lista entrada e saída Standard do `gemini-3.8-flash-tts` como gratuitas no Free Tier; o conteúdo desse nível pode ser usado para melhorar os produtos do Google. Na modalidade paga Standard, os valores vigentes desde 01/01/2027 são US$ 1,00 por 1 milhão de tokens de texto e US$ 18,00 por 1 milhão de tokens de áudio (até 31/12/2026: US$ 0,50 e US$ 9,00). A página separada do Google Cloud Text-to-Speech informa que Gemini 3.8 TTS não tem franquia gratuita e exige faturamento ativo. Esta branch usa Gemini Developer API / Interactions, não a rota Cloud TTS. Quotas, elegibilidade e disponibilidade sem cartão continuam dependentes da conta; a situação da conta Sariema não foi verificada.
 
 **Regra operacional:** usar somente a modalidade gratuita se a conta oferecer acesso sem cadastrar pagamento. Se a interface exigir cartão, billing ou upgrade, interromper o teste e manter Edge TTS. Não habilitar faturamento para contornar bloqueios.
 
@@ -56,7 +56,7 @@ O gerador não publica, não substitui o boletim da rádio e não transmite. Nã
 
 Relatos públicos de 23–24/12/2026 descrevem repetição do último parágrafo no Gemini 3.8 Flash TTS e substituição de linhas curtas/áudio extra no Flash-Lite quando uma tag `<long pause>` era usada em linha separada. Além disso, um relato de 17/12/2026 descreveu três respostas extras em três solicitações single-speaker idênticas ao `gemini-3.8-flash-tts`, pela API Interactions `v1beta`; a equipe do Google informou em 21/12 que reproduziu o comportamento e o investigava. Esse caso usava voz personalizada baseada em Achernar e alemão, não a voz Algenib em português, portanto não prova o mesmo defeito na Sariema. Os relatos, escopos e links estão registrados em `RISCO_TTS.md`.
 
-Antes de qualquer publicação ou transmissão, ouvir a amostra completa e comparar com o roteiro aprovado, incluindo o final do boletim, perguntas que possam induzir uma resposta não solicitada e frases curtas próximas a pausas. Não confiar apenas no status de sucesso da API ou na validade do WAV. Não fazer regeneração automática, pois cada tentativa pode consumir quota. A integração não possui ASR e não valida semanticamente o que foi falado.
+Antes de qualquer publicação ou transmissão, ouvir a amostra completa e comparar com o roteiro aprovado, incluindo o final do boletim, perguntas que possam induzir uma resposta não solicitada e frases curtas próximas a pausas. Não confiar apenas no status de sucesso da API ou na validade estrutural do WAV. O gerador rejeita também um WAV PCM que contenha somente silêncio digital; essa checagem não identifica silêncio parcial, fala truncada ou conteúdo incorreto. Não fazer regeneração automática, pois cada tentativa pode consumir quota. A integração não possui ASR e não valida semanticamente o que foi falado.
 
 ## Conferência auxiliar da transcrição
 
