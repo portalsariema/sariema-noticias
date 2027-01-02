@@ -46,6 +46,16 @@ def validate_inputs(audio_path: Path | str, model_dir: Path | str) -> tuple[Path
     return audio.resolve(), model.resolve()
 
 
+
+def validate_output_not_audio(audio_path: Path | str, output_path: Path | str) -> Path:
+    """Impede que o arquivo de transcrição substitua o próprio áudio de entrada."""
+    audio = Path(audio_path).expanduser().resolve()
+    output = Path(output_path).expanduser().resolve()
+    if audio == output:
+        raise ValueError("O arquivo de saída não pode ser o mesmo arquivo do áudio de entrada.")
+    return output
+
+
 def transcribe_audio(
     audio_path: Path | str,
     model_dir: Path | str,
@@ -144,6 +154,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
+        if args.saida is not None:
+            validate_output_not_audio(args.audio, args.saida)
         transcript = transcribe_audio(
             args.audio,
             args.modelo_local,
