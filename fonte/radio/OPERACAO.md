@@ -135,15 +135,13 @@ O pipeline principal permanece inalterado. A integração continua desativada po
 
 ## Reconhecimento de fala local opcional — 02/01/2027
 
-A branch agora inclui \`transcrever_local.py\`, um adaptador opcional para Faster-Whisper. Ele aceita somente um diretório CTranslate2 já local, exige config.json, model.bin, tokenizer.json e preprocessor_config.json, usa CPU/int8 e passa local_files_only=True. Não baixa modelo, não chama API e não faz parte do pipeline de transmissão.
+A branch agora inclui o adaptador **transcrever_local.py**, baseado em Faster-Whisper. Ele aceita somente um diretório CTranslate2 já local, exige config.json, model.bin, tokenizer.json e preprocessor_config.json, usa CPU/int8 e passa local_files_only=True. Não baixa modelos, não chama API e não faz parte do pipeline de transmissão.
 
 A dependência Faster-Whisper não foi adicionada a requirements.txt nem ao ambiente padrão de CI. Instalação separada e preparação dos pesos estão descritas em ASR_LOCAL.md. Verificar a licença do modelo antes de usar; os pesos não são incluídos no repositório.
 
-Exemplo:
+Exemplo de execução:
 
-\`\`\`bash
-python fonte/radio/transcrever_local.py --audio teste-algenib.wav --modelo-local ./modelos/faster-whisper-base --saida transcricao-reconhecida.txt
-python fonte/radio/validar_transcricao.py --roteiro roteiro-aprovado.txt --transcricao transcricao-reconhecida.txt
-\`\`\`
+    python fonte/radio/transcrever_local.py --audio teste-algenib.wav --modelo-local ./modelos/faster-whisper-base --saida transcricao-reconhecida.txt
+    python fonte/radio/validar_transcricao.py --roteiro roteiro-aprovado.txt --transcricao transcricao-reconhecida.txt
 
 O texto reconhecido é preliminar: nomes próprios, siglas, números e sotaques regionais podem ser transcritos incorretamente. A comparação automática e a audição integral continuam obrigatórias; não aprovar, publicar ou transmitir áudio apenas com base no ASR.
