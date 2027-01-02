@@ -13,7 +13,7 @@ Referências oficiais:
 
 # Qualificação e riscos do Gemini TTS — Rádio Sariema
 
-Atualizado em 01/01/2027.
+Atualizado em 02/01/2027.
 
 ## Estado seguro atual
 
