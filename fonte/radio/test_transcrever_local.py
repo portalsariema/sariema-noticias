@@ -10,6 +10,7 @@ from transcrever_local import (
     MODEL_FILES,
     transcribe_audio,
     validate_inputs,
+    validate_output_not_audio,
     write_text_atomically,
 )
 
@@ -138,6 +139,14 @@ class LocalWhisperTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "conter texto"):
             write_text_atomically(output, "   ")
         self.assertFalse(output.exists())
+
+    def test_output_cannot_overwrite_input_audio(self):
+        with self.assertRaisesRegex(ValueError, "não pode ser o mesmo arquivo"):
+            validate_output_not_audio(self.audio, self.audio)
+
+    def test_output_path_may_be_different_from_input_audio(self):
+        output = validate_output_not_audio(self.audio, self.root / "transcricao.txt")
+        self.assertEqual(output, (self.root / "transcricao.txt").resolve())
 
 
 if __name__ == "__main__":
