@@ -30,7 +30,9 @@ class TTSRiskDocumentationTests(unittest.TestCase):
         self.assertIn("não há segunda voz padrão", text)
         self.assertIn("kore é apenas candidata não aprovada", text)
         self.assertIn("ouvir a amostra completa", text)
-        self.assertIn("não possui asr", text)
+        self.assertIn("não executa asr automaticamente", text)
+        self.assertIn("faster-whisper", text)
+        self.assertIn("asr_local.md", text)
 
     def test_pricing_docs_distinguish_developer_api_from_cloud_tts(self):
         manual = (BASE / "OPERACAO.md").read_text(encoding="utf-8")
