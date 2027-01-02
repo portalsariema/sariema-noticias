@@ -56,7 +56,7 @@ O gerador não publica, não substitui o boletim da rádio e não transmite. Nã
 
 Relatos públicos de 23–24/12/2026 descrevem repetição do último parágrafo no Gemini 3.8 Flash TTS e substituição de linhas curtas/áudio extra no Flash-Lite quando uma tag `<long pause>` era usada em linha separada. Além disso, um relato de 17/12/2026 descreveu três respostas extras em três solicitações single-speaker idênticas ao `gemini-3.8-flash-tts`, pela API Interactions `v1beta`; a equipe do Google informou em 21/12 que reproduziu o comportamento e o investigava. Esse caso usava voz personalizada baseada em Achernar e alemão, não a voz Algenib em português, portanto não prova o mesmo defeito na Sariema. Os relatos, escopos e links estão registrados em `RISCO_TTS.md`.
 
-Antes de qualquer publicação ou transmissão, ouvir a amostra completa e comparar com o roteiro aprovado, incluindo o final do boletim, perguntas que possam induzir uma resposta não solicitada e frases curtas próximas a pausas. Não confiar apenas no status de sucesso da API ou na validade estrutural do WAV. O gerador rejeita também um WAV PCM que contenha somente silêncio digital; essa checagem não identifica silêncio parcial, fala truncada ou conteúdo incorreto. Não fazer regeneração automática, pois cada tentativa pode consumir quota. A integração não possui ASR e não valida semanticamente o que foi falado.
+Antes de qualquer publicação ou transmissão, ouvir a amostra completa e comparar com o roteiro aprovado, incluindo o final do boletim, perguntas que possam induzir uma resposta não solicitada e frases curtas próximas a pausas. Não confiar apenas no status de sucesso da API ou na validade estrutural do WAV. O gerador rejeita também um WAV PCM que contenha somente silêncio digital; essa checagem não identifica silêncio parcial, fala truncada ou conteúdo incorreto. Não fazer regeneração automática, pois cada tentativa pode consumir quota. A integração principal ainda não executa ASR automaticamente nem valida semanticamente o que foi falado. Existe uma ferramenta CLI opcional de reconhecimento local, descrita em ASR_LOCAL.md; seu resultado é apenas triagem e não substitui a audição integral.
 
 ## Conferência auxiliar da transcrição
 
@@ -131,3 +131,19 @@ O pipeline principal permanece inalterado. A integração continua desativada po
 - `google-cloud-texttospeech` foi removido de `requirements.txt` padrão; continua sendo dependência opcional e só deve ser instalada após autorização separada de uso pago.
 - `test_gerar_audio_google.py` cobre bloqueio padrão, ausência de chamada ao SDK, escrita atômica, preservação do arquivo anterior e caminho explicitamente confirmado com cliente simulado.
 - Nenhuma chamada real ao Cloud TTS foi feita.
+
+
+## Reconhecimento de fala local opcional — 02/01/2027
+
+A branch agora inclui \`transcrever_local.py\`, um adaptador opcional para Faster-Whisper. Ele aceita somente um diretório CTranslate2 já local, exige config.json, model.bin, tokenizer.json e preprocessor_config.json, usa CPU/int8 e passa local_files_only=True. Não baixa modelo, não chama API e não faz parte do pipeline de transmissão.
+
+A dependência Faster-Whisper não foi adicionada a requirements.txt nem ao ambiente padrão de CI. Instalação separada e preparação dos pesos estão descritas em ASR_LOCAL.md. Verificar a licença do modelo antes de usar; os pesos não são incluídos no repositório.
+
+Exemplo:
+
+\`\`\`bash
+python fonte/radio/transcrever_local.py --audio teste-algenib.wav --modelo-local ./modelos/faster-whisper-base --saida transcricao-reconhecida.txt
+python fonte/radio/validar_transcricao.py --roteiro roteiro-aprovado.txt --transcricao transcricao-reconhecida.txt
+\`\`\`
+
+O texto reconhecido é preliminar: nomes próprios, siglas, números e sotaques regionais podem ser transcritos incorretamente. A comparação automática e a audição integral continuam obrigatórias; não aprovar, publicar ou transmitir áudio apenas com base no ASR.
