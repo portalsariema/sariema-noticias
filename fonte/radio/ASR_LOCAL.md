@@ -10,9 +10,7 @@ A implementação usa Faster-Whisper com um modelo CTranslate2 já armazenado no
 
 A dependência não foi adicionada a fonte/radio/requirements.txt e não é instalada pelo GitHub Actions:
 
-\`\`\`bash
-python -m pip install faster-whisper
-\`\`\`
+    python -m pip install faster-whisper
 
 Antes de usar, obtenha e prepare um modelo CTranslate2 por um procedimento separado, verifique a licença e os termos de uso dos pesos e copie a pasta completa para o computador. Não coloque modelos grandes no Git.
 
@@ -27,30 +25,15 @@ Exigir os arquivos do tokenizer evita o fallback de Faster-Whisper para baixar a
 
 ## Uso
 
-\`\`\`bash
-python fonte/radio/transcrever_local.py \\
-  --audio teste-algenib.wav \\
-  --modelo-local ./modelos/faster-whisper-base \\
-  --saida transcricao-reconhecida.txt
-\`\`\`
+    python fonte/radio/transcrever_local.py --audio teste-algenib.wav --modelo-local ./modelos/faster-whisper-base --saida transcricao-reconhecida.txt
 
 A execução usa CPU, quantização int8, quatro threads e idioma português por padrão. Para imprimir no terminal, omita --saida. É possível ajustar CPU e busca:
 
-\`\`\`bash
-python fonte/radio/transcrever_local.py \\
-  --audio teste-algenib.wav \\
-  --modelo-local ./modelos/faster-whisper-base \\
-  --threads 4 \\
-  --beam-size 5
-\`\`\`
+    python fonte/radio/transcrever_local.py --audio teste-algenib.wav --modelo-local ./modelos/faster-whisper-base --threads 4 --beam-size 5
 
 Depois compare com o roteiro aprovado:
 
-\`\`\`bash
-python fonte/radio/validar_transcricao.py \\
-  --roteiro roteiro-aprovado.txt \\
-  --transcricao transcricao-reconhecida.txt
-\`\`\`
+    python fonte/radio/validar_transcricao.py --roteiro roteiro-aprovado.txt --transcricao transcricao-reconhecida.txt
 
 ## Limites de segurança e qualidade
 
