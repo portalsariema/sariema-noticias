@@ -93,8 +93,8 @@ Referências:
 
 ## ASR local como triagem — 02/01/2027
 
-Foi adicionado \`transcrever_local.py\` para produzir uma transcrição preliminar com Faster-Whisper. A ferramenta exige um diretório de modelo CTranslate2 local com config.json, model.bin, tokenizer.json e preprocessor_config.json, e inicializa o modelo com local_files_only=True, CPU e int8. Não aceita identificadores remotos de modelo, não baixa pesos e não envia o áudio a terceiros.
+Foi adicionado o adaptador transcrever_local.py para produzir uma transcrição preliminar com Faster-Whisper. A ferramenta exige um diretório de modelo CTranslate2 local com config.json, model.bin, tokenizer.json e preprocessor_config.json, e inicializa o modelo com local_files_only=True, CPU e int8. Não aceita identificadores remotos de modelo, não baixa pesos e não envia o áudio a terceiros.
 
-A dependência é opcional e não foi adicionada ao requirements.txt padrão nem ao CI. Os testes usam um modelo simulado; não comprovam a precisão de um modelo real nem a qualidade de uma transcrição em português mineiro. Verificar a licença e os termos dos pesos antes de uso.
+A dependência é opcional e não foi adicionada ao requirements.txt padrão nem ao CI. Os testes usam um modelo simulado; não comprovam precisão de ASR real nem a qualidade de uma transcrição em português mineiro. Verificar a licença e os termos dos pesos antes de usar.
 
 Uma transcrição igual ao roteiro não prova que a locução foi pronunciada corretamente. O ASR pode errar nomes, números, siglas, sotaques e palavras curtas. A aprovação continua dependendo de audição humana integral e comparação com o roteiro aprovado.
