@@ -53,7 +53,7 @@ Em 23/12/2026, outro usuário relatou substituição de palavras curtas e frases
 6. Conferir pronúncia de Coromandel, nomes próprios, siglas, datas e números.
 7. Manter a amostra fora da programação até aprovação auditiva.
 
-O código atual valida o contêiner WAV e os parâmetros de áudio, mas não faz reconhecimento automático de fala. Portanto, não declara correspondência exata entre texto e áudio.
+O pipeline principal não faz reconhecimento automático de fala. A branch inclui agora um CLI opcional de ASR local, com modelo Faster-Whisper previamente armazenado no computador e sem download automático. A transcrição resultante é somente uma triagem: não declara correspondência exata entre texto e áudio, não avalia pronúncia ou timbre e não substitui a audição integral.
 
 ## Comparação offline de transcrição
 
@@ -89,3 +89,12 @@ Referências:
 ## Verificação estrutural de silêncio integral — 01/01/2027
 
 `validate_wav_bytes()` agora rejeita um WAV PCM estruturalmente válido que contenha somente silêncio digital: para PCM de 8 bits, todos os bytes de amostra iguais a 128; para PCM de 16, 24 ou 32 bits, todos os bytes de amostra iguais a zero. Isso impede que um arquivo completamente silencioso seja aceito como boletim gerado com sucesso. A checagem é deliberadamente restrita ao silêncio integral: não mede pausas longas ou silêncio parcial, não detecta fala truncada e não verifica se o conteúdo falado corresponde ao roteiro. Não há regeneração automática; a revisão auditiva continua obrigatória.
+
+
+## ASR local como triagem — 02/01/2027
+
+Foi adicionado \`transcrever_local.py\` para produzir uma transcrição preliminar com Faster-Whisper. A ferramenta exige um diretório de modelo CTranslate2 local com config.json, model.bin, tokenizer.json e preprocessor_config.json, e inicializa o modelo com local_files_only=True, CPU e int8. Não aceita identificadores remotos de modelo, não baixa pesos e não envia o áudio a terceiros.
+
+A dependência é opcional e não foi adicionada ao requirements.txt padrão nem ao CI. Os testes usam um modelo simulado; não comprovam a precisão de um modelo real nem a qualidade de uma transcrição em português mineiro. Verificar a licença e os termos dos pesos antes de uso.
+
+Uma transcrição igual ao roteiro não prova que a locução foi pronunciada corretamente. O ASR pode errar nomes, números, siglas, sotaques e palavras curtas. A aprovação continua dependendo de audição humana integral e comparação com o roteiro aprovado.
